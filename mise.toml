@@ -1,0 +1,4 @@
+[tools]
+# CI uses bun (latest) and Node 22; the image is oven/bun:1.
+bun = "1.4.2"
+node = "22.23.3"
