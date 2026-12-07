@@ -35,7 +35,7 @@ import {
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
-import { bringOntoLabel, placeFree } from "./placement.ts";
+import { bringOntoLabel, placeNew } from "./placement.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
 import { moveElementTo, reorderElements } from "./arrange.ts";
 import { placePaste } from "./clipboard.ts";
@@ -111,7 +111,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return { history: createHistory(action.doc), selectedIds: [] };
 
     case "addText": {
-      const element = placeFree(doc, createTextElement(doc));
+      const element = placeNew(doc, createTextElement(doc));
       return {
         history: push(state.history, addElement(doc, element)),
         selectedIds: [element.id],
@@ -119,7 +119,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "addShape": {
-      const element = placeFree(doc, createShapeElement(doc, action.kind));
+      const element = placeNew(doc, createShapeElement(doc, action.kind));
       return {
         history: push(state.history, addElement(doc, element)),
         selectedIds: [element.id],

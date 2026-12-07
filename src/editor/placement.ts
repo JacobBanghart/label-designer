@@ -8,7 +8,15 @@
  * label.
  */
 
-import type { Element, LabelDocument } from "../core/document.ts";
+import { placeBarcode } from "../core/barcode/placement.ts";
+import {
+  isBarcodeElement,
+  isFilledShape,
+  isImageElement,
+  isTextElement,
+  type Element,
+  type LabelDocument,
+} from "../core/document.ts";
 import { documentGeometry, type LabelGeometry } from "../core/label.ts";
 import { clampIntoBounds, isOutOfBounds } from "./bounds.ts";
 import { boundingBox, type Box } from "./snapping.ts";
@@ -52,30 +60,108 @@ function nearestFree<T extends Element>(
   doc: LabelDocument,
   element: T,
   geometry: LabelGeometry,
+  inset = 0,
+  framesAreOpen = false,
 ): T | null {
+  const inside = (candidate: T) => !isOutOfBounds(grow(candidate, inset), geometry);
   if (isOutOfBounds(element, geometry)) return null;
-  const others = doc.elements.filter((el) => el.id !== element.id).map((el) => boundingBox(el));
+  const others = obstacles(doc, element, framesAreOpen);
   const free = (candidate: T) =>
-    !isOutOfBounds(candidate, geometry) &&
-    others.every((box) => !overlaps(box, boundingBox(candidate)));
+    inside(candidate) && others.every((box) => !overlaps(box, boundingBox(candidate)));
 
   if (free(element)) return element;
 
   // Nearest free grid position to the intended one.
-  const step = Math.max(4, Math.round(Math.min(geometry.widthPx, geometry.heightPx) / 40));
   let best: T | null = null;
   let bestDistance = Infinity;
-  for (let y = 0; y + element.heightPx <= geometry.heightPx; y += step) {
-    for (let x = 0; x + element.widthPx <= geometry.widthPx; x += step) {
-      const distance = (x - element.x) ** 2 + (y - element.y) ** 2;
-      if (distance >= bestDistance) continue;
-      const candidate = at(element, x, y);
-      if (!free(candidate)) continue;
-      best = candidate;
-      bestDistance = distance;
-    }
+  for (const [x, y] of gridPositions(element, geometry, inset)) {
+    const distance = (x - element.x) ** 2 + (y - element.y) ** 2;
+    if (distance >= bestDistance) continue;
+    const candidate = at(element, x, y);
+    if (!free(candidate)) continue;
+    best = candidate;
+    bestDistance = distance;
   }
   return best;
+}
+
+/**
+ * The boxes the other elements occupy. With `framesAreOpen`, an outlined
+ * (unfilled) rectangle or ellipse occupies only its outline, so a new element
+ * can go inside a frame -- the name badge is one big frame around everything.
+ */
+function obstacles(doc: LabelDocument, element: Element, framesAreOpen: boolean): Box[] {
+  const boxes: Box[] = [];
+  for (const el of doc.elements) {
+    if (el.id === element.id) continue;
+    const box = boundingBox(el);
+    if (!framesAreOpen || !isFilledShape(el) || el.filled || el.rotation !== 0) {
+      boxes.push(box);
+      continue;
+    }
+    const width = box.right - box.left;
+    const height = box.bottom - box.top;
+    // How far in from the box the outline (and a rounded corner) reaches; an
+    // ellipse leaves free only the rectangle inscribed in it.
+    const ellipse = el.kind === "ellipse";
+    const corner = ellipse ? 0 : el.cornerRadiusPx * (1 - Math.SQRT1_2);
+    const tx = el.strokeWidthPx + (ellipse ? (width * (1 - Math.SQRT1_2)) / 2 : corner);
+    const ty = el.strokeWidthPx + (ellipse ? (height * (1 - Math.SQRT1_2)) / 2 : corner);
+    if (2 * tx >= width || 2 * ty >= height) {
+      boxes.push(box);
+      continue;
+    }
+    const { left, top, right, bottom } = box;
+    boxes.push(
+      makeBox(left, top, right, top + ty),
+      makeBox(left, bottom - ty, right, bottom),
+      makeBox(left, top, left + tx, bottom),
+      makeBox(right - tx, top, right, bottom),
+    );
+  }
+  return boxes;
+}
+
+function makeBox(left: number, top: number, right: number, bottom: number): Box {
+  return { left, top, right, bottom, centreX: (left + right) / 2, centreY: (top + bottom) / 2 };
+}
+
+/** `element`'s box grown by `by` on every side, for testing the safe inset. */
+function grow<T extends Element>(element: T, by: number): T {
+  if (by <= 0) return element;
+  return {
+    ...element,
+    x: element.x - by,
+    y: element.y - by,
+    widthPx: element.widthPx + 2 * by,
+    heightPx: element.heightPx + 2 * by,
+  };
+}
+
+/**
+ * Top-left positions to try for `element`: a grid from `inset` to the far
+ * edge less `inset`, always including the far position itself, so a free
+ * strip along the right or bottom edge is not missed between grid steps.
+ */
+function gridPositions(
+  element: Element,
+  geometry: LabelGeometry,
+  inset: number,
+): [number, number][] {
+  const step = Math.max(4, Math.round(Math.min(geometry.widthPx, geometry.heightPx) / 40));
+  const axis = (size: number, extent: number) => {
+    const last = extent - inset - size;
+    if (last < inset) return [];
+    const values: number[] = [];
+    for (let v = inset; v < last; v += step) values.push(v);
+    values.push(last);
+    return values;
+  };
+  const xs = axis(element.widthPx, geometry.widthPx);
+  const ys = axis(element.heightPx, geometry.heightPx);
+  const positions: [number, number][] = [];
+  for (const y of ys) for (const x of xs) positions.push([x, y]);
+  return positions;
 }
 
 /**
@@ -204,4 +290,127 @@ export function bringOntoLabel(
     result = { ...result, elements: result.elements.map((el) => (el.id === id ? placed : el)) };
   }
   return result;
+}
+
+/** Clear space kept between a newly added element and the label's edge. */
+export const SAFE_INSET_IN = 0.1;
+
+/** An image is never shrunk so far that its long side is under this. */
+const MIN_IMAGE_LONG_IN = 0.75;
+
+/** Below this a barcode module is too thin to scan reliably (1 dot is 5 mil). */
+const MIN_MODULE_PX = 2;
+
+/**
+ * Where a newly added element goes: text, a barcode, a shape or an image.
+ *
+ * On free space, at least SAFE_INSET_IN from the label's edge (thermal
+ * printers drift, and ink at the very edge is the first to go), nearest to
+ * where it was created. When nothing at its own size fits, it is tried
+ * smaller, but never past what still reads or scans: text gets narrower, a
+ * barcode keeps modules at least two dots wide, an image keeps its long side
+ * at least three quarters of an inch. Past that, it keeps the size it came in
+ * at and goes where it covers the least of what is already there -- on a
+ * label with no room at all, centred -- selected, for the user to move.
+ * Outlined frames count only as their outline, so a new element may go inside
+ * one.
+ *
+ * Reported: a logo added to the shipping label covered its barcode, and a
+ * barcode added to the name badge covered {name}.
+ */
+export function placeNew<T extends Element>(doc: LabelDocument, element: T): T {
+  const geometry = documentGeometry(doc);
+  const inset = (el: Element) => safeInset(doc, el, geometry);
+
+  const asIs = nearestFree(doc, element, geometry, inset(element), true);
+  if (asIs) return asIs;
+  for (const smaller of smallerVersions(doc, element)) {
+    const spot = nearestFree(doc, smaller, geometry, inset(smaller), true);
+    if (spot) return spot;
+  }
+  // An image keeps the size it came in at rather than becoming a sliver.
+  return leastCovered(doc, element, geometry, inset(element)) ?? cascade(doc, element, geometry);
+}
+
+/** SAFE_INSET_IN in device pixels, or 0 when the element is too big to keep it. */
+function safeInset(doc: LabelDocument, element: Element, geometry: LabelGeometry): number {
+  const inset = Math.round(doc.dpi * SAFE_INSET_IN);
+  const fits =
+    element.widthPx + 2 * inset <= geometry.widthPx &&
+    element.heightPx + 2 * inset <= geometry.heightPx;
+  return fits ? inset : 0;
+}
+
+/** Ever smaller, still usable versions of `element`, largest first. */
+function* smallerVersions<T extends Element>(doc: LabelDocument, element: T): Generator<T> {
+  for (let scale = SHRINK_STEP; scale >= 0.3; scale *= SHRINK_STEP) {
+    if (isTextElement(element)) {
+      // Narrower only: the type and its line height stay as they are.
+      if (scale < 0.4) return;
+      yield resized(element, element.widthPx * scale, element.heightPx);
+      continue;
+    }
+    const smaller = resized(element, element.widthPx * scale, element.heightPx * scale);
+    if (isImageElement(element)) {
+      const longest = Math.max(smaller.widthPx, smaller.heightPx);
+      if (longest < doc.dpi * MIN_IMAGE_LONG_IN) return;
+    } else if (isBarcodeElement(smaller)) {
+      const result = placeBarcode(smaller);
+      if (!result.ok || result.placement.layout.moduleSizePx < MIN_MODULE_PX) return;
+    } else if (scale < 0.5) {
+      return;
+    }
+    yield smaller;
+  }
+}
+
+/** `element` at a new size, about its own centre. */
+function resized<T extends Element>(element: T, width: number, height: number): T {
+  const widthPx = Math.max(1, Math.round(width));
+  const heightPx = Math.max(1, Math.round(height));
+  return {
+    ...element,
+    widthPx,
+    heightPx,
+    x: Math.round(element.x + (element.widthPx - widthPx) / 2),
+    y: Math.round(element.y + (element.heightPx - heightPx) / 2),
+  };
+}
+
+/**
+ * The position on the label (inside the inset) where `element` covers the
+ * least area of the other elements, nearest the intended spot among equals.
+ * Null when it does not fit inside the inset anywhere.
+ */
+function leastCovered<T extends Element>(
+  doc: LabelDocument,
+  element: T,
+  geometry: LabelGeometry,
+  inset: number,
+): T | null {
+  const others = obstacles(doc, element, true);
+  let best: T | null = null;
+  let bestCover = Infinity;
+  let bestDistance = Infinity;
+  // The intended spot first, so a tie leaves the element where it was made.
+  const positions = [[element.x, element.y], ...gridPositions(element, geometry, inset)];
+  for (const [x, y] of positions as [number, number][]) {
+    const candidate = at(element, x, y);
+    if (isOutOfBounds(grow(candidate, inset), geometry)) continue;
+    const box = boundingBox(candidate);
+    let cover = 0;
+    for (const other of others) cover += overlapArea(box, other);
+    const distance = (x - element.x) ** 2 + (y - element.y) ** 2;
+    if (cover > bestCover || (cover === bestCover && distance >= bestDistance)) continue;
+    best = candidate;
+    bestCover = cover;
+    bestDistance = distance;
+  }
+  return best;
+}
+
+function overlapArea(a: Box, b: Box): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
 }

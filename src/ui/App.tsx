@@ -85,7 +85,7 @@ import {
   printTotal,
   renderingMessage,
 } from "./printMessages.ts";
-import { placeAt, placeFree, placeFreeShrinking } from "../editor/placement.ts";
+import { placeAt, placeNew } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
@@ -437,7 +437,7 @@ export function App() {
         dispatch({
           type: "addElement",
           // A free spot, smaller if need be, rather than on top of the artwork.
-          element: dropPoint ? placeAt(doc, element, dropPoint) : placeFreeShrinking(doc, element),
+          element: dropPoint ? placeAt(doc, element, dropPoint) : placeNew(doc, element),
         });
       }
     },
@@ -975,7 +975,7 @@ export function App() {
               run: () =>
                 dispatch({
                   type: "addElement",
-                  element: placeFree(doc, createBarcodeElement(doc, symbology)),
+                  element: placeNew(doc, createBarcodeElement(doc, symbology)),
                 }),
             }))}
           />
