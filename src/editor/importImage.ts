@@ -63,10 +63,10 @@ export async function readImageFile(file: File): Promise<ImportedImage | null> {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // White background: transparency has no meaning on a thermal label, and
-  // leaving it as zeroed RGBA would composite as black in some paths.
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
+  // Transparency is kept: a logo's transparent background must show the
+  // artwork beneath, on the canvas and in print (the rasterizer leaves alpha-0
+  // pixels untouched). Flattening onto white here made every PNG background
+  // an opaque white box that erased whatever it was dropped on.
   ctx.drawImage(image, 0, 0, width, height);
   const photo = isContinuousTone(ctx.getImageData(0, 0, width, height).data, width, height);
 
