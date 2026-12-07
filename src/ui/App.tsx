@@ -1059,15 +1059,26 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      const element = createTestPatternElement(doc);
-                      if (element) dispatch({ type: "addElement", element });
+                      // On a label of its own: stamped onto the open one, it
+                      // covered the artwork being worked on.
+                      if (!flushAutosave()) return;
+                      const blank = {
+                        ...createDocument(doc.sizeId, doc.orientation),
+                        name: uniqueName(loadLibrary(), "Test pattern"),
+                      };
+                      const element = createTestPatternElement(blank);
+                      if (!element) return;
+                      createAndOpen({ ...blank, elements: [element] });
                       setSidebarTab("design");
+                      toast.show({
+                        message: `Opened “${blank.name}” as a new label. “${doc.name}” is unchanged.`,
+                      });
                     }}
                   >
-                    Add test pattern
+                    Open test pattern
                   </button>
                   <p className="hint">
-                    Drops a tonal ramp and step wedge onto the label, for checking which greys
+                    Opens a new label with a tonal ramp and step wedge, for checking which greys
                     survive 1-bit conversion at your darkness setting.
                   </p>
                 </div>
