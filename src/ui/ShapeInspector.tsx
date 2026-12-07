@@ -10,6 +10,7 @@ import { isFilledShape, isPolylineElement, type ShapeElement } from "../core/doc
 import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
+import { LengthField } from "./LengthField.tsx";
 
 interface Props {
   element: ShapeElement;
@@ -37,16 +38,14 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 
       <div className="field-row">
-        <label className="field">
-          <span>Stroke (px)</span>
-          <input
-            type="number"
-            min={0}
-            max={60}
-            value={element.strokeWidthPx}
-            onChange={(event) => update({ strokeWidthPx: Math.max(0, Number(event.target.value)) })}
-          />
-        </label>
+        <LengthField
+          label="Stroke"
+          valuePx={element.strokeWidthPx}
+          unit={unit}
+          dpi={dpi}
+          maxPx={60}
+          onChange={(strokeWidthPx) => update({ strokeWidthPx })}
+        />
 
         <label className="field">
           <span>Rotation</span>
@@ -82,31 +81,25 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
       )}
 
       {element.kind === "rect" && (
-        <label className="field">
-          <span>Corner radius (px)</span>
-          <input
-            type="number"
-            min={0}
-            max={Math.round(Math.min(element.widthPx, element.heightPx) / 2)}
-            value={element.cornerRadiusPx}
-            onChange={(event) =>
-              update({ cornerRadiusPx: Math.max(0, Number(event.target.value)) })
-            }
-          />
-        </label>
+        <LengthField
+          label="Corner radius"
+          valuePx={element.cornerRadiusPx}
+          unit={unit}
+          dpi={dpi}
+          maxPx={Math.round(Math.min(element.widthPx, element.heightPx) / 2)}
+          onChange={(cornerRadiusPx) => update({ cornerRadiusPx })}
+        />
       )}
 
       {element.kind === "arrow" && (
-        <label className="field">
-          <span>Arrowhead (px)</span>
-          <input
-            type="number"
-            min={0}
-            max={120}
-            value={element.arrowHeadPx}
-            onChange={(event) => update({ arrowHeadPx: Math.max(0, Number(event.target.value)) })}
-          />
-        </label>
+        <LengthField
+          label="Arrowhead"
+          valuePx={element.arrowHeadPx}
+          unit={unit}
+          dpi={dpi}
+          maxPx={120}
+          onChange={(arrowHeadPx) => update({ arrowHeadPx })}
+        />
       )}
 
       {isPolylineElement(element) && (
