@@ -41,6 +41,8 @@ import {
   screenToLabel,
   selectionOnPress,
   touchAnchors,
+  touchHandleSize,
+  TOUCH_HANDLE_MAX_PX,
   touchStartMode,
   type Point,
   type TouchMode,
@@ -59,8 +61,10 @@ export const FIT_MARGIN_PX = 48;
 const HANDLE_SIZE_PX = 12;
 const ROTATE_HANDLE_OFFSET_PX = 28;
 
-/** The same, for a finger: a 12px handle is a fraction of a fingertip. */
-const TOUCH_HANDLE_SIZE_PX = 24;
+/**
+ * The rotate-handle distance for a finger, at full handle size. A 12px handle
+ * is a fraction of a fingertip; the touch size comes from touchHandleSize.
+ */
 const TOUCH_ROTATE_HANDLE_OFFSET_PX = 40;
 
 /**
@@ -523,6 +527,8 @@ export function LabelCanvas({
    * the selection's bounding box in screen pixels; undefined on a mouse, which
    * leaves Konva's default of all eight.
    */
+  // Finger-sized handles, scaled down on a label that is small on screen.
+  const touchHandle = touchHandleSize(Math.min(geometry.widthPx, geometry.heightPx) * scale);
   let enabledAnchors: string[] | undefined;
   if (coarse) {
     const boxes = doc.elements
@@ -531,7 +537,7 @@ export function LabelCanvas({
     if (boxes.length > 0) {
       const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left));
       const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
-      enabledAnchors = touchAnchors(width * scale, height * scale, TOUCH_HANDLE_SIZE_PX);
+      enabledAnchors = touchAnchors(width * scale, height * scale, touchHandle);
     }
   }
 
@@ -807,14 +813,14 @@ export function LabelCanvas({
             // nodes' absolute rects and ignores the parent's scale -- so these
             // are screen pixels already. Dividing by the zoom here made handles
             // 50 px slabs zoomed out and 1 px specks zoomed in.
-            anchorSize={coarse ? TOUCH_HANDLE_SIZE_PX : HANDLE_SIZE_PX}
+            anchorSize={coarse ? touchHandle : HANDLE_SIZE_PX}
             borderStrokeWidth={1}
             anchorStrokeWidth={1}
             anchorCornerRadius={coarse ? 6 : 0}
             // Finger-sized handles sit just outside the box rather than over
             // the content, so a tap or double-tap on a short line of text hits
             // the text, not a handle.
-            padding={coarse ? TOUCH_HANDLE_SIZE_PX / 2 : 0}
+            padding={coarse ? touchHandle / 2 : 0}
             enabledAnchors={enabledAnchors}
             // Konva places the rotate handle `padding` closer to the box rather
             // than further out, so with the touch padding it sat on top of the
@@ -822,7 +828,7 @@ export function LabelCanvas({
             // once to measure from the padded edge.
             rotateAnchorOffset={
               coarse
-                ? TOUCH_ROTATE_HANDLE_OFFSET_PX + TOUCH_HANDLE_SIZE_PX
+                ? (TOUCH_ROTATE_HANDLE_OFFSET_PX * touchHandle) / TOUCH_HANDLE_MAX_PX + touchHandle
                 : ROTATE_HANDLE_OFFSET_PX
             }
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
