@@ -80,7 +80,8 @@ body {
 .doc-name:hover,
 .doc-name:focus {
   border-color: var(--border);
-  background: #fff;
+  /* Color only: the shorthand reset background-repeat, tiling the pencil. */
+  background-color: #fff;
 }
 
 /* ---- controls ---- */
@@ -1906,13 +1907,23 @@ dialog.modal:not([open]) {
     padding-inline: 12px;
   }
 
-  /* The name gives way first when the row is tight. */
-  .toolbar .doc-name {
+  /*
+   * The name gives way first when the row is tight. The wrapper takes the
+   * row's space; the field inside is only as wide as its text, so the pencil
+   * sits right after the name instead of at the far end of a grown field.
+   */
+  .toolbar .doc-name-wrap {
+    display: flex;
     /* Basis at the minimum: a wrapping row breaks on the basis, not min-width. */
     flex: 1 1 72px;
-    width: 72px;
     max-width: 220px;
     min-width: 72px;
+  }
+
+  .toolbar .doc-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     text-overflow: ellipsis;
   }
 
@@ -2860,4 +2871,11 @@ dialog.more-sheet::backdrop {
   .zoom-controls .unit-picker {
     display: none;
   }
+}
+
+/* ---- library lane (round 3) ---- */
+
+/* Off the toolbar's flex row except on desktop widths (see the 721px block). */
+.doc-name-wrap {
+  display: contents;
 }
