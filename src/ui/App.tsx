@@ -869,6 +869,7 @@ export function App() {
   // How many distinct labels a click on Print produces; copies multiply it.
   const printCount =
     dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
+  const printLabel = printButtonLabel({ records: printCount, copies });
 
   return (
     <div className="app">
@@ -1037,6 +1038,7 @@ export function App() {
           <button
             type="button"
             className="primary"
+            aria-label={`${printLabel}${directUsb ? " (USB)" : ""}`}
             onClick={() => void handlePrint()}
             title={
               directUsb
@@ -1044,7 +1046,9 @@ export function App() {
                 : "Open the system print dialog"
             }
           >
-            {printButtonLabel({ records: printCount, copies })}
+            {printLabel.replace(/ labels$/, "")}
+            {/* Dropped from 721–1439px so the toolbar keeps one row; the name keeps it. */}
+            {printLabel.endsWith(" labels") && <span className="print-noun"> labels</span>}
             {directUsb ? " (USB)" : ""}
           </button>
           {printCount > 1 && (

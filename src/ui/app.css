@@ -1872,8 +1872,14 @@ dialog.modal:not([open]) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 32px;
-    padding: 5px;
+    min-width: 30px;
+    padding: 4px;
+  }
+
+  .toolbar .print-tips-button,
+  .toolbar .help-button {
+    min-width: 28px;
+    padding-inline: 4px;
   }
 
   /* A palette: icon buttons sit close, like one control. */
@@ -1903,10 +1909,10 @@ dialog.modal:not([open]) {
   /* The name gives way first when the row is tight. */
   .toolbar .doc-name {
     /* Basis at the minimum: a wrapping row breaks on the basis, not min-width. */
-    flex: 1 1 110px;
-    width: 110px;
+    flex: 1 1 72px;
+    width: 72px;
     max-width: 220px;
-    min-width: 100px;
+    min-width: 72px;
     text-overflow: ellipsis;
   }
 
@@ -1924,8 +1930,10 @@ dialog.modal:not([open]) {
     padding-inline: 8px;
   }
 
+  /* Room for "99" beside the spinner. */
   .toolbar #copies {
     width: 44px;
+    padding-inline: 5px 2px;
   }
 
   /* Sized to the current value, not the longest option ("Custom size / DPI…"). */
@@ -1938,6 +1946,13 @@ dialog.modal:not([open]) {
     flex: none;
     display: inline-block;
     width: 92px;
+  }
+}
+
+/* "Print 120 labels" reads "Print 120" until 1440px; the name stays whole. */
+@media (min-width: 721px) and (max-width: 1439px) {
+  .toolbar .print-noun {
+    display: none;
   }
 }
 
