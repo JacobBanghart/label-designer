@@ -56,18 +56,18 @@ Currently supported:
   CUPS, no vendor driver, with darkness, speed, rotation and registration offset
   under your control. See [docs/direct-usb.md](docs/direct-usb.md)
 - Printing via the browser's native print dialog, for everything else
-
-Not yet implemented: barcodes and QR.
+- **Barcodes and QR** — Code 128, EAN-13 / UPC-A and QR, encoded in the app
+  itself. A value that cannot be encoded refuses to print rather than printing a
+  code that will not scan
+- **Bulk labels** — bind text or a barcode to a variable, fill the values by
+  hand or from a CSV, step through the records on the canvas, and print the
+  whole run in one go
 
 > **Round label dimensions are unverified.** They map to the Rollo driver's
 > `Round108` / `Round144` media options, read as 1.08" and 1.44" diameters.
 > That reading is inferred from the option names, not measured. Check against
 > your stock before a real run, and correct `LABEL_SIZES` in
 > `src/core/label.ts` if it is wrong.
-
-Barcode support is **deliberately** deferred rather than merely missing --
-barcode management is a design question in its own right, and guessing at it
-now would mean a migration later.
 
 ### Units and precision
 
@@ -175,7 +175,7 @@ everything else is built around:
 LabelDocument  ->  MonoRaster (packed 1bpp)  ->  transport
                           |
                           +-- PdfTransport  (browser print dialog)
-                          +-- WebUsbTransport  (future)
+                          +-- WebUsbTransport  (direct USB, TSPL)
 ```
 
 `MonoRaster` is the canonical render artifact rather than a PNG or PDF,
