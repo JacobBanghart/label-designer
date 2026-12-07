@@ -57,6 +57,7 @@ import { useStatus } from "./status.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
+import { placeAt, placeFree } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -228,7 +229,7 @@ export function App() {
 
   /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
-    async (files: FileList | File[]) => {
+    async (files: FileList | File[], dropPoint?: { x: number; y: number }) => {
       for (const file of Array.from(files)) {
         if (isPdfFile(file)) {
           showStatus("info", `Rendering ${file.name}...`, { sticky: true });
@@ -255,7 +256,11 @@ export function App() {
           showStatus("error", `Could not read ${file.name}.`);
           continue;
         }
-        dispatch({ type: "addElement", element: createImageElement(doc, imported) });
+        const element = createImageElement(doc, imported);
+        dispatch({
+          type: "addElement",
+          element: dropPoint ? placeAt(doc, element, dropPoint) : placeFree(doc, element),
+        });
       }
     },
     [dispatch, doc, showStatus, clearStatus],
@@ -544,7 +549,10 @@ export function App() {
               label: SYMBOLOGY_LABELS[symbology],
               hint: BARCODE_HINTS[symbology],
               run: () =>
-                dispatch({ type: "addElement", element: createBarcodeElement(doc, symbology) }),
+                dispatch({
+                  type: "addElement",
+                  element: placeFree(doc, createBarcodeElement(doc, symbology)),
+                }),
             }))}
           />
           {TOOLS.map(({ kind, label, hint }) => (
@@ -668,7 +676,15 @@ export function App() {
           onDrop={async (event) => {
             event.preventDefault();
             setDragOver(false);
-            if (event.dataTransfer.files.length) await importImages(event.dataTransfer.files);
+            if (!event.dataTransfer.files.length) return;
+            // Where on the label it was dropped, in label pixels.
+            const canvas = event.currentTarget.querySelector(".stage-canvas");
+            const rect = canvas?.getBoundingClientRect();
+            const point = rect && {
+              x: (event.clientX - rect.left) / scale - offsetX,
+              y: (event.clientY - rect.top) / scale - offsetY,
+            };
+            await importImages(event.dataTransfer.files, point);
           }}
         >
           <div className="stage-meta">
