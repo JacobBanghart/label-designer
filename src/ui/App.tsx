@@ -77,6 +77,8 @@ import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { enlargeHint, nothingSelectedHint } from "./pointerCopy.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -178,6 +180,8 @@ export function App() {
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   useRevealInspector(sidebarRef, selectedIds);
+  /** A finger, not a mouse: hints say "tap" rather than "click". */
+  const coarse = useCoarsePointer();
 
   /*
    * The merge dataset, loaded per label and held outside the document.
@@ -1272,10 +1276,7 @@ export function App() {
                 ) : (
                   <div className="empty">
                     <p>Nothing selected.</p>
-                    <p className="hint">
-                      Add a text element, or click one on the label to edit it. Drag to move, use
-                      the handles to resize and rotate.
-                    </p>
+                    <p className="hint">{nothingSelectedHint(coarse)}</p>
                   </div>
                 )}
                 <LibraryPanel
@@ -1315,7 +1316,7 @@ export function App() {
                   {showPreview ? (
                     <>
                       <p className="hint">
-                        Exactly what gets burned &mdash; 1 bit, no grey. Click to enlarge.
+                        Exactly what gets burned &mdash; 1 bit, no grey. {enlargeHint(coarse)}
                       </p>
                       <MonoPreview
                         doc={resolvedDoc}
