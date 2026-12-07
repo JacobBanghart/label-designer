@@ -163,7 +163,10 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
  */
 export function densityHint(moduleSizePx: number, square: boolean, dpi: number): string {
   const unit = square ? "square" : "bar";
-  const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"}`;
+  // Dots alone mean different widths at 203 and 300 DPI; the millimetres are
+  // what a scanner sees.
+  const mm = Number(((moduleSizePx / dpi) * 25.4).toFixed(2));
+  const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"} (${mm} mm)`;
   return moduleSizePx < 2
     ? `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`
     : `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;

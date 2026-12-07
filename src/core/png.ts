@@ -57,7 +57,7 @@ async function zlibDeflate(bytes: Uint8Array): Promise<Uint8Array> {
 
 /**
  * Encode a MonoRaster as a grayscale, bit-depth-1 PNG. 1:1 pixel mapping, no
- * scaling, no resampling.
+ * scaling, no resampling; the raster's DPI is recorded in a pHYs chunk.
  */
 export async function encodeMonoRasterAsPng(raster: MonoRaster): Promise<Uint8Array> {
   const rowBytes = bytesPerRow(raster.widthPx);
@@ -87,9 +87,16 @@ export async function encodeMonoRasterAsPng(raster: MonoRaster): Promise<Uint8Ar
   ihdr[11] = 0; // filter method
   ihdr[12] = 0; // interlace method
 
+  // pHYs: the raster's resolution, so an exported PNG opens at its physical
+  // size (a 300 DPI label as big as a 203 DPI one) instead of the viewer's 72
+  // or 96 DPI guess. Pixels per metre, unit specifier 1 = metre.
+  const ppm = Math.round(raster.dpi / 0.0254);
+  const phys = concatBytes([u32(ppm), u32(ppm), new Uint8Array([1])]);
+
   return concatBytes([
     PNG_SIGNATURE,
     chunk("IHDR", ihdr),
+    chunk("pHYs", phys),
     chunk("IDAT", idatData),
     chunk("IEND", new Uint8Array(0)),
   ]);
