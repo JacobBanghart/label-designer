@@ -1750,6 +1750,33 @@ dialog.modal:not([open]) {
  * Layers list, recently deleted, editable-title affordance.
  * ========================================================================== */
 
+/*
+ * The name reads as a heading, so it needs a visible "you can edit this": a
+ * pencil after the text, and the existing border on hover and focus.
+ */
+.doc-name {
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23646b78' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 14px 14px;
+  text-overflow: ellipsis;
+}
+
+.doc-name:hover,
+.doc-name:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234f46e5' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+}
+
+/* Sized to the name, so the pencil sits right after it rather than far off. */
+@media (min-width: 721px) {
+  .doc-name {
+    field-sizing: content;
+    min-width: 6ch;
+    max-width: 320px;
+  }
+}
+
 /* A toggle that opens a section, drawn as the section's heading. */
 .disclosure {
   border: 1px solid transparent;
