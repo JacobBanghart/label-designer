@@ -2879,3 +2879,31 @@ dialog.more-sheet::backdrop {
 .doc-name-wrap {
   display: contents;
 }
+
+/* A label just deleted holds its row, so the next x does not slide under the pointer. */
+.library-list li.library-deleted {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: default;
+}
+
+.library-deleted-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-deleted button.link {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}

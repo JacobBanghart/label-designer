@@ -25,6 +25,8 @@ import {
   filterEntries,
   libraryRows,
   relativeTime,
+  rowsWithDeleted,
+  type DeletedRow,
   sizeDescription,
   trashMeta,
   UNTITLED,
@@ -48,6 +50,8 @@ interface Props {
   onDelete: (id: string) => void;
   onReorder: (ids: string[]) => void;
   onRestore: (item: TrashItem) => void;
+  /** Undo the last label delete, as its notice and Ctrl+Z do. */
+  onUndoDelete?: () => void;
   reveal?: LibraryReveal | null;
 }
 
@@ -61,6 +65,7 @@ export function LibraryPanel({
   onDelete,
   onReorder,
   onRestore,
+  onUndoDelete,
   reveal,
 }: Props) {
   const all = libraryRows(library, live);
@@ -72,6 +77,9 @@ export function LibraryPanel({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [trashOpen, setTrashOpen] = useState(false);
+  /** The row just deleted, held until the pointer leaves the list (rowsWithDeleted). */
+  const [deleted, setDeleted] = useState<DeletedRow | null>(null);
+  const rows = rowsWithDeleted(entries, deleted, filtering);
   /** The label just moved from the keyboard, whose button keeps focus. */
   const movedId = useRef<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -159,70 +167,104 @@ export function LibraryPanel({
       ) : entries.length === 0 ? (
         <p className="hint">No labels match &ldquo;{query.trim()}&rdquo;.</p>
       ) : (
-        <ul className="library-list">
-          {entries.map(({ doc, updatedAt }) => (
-            <li
-              key={doc.id}
-              className={[
-                doc.id === live.id ? "active" : "",
-                doc.id === draggingId ? "dragging" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              // A filtered list has gaps, so a drop position in it is ambiguous.
-              draggable={!filtering}
-              onDragStart={() => setDraggingId(doc.id)}
-              onDragEnd={() => setDraggingId(null)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                dropOn(doc.id);
-                setDraggingId(null);
-              }}
-            >
-              <button
-                ref={(node) => {
-                  if (node) buttons.current.set(doc.id, node);
-                  else buttons.current.delete(doc.id);
-                }}
-                type="button"
-                className="open"
-                aria-current={doc.id === live.id ? "true" : undefined}
-                onClick={() => onOpen(doc)}
-                onKeyDown={(event) => {
-                  if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
-                    return;
-                  }
+        <ul
+          className="library-list"
+          // The held row has done its job once the pointer is elsewhere.
+          onPointerLeave={() => setDeleted(null)}
+        >
+          {rows.map((row) => {
+            if (row.kind === "deleted") {
+              return (
+                <li
+                  key={`deleted-${row.row.id}`}
+                  className="library-deleted"
+                  style={row.row.height ? { height: row.row.height } : undefined}
+                >
+                  <span className="library-deleted-text">Deleted &ldquo;{row.row.name}&rdquo;</span>
+                  {onUndoDelete && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setDeleted(null);
+                        onUndoDelete();
+                      }}
+                    >
+                      Undo
+                    </button>
+                  )}
+                </li>
+              );
+            }
+            const { doc, updatedAt } = row.entry;
+            return (
+              <li
+                key={doc.id}
+                className={[
+                  doc.id === live.id ? "active" : "",
+                  doc.id === draggingId ? "dragging" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                // A filtered list has gaps, so a drop position in it is ambiguous.
+                draggable={!filtering}
+                onDragStart={() => setDraggingId(doc.id)}
+                onDragEnd={() => setDraggingId(null)}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
                   event.preventDefault();
-                  // Arrows would otherwise also nudge the selected element.
-                  event.stopPropagation();
-                  if (filtering) {
-                    setAnnouncement("Clear the filter to reorder labels.");
-                    return;
-                  }
-                  moveByKeyboard(doc, event.key === "ArrowUp" ? -1 : 1);
+                  dropOn(doc.id);
+                  setDraggingId(null);
                 }}
               >
-                <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />
-                <span className="open-text">
-                  <span className="name">{doc.name || UNTITLED}</span>
-                  <span className="meta">
-                    {sizeDescription(doc)} &middot; {elementCount(doc)}
-                    {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
+                <button
+                  ref={(node) => {
+                    if (node) buttons.current.set(doc.id, node);
+                    else buttons.current.delete(doc.id);
+                  }}
+                  type="button"
+                  className="open"
+                  aria-current={doc.id === live.id ? "true" : undefined}
+                  onClick={() => onOpen(doc)}
+                  onKeyDown={(event) => {
+                    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+                      return;
+                    }
+                    event.preventDefault();
+                    // Arrows would otherwise also nudge the selected element.
+                    event.stopPropagation();
+                    if (filtering) {
+                      setAnnouncement("Clear the filter to reorder labels.");
+                      return;
+                    }
+                    moveByKeyboard(doc, event.key === "ArrowUp" ? -1 : 1);
+                  }}
+                >
+                  <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />
+                  <span className="open-text">
+                    <span className="name">{doc.name || UNTITLED}</span>
+                    <span className="meta">
+                      {sizeDescription(doc)} &middot; {elementCount(doc)}
+                      {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
+                    </span>
                   </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="remove"
-                aria-label={`Delete ${doc.name || UNTITLED}`}
-                title="Delete (kept in Recently deleted)"
-                onClick={() => onDelete(doc.id)}
-              >
-                ×
-              </button>
-            </li>
-          ))}
+                </button>
+                <button
+                  type="button"
+                  className="remove"
+                  aria-label={`Delete ${doc.name || UNTITLED}`}
+                  title="Delete (kept in Recently deleted)"
+                  onClick={() => {
+                    const index = all.findIndex((e) => e.doc.id === doc.id);
+                    setDeleted({ id: doc.id, name: doc.name || UNTITLED, index });
+                    onDelete(doc.id);
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {all.length > 1 && (

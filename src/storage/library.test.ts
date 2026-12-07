@@ -13,6 +13,7 @@ import {
   setActiveId,
   snapshotLabel,
   sortedEntries,
+  takePlaceOf,
   uniqueName,
 } from "./library.ts";
 import { loadDataset, saveDataset } from "./dataset.ts";
@@ -185,6 +186,27 @@ describe("snapshotLabel / restoreLabel", () => {
 
   it("has nothing to snapshot for an unknown id", () => {
     expect(snapshotLabel("missing")).toBeNull();
+  });
+});
+
+describe("takePlaceOf", () => {
+  it("puts the new label where the blank one was, and drops the blank one", () => {
+    saveToLibrary(doc("a"));
+    saveToLibrary(doc("blank", "Untitled label 1"));
+    saveToLibrary(doc("c"));
+    saveDataset("blank", { names: ["x"], records: [] });
+    saveToLibrary(doc("imported"));
+
+    const library = takePlaceOf("imported", "blank");
+
+    expect(sortedEntries(library).map((e) => e.doc.id)).toEqual(["a", "imported", "c"]);
+    expect(loadLibrary().blank).toBeUndefined();
+    expect(loadDataset("blank")).toEqual({ names: [], records: [] });
+  });
+
+  it("does nothing to a label asked to replace itself", () => {
+    saveToLibrary(doc("a"));
+    expect(Object.keys(takePlaceOf("a", "a"))).toEqual(["a"]);
   });
 });
 

@@ -202,6 +202,17 @@ describe("clipboard, arrange and templates", () => {
  * presses of Undo to take back.
  */
 describe("renaming", () => {
+  it("names the label and adds the element as one undo step", () => {
+    const doc = createDocument();
+    const start: EditorState = { history: createHistory(doc), selectedIds: [] };
+    const element = createTextElement(doc);
+    const added = run(start, { type: "addElement", element, name: "etsy-order-1234" });
+    expect(added.history.present.name).toBe("etsy-order-1234");
+    expect(added.history.present.elements.map((el) => el.id)).toEqual([element.id]);
+    expect(added.selectedIds).toEqual([element.id]);
+    expect(run(added, { type: "undo" }).history.present).toBe(doc);
+  });
+
   const name = (state: EditorState) => state.history.present.name;
   const typing = (word: string): EditorAction[] => [
     { type: "beginGesture" },
