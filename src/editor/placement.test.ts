@@ -21,6 +21,7 @@ import {
   placeFreeShrinking,
   placeNew,
   SAFE_INSET_IN,
+  shapeAt,
 } from "./placement.ts";
 import { boundingBox } from "./snapping.ts";
 
@@ -335,5 +336,29 @@ describe("createTextElement", () => {
   it("is one line tall", () => {
     const text = createTextElement(createDocument("4x6"));
     expect(text.heightPx).toBe(Math.ceil(text.fontSizePx * 1.2));
+  });
+});
+
+describe("shapeAt", () => {
+  it("centres a default-size shape on the click", () => {
+    const doc = createDocument("4x6");
+    const rect = shapeAt(doc, "rect", { x: 400, y: 600 })!;
+    expect(rect).toMatchObject({ kind: "rect", widthPx: 203, heightPx: 102 });
+    expect(Math.abs(rect.x + rect.widthPx / 2 - 400)).toBeLessThanOrEqual(1);
+    expect(Math.abs(rect.y + rect.heightPx / 2 - 600)).toBeLessThanOrEqual(1);
+    expect(shapeAt(doc, "arrow", { x: 400, y: 600 })).toMatchObject({
+      kind: "arrow",
+      widthPx: 203,
+    });
+  });
+
+  it("keeps a shape clicked at the edge on the label", () => {
+    const doc = createDocument("2x1");
+    const shape = shapeAt(doc, "ellipse", { x: 0, y: 0 })!;
+    expect(isOutOfBounds(shape, documentGeometry(doc))).toBe(false);
+  });
+
+  it("places nothing for the pen, whose stroke is the drag", () => {
+    expect(shapeAt(createDocument("4x6"), "freehand", { x: 10, y: 10 })).toBeNull();
   });
 });

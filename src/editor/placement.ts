@@ -16,8 +16,10 @@ import {
   isTextElement,
   type Element,
   type LabelDocument,
+  type ShapeElement,
 } from "../core/document.ts";
 import { documentGeometry, type LabelGeometry } from "../core/label.ts";
+import { createShapeElement, type ShapeKind } from "./operations.ts";
 import { clampIntoBounds, isOutOfBounds } from "./bounds.ts";
 import { boundingBox, type Box } from "./snapping.ts";
 
@@ -413,4 +415,19 @@ function overlapArea(a: Box, b: Box): number {
   const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
   const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
   return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * A default-size shape centred on `point` (label pixels), for a click with a
+ * shape tool rather than a drag: WCAG 2.5.7 asks that drawing not need a drag.
+ * Null for the pen, whose stroke is the drag itself (the criterion's
+ * "essential" exception) -- a click there places nothing.
+ */
+export function shapeAt(
+  doc: LabelDocument,
+  kind: ShapeKind,
+  point: { x: number; y: number },
+): ShapeElement | null {
+  if (kind === "freehand") return null;
+  return placeAt(doc, createShapeElement(doc, kind), point);
 }

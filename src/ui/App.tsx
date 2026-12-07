@@ -94,6 +94,7 @@ import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
+import { useCreateTools } from "./useCreateTools.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 import { useViewKeys } from "./useViewKeys.ts";
@@ -116,10 +117,26 @@ const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
-  { kind: "rect", label: "Rect", hint: "Rectangle (R) -- drag on the label" },
-  { kind: "ellipse", label: "Ellipse", hint: "Ellipse (O) -- drag on the label" },
-  { kind: "line", label: "Line", hint: "Line (L) -- drag on the label" },
-  { kind: "arrow", label: "Arrow", hint: "Arrow (A) -- drag on the label" },
+  {
+    kind: "rect",
+    label: "Rect",
+    hint: "Rectangle (R) -- drag on the label, or click or press Enter to place one",
+  },
+  {
+    kind: "ellipse",
+    label: "Ellipse",
+    hint: "Ellipse (O) -- drag on the label, or click or press Enter to place one",
+  },
+  {
+    kind: "line",
+    label: "Line",
+    hint: "Line (L) -- drag on the label, or click or press Enter to place one",
+  },
+  {
+    kind: "arrow",
+    label: "Arrow",
+    hint: "Arrow (A) -- drag on the label, or click or press Enter to place one",
+  },
   { kind: "freehand", label: "Pen", hint: "Freehand pen (P) -- drag on the label" },
 ] as const;
 
@@ -202,6 +219,7 @@ export function App() {
     },
     [dispatch],
   );
+  const { addText } = useCreateTools({ doc, dispatch, tool, setTool, startEditing });
   const canvasKeys = useCanvasKeyboard({
     doc,
     selectedIds,
@@ -307,7 +325,7 @@ export function App() {
       }
       if (key === "t") {
         event.preventDefault();
-        dispatch({ type: "addText" });
+        addText();
         return;
       }
       const next = TOOL_KEYS[key];
@@ -319,7 +337,7 @@ export function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dispatch]);
+  }, [addText]);
 
   // Autosave. Safe to run unconditionally only because the editor is seeded
   // from storage during initialisation (see useEditor call above) -- there is
@@ -942,7 +960,7 @@ export function App() {
           >
             Multi-select
           </button>
-          <button type="button" onClick={() => dispatch({ type: "addText" })} title="Add text (T)">
+          <button type="button" onClick={addText} title="Add text (T)">
             <ToolIcon name="text" />
             <span className="tool-label">Text</span>
           </button>
@@ -1174,8 +1192,8 @@ export function App() {
           </div>
 
           <p id="canvas-help" className="visually-hidden">
-            Tab and Shift+Tab select elements, arrow keys move them, Enter edits text. Press
-            question mark for all shortcuts.
+            Tab and Shift+Tab select elements, arrow keys move them, Enter edits text. With a shape
+            tool chosen, Enter places a shape. Press question mark for all shortcuts.
           </p>
           <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
           {doc.elements.length === 0 && tool === null && (

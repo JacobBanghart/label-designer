@@ -91,7 +91,7 @@ export function useCanvasKeyboard({ doc, selectedIds, dispatch, onEditStart }: O
  * that -- after clicking the Text button, Enter should not both add a second
  * text element and open the first for editing.
  */
-function ownsEnter(target: EventTarget | null): boolean {
+export function ownsEnter(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (/^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(target.tagName)) return true;

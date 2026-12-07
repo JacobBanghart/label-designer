@@ -23,6 +23,7 @@ import {
 import { documentGeometry } from "../core/label.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
+import { shapeAt } from "../editor/placement.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { TextNode } from "./TextNode.tsx";
@@ -398,14 +399,17 @@ export function LabelCanvas({
     const points = draft;
     setDraft(null);
 
-    const element =
+    const drawn =
       tool === "rect" || tool === "ellipse"
         ? boxElementFromDrag(doc, tool, points)
         : polylineFromPoints(doc, tool, points);
 
-    // A click without a drag produces a degenerate element; drop it rather than
-    // leaving an invisible zero-size shape on the label.
-    if (element) dispatch({ type: "addElement", element });
+    // A click without a drag places a default-size shape at the click, so
+    // nothing needs a drag (WCAG 2.5.7). The pen has no default stroke: a
+    // click with it places nothing and keeps the pen.
+    const element = drawn ?? shapeAt(doc, tool, { x: points[0]!, y: points[1]! });
+    if (!element) return;
+    dispatch({ type: "addElement", element });
     onToolUsed();
   }
 
