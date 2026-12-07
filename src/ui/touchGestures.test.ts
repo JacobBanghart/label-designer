@@ -17,6 +17,11 @@ import {
   touchStartMode,
   TOUCH_HANDLE_MAX_PX,
   TOUCH_HANDLE_MIN_PX,
+  TOUCH_HANDLE_PADDING_PX,
+  TOUCH_HIT_PX,
+  TOUCH_ROTATE_OFFSET_PX,
+  MID_HANDLE_ROOM_PX,
+  touchHitRect,
 } from "./touchGestures.ts";
 
 describe("tap versus drag", () => {
@@ -140,11 +145,11 @@ describe("selecting by pressing an element", () => {
 
 describe("touch resize handles", () => {
   it("shows all eight handles on a box with room for them", () => {
-    expect(touchAnchors(200, 200, 24)).toHaveLength(8);
+    expect(touchAnchors(200, 200)).toHaveLength(8);
   });
 
   it("drops the side handles of a short box, keeping every corner", () => {
-    const anchors = touchAnchors(140, 50, 24);
+    const anchors = touchAnchors(180, 50);
     expect(anchors).toEqual(
       expect.arrayContaining(["top-left", "top-right", "bottom-left", "bottom-right"]),
     );
@@ -153,37 +158,52 @@ describe("touch resize handles", () => {
     expect(anchors).not.toContain("middle-right");
   });
 
-  it("keeps only the corners on a tiny box", () => {
-    expect(touchAnchors(40, 40, 24)).toEqual([
-      "top-left",
-      "top-right",
-      "bottom-left",
-      "bottom-right",
-    ]);
+  it("keeps only the corners on a small line of text", () => {
+    // "$9.99" on a 2x1 fitted to a 390px phone: about 105 x 45.
+    expect(touchAnchors(105, 45)).toEqual(["top-left", "top-right", "bottom-left", "bottom-right"]);
+  });
+
+  it("only puts a middle handle where its target clears both corners'", () => {
+    expect(MID_HANDLE_ROOM_PX).toBeGreaterThanOrEqual(3 * TOUCH_HIT_PX);
+    expect(touchAnchors(MID_HANDLE_ROOM_PX - 1, 300)).not.toContain("top-center");
+    expect(touchAnchors(MID_HANDLE_ROOM_PX, 300)).toContain("top-center");
   });
 });
 
 describe("touch handle size", () => {
-  it("is full size on a label with room for it", () => {
-    // A 4x6 fitted to a 390px phone is about 235px wide.
+  it("is drawn small, at most 16px", () => {
     expect(touchHandleSize(235)).toBe(TOUCH_HANDLE_MAX_PX);
     expect(touchHandleSize(1000)).toBe(TOUCH_HANDLE_MAX_PX);
+    expect(TOUCH_HANDLE_MAX_PX).toBeLessThanOrEqual(16);
   });
 
-  it("shrinks on a small label on screen", () => {
+  it("shrinks on a small label on screen, never below 12px", () => {
     // A 2x1 fitted to a 390px phone is about 147px tall.
-    const size = touchHandleSize(147);
-    expect(size).toBeLessThan(TOUCH_HANDLE_MAX_PX);
-    expect(size).toBeGreaterThanOrEqual(TOUCH_HANDLE_MIN_PX);
-  });
-
-  it("never goes below a fingertip's minimum", () => {
+    expect(touchHandleSize(147)).toBeLessThanOrEqual(TOUCH_HANDLE_MAX_PX);
     expect(touchHandleSize(60)).toBe(TOUCH_HANDLE_MIN_PX);
     expect(touchHandleSize(0)).toBe(TOUCH_HANDLE_MIN_PX);
-    expect(TOUCH_HANDLE_MIN_PX).toBeGreaterThanOrEqual(16);
+    expect(TOUCH_HANDLE_MIN_PX).toBeGreaterThanOrEqual(12);
   });
 
-  it("grows back as the label is zoomed in", () => {
-    expect(touchHandleSize(147 * 2)).toBe(TOUCH_HANDLE_MAX_PX);
+  it("keeps a fingertip's target whatever size it is drawn", () => {
+    for (const size of [TOUCH_HANDLE_MIN_PX, 14, TOUCH_HANDLE_MAX_PX]) {
+      const hit = touchHitRect(size);
+      expect(hit.width).toBeGreaterThanOrEqual(44);
+      expect(hit.height).toBeGreaterThanOrEqual(44);
+      // Centred on the drawn square.
+      expect(hit.x + hit.width / 2).toBe(size / 2);
+      expect(hit.y + hit.height / 2).toBe(size / 2);
+    }
+  });
+
+  it("keeps the rotate handle's target clear of the top-centre handle's", () => {
+    expect(TOUCH_ROTATE_OFFSET_PX - 2 * TOUCH_HANDLE_PADDING_PX).toBeGreaterThanOrEqual(
+      TOUCH_HIT_PX,
+    );
+  });
+
+  it("reaches only a little way into the selection", () => {
+    // A target's half-width past the padding: how far it covers the content.
+    expect(TOUCH_HIT_PX / 2 - TOUCH_HANDLE_PADDING_PX).toBeLessThanOrEqual(12);
   });
 });

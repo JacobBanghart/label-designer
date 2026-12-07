@@ -48,7 +48,9 @@ import {
   selectionOnPress,
   touchAnchors,
   touchHandleSize,
-  TOUCH_HANDLE_MAX_PX,
+  touchHitRect,
+  TOUCH_HANDLE_PADDING_PX,
+  TOUCH_ROTATE_OFFSET_PX,
   touchStartMode,
   type Point,
   type TouchMode,
@@ -69,10 +71,18 @@ const ROTATE_HANDLE_OFFSET_PX = 28;
 const SELECTION_COLOR = "#1a73e8";
 
 /**
- * The rotate-handle distance for a finger, at full handle size. A 12px handle
- * is a fraction of a fingertip; the touch size comes from touchHandleSize.
+ * On touch every handle, the rotate knob included, keeps a fingertip-sized
+ * target however small it is drawn (see touchHitRect).
  */
-const TOUCH_ROTATE_HANDLE_OFFSET_PX = 40;
+function touchAnchorHit(anchor: Konva.Rect) {
+  anchor.hitFunc((context, shape) => {
+    const hit = touchHitRect(shape.width());
+    context.beginPath();
+    context.rect(hit.x, hit.y, hit.width, hit.height);
+    context.closePath();
+    context.fillStrokeShape(shape);
+  });
+}
 
 /**
  * Angles the rotate handle snaps to.
@@ -624,7 +634,7 @@ export function LabelCanvas({
    * the selection's bounding box in screen pixels; undefined on a mouse, which
    * leaves Konva's default of all eight.
    */
-  // Finger-sized handles, scaled down on a label that is small on screen.
+  // Drawn small, scaled with the label on screen; hit areas stay fingertip-sized.
   const touchHandle = touchHandleSize(Math.min(geometry.widthPx, geometry.heightPx) * scale);
   let enabledAnchors: string[] | undefined;
   if (coarse) {
@@ -634,7 +644,7 @@ export function LabelCanvas({
     if (boxes.length > 0) {
       const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left));
       const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
-      enabledAnchors = touchAnchors(width * scale, height * scale, touchHandle);
+      enabledAnchors = touchAnchors(width * scale, height * scale);
     }
   }
 
@@ -941,20 +951,15 @@ export function LabelCanvas({
             borderStrokeWidth={1}
             anchorStrokeWidth={1}
             anchorCornerRadius={coarse ? 6 : 0}
-            // Finger-sized handles sit just outside the box rather than over
-            // the content, so a tap or double-tap on a short line of text hits
-            // the text, not a handle.
-            padding={coarse ? touchHandle / 2 : 0}
+            // Touch handles sit just outside the box rather than over the
+            // content, so a tap or double-tap on a short line of text hits the
+            // text, not a handle.
+            padding={coarse ? TOUCH_HANDLE_PADDING_PX : 0}
             enabledAnchors={enabledAnchors}
+            anchorStyleFunc={coarse ? touchAnchorHit : undefined}
             // Konva places the rotate handle `padding` closer to the box rather
-            // than further out, so with the touch padding it sat on top of the
-            // top-centre handle. Add the padding back twice: once to undo that,
-            // once to measure from the padded edge.
-            rotateAnchorOffset={
-              coarse
-                ? (TOUCH_ROTATE_HANDLE_OFFSET_PX * touchHandle) / TOUCH_HANDLE_MAX_PX + touchHandle
-                : ROTATE_HANDLE_OFFSET_PX
-            }
+            // than further out; TOUCH_ROTATE_OFFSET_PX allows for that.
+            rotateAnchorOffset={coarse ? TOUCH_ROTATE_OFFSET_PX : ROTATE_HANDLE_OFFSET_PX}
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
             rotationSnapTolerance={ROTATION_SNAP_TOLERANCE}
             boundBoxFunc={(oldBox, newBox) => {
