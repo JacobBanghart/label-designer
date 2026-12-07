@@ -7,7 +7,8 @@ import {
   createShapeElement,
   createTextElement,
 } from "../editor/operations.ts";
-import { dropIndex, layerRows, reorderTargets, truncate } from "./layers.ts";
+import { createImageElement } from "../editor/importImage.ts";
+import { dropIndex, layerName, layerRows, reorderTargets, truncate } from "./layers.ts";
 
 const base = createDocument();
 
@@ -59,6 +60,45 @@ describe("layerRows", () => {
       ["Line", true, false],
       ["Rectangle", false, true],
     ]);
+  });
+});
+
+describe("naming (round 3)", () => {
+  it("calls a 12-digit retail code UPC-A and a 13-digit one EAN-13", () => {
+    const upc = { ...createBarcodeElement(base, "ean13"), value: "012345678905" };
+    const ean = { ...createBarcodeElement(base, "ean13"), value: "4006381333931" };
+    const [eanRow, upcRow] = layerRows(docWith(upc, ean));
+    expect(upcRow!.label).toBe("UPC-A 012345678905");
+    expect(eanRow!.label).toBe("EAN-13 4006381333931");
+  });
+
+  it("names an image after its file, and numbers unnamed ones", () => {
+    const imported = { src: "data:,", widthPx: 10, heightPx: 10 };
+    const logo = createImageElement(base, { ...imported, name: "logo.png" });
+    const a = createImageElement(base, imported);
+    const b = createImageElement(base, imported);
+    expect(layerRows(docWith(logo, a, b)).map((r) => r.label)).toEqual([
+      "Image 2",
+      "Image 1",
+      "logo.png",
+    ]);
+  });
+
+  it("does not say the kind twice", () => {
+    const [ellipse, rect] = layerRows(
+      docWith(createShapeElement(base, "rect"), createShapeElement(base, "ellipse")),
+      [],
+      [],
+    );
+    expect(layerName(rect!)).toBe("Rectangle");
+    expect(layerName(ellipse!)).toBe("Ellipse");
+    expect(layerName({ kindName: "Rectangle", label: "Rectangle 2", clipped: true })).toBe(
+      "Rectangle 2, outside the label",
+    );
+    expect(layerName({ kindName: "Text", label: "Ship to", clipped: false })).toBe("Text: Ship to");
+    expect(layerName({ kindName: "Text", label: "Text 2 go", clipped: false })).toBe(
+      "Text: Text 2 go",
+    );
   });
 });
 

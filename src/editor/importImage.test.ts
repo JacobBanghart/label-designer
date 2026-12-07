@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { fitWithin } from "./importImage.ts";
+import { fitWithin, importedName } from "./importImage.ts";
 
 describe("fitWithin", () => {
   it("scales a large image down to the limit, preserving aspect", () => {
@@ -28,5 +28,14 @@ describe("fitWithin", () => {
 
     expect(width).toBeGreaterThanOrEqual(1);
     expect(height).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("importedName", () => {
+  it("keeps a real file name and drops the browser's pasted placeholder", () => {
+    expect(importedName("logo.png")).toBe("logo.png");
+    expect(importedName(" Shop Logo.JPG ")).toBe("Shop Logo.JPG");
+    expect(importedName("image.png")).toBeUndefined();
+    expect(importedName("")).toBeUndefined();
   });
 });

@@ -18,6 +18,7 @@ import {
   type QrEcc,
   type Symbology,
 } from "../core/barcode/index.ts";
+import { symbologyName } from "../editor/barcodeName.ts";
 import type { BarcodeElement } from "../core/document.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
@@ -57,7 +58,7 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
 
   return (
     <div className="inspector">
-      <h2>Barcode</h2>
+      <h2>{element.symbology === "qr" ? "QR code" : `${symbologyName(element)} barcode`}</h2>
 
       <label className="field">
         <span>Symbology</span>

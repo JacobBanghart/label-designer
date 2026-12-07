@@ -7,8 +7,8 @@
  * described in words.
  */
 
-import { SYMBOLOGY_LABELS } from "../core/barcode/index.ts";
 import type { Element, LabelDocument } from "../core/document.ts";
+import { symbologyName } from "./barcodeName.ts";
 
 /**
  * The element Tab (or Shift+Tab) should select next, in paint order, or null
@@ -49,14 +49,13 @@ export function describeElement(element: Element): string {
       return element.binding ? `${base}, variable ${element.binding}` : base;
     }
     case "barcode": {
-      const name =
-        element.symbology === "qr" ? "QR code" : `${SYMBOLOGY_LABELS[element.symbology]} barcode`;
+      const name = element.symbology === "qr" ? "QR code" : `${symbologyName(element)} barcode`;
       return element.binding
         ? `${name}, variable ${element.binding}`
         : `${name} ${quote(element.value)}`;
     }
     case "image":
-      return "Image";
+      return element.name?.trim() ? `Image ${quote(element.name.trim())}` : "Image";
     case "rect":
       return element.filled ? "Filled rectangle" : "Rectangle";
     case "ellipse":

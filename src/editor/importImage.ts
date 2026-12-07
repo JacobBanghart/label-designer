@@ -30,6 +30,8 @@ export interface ImportedImage {
    * art. Absent means line art. Decides the starting halftone mode.
    */
   photo?: boolean;
+  /** The file's name, when it has a real one (not a pasted "image.png"). */
+  name?: string;
 }
 
 /**
@@ -70,7 +72,24 @@ export async function readImageFile(file: File): Promise<ImportedImage | null> {
   ctx.drawImage(image, 0, 0, width, height);
   const photo = isContinuousTone(ctx.getImageData(0, 0, width, height).data, width, height);
 
-  return { src: canvas.toDataURL("image/png"), widthPx: width, heightPx: height, photo };
+  const name = importedName(file.name);
+  return {
+    src: canvas.toDataURL("image/png"),
+    widthPx: width,
+    heightPx: height,
+    photo,
+    ...(name ? { name } : {}),
+  };
+}
+
+/**
+ * A file name worth showing, or undefined. A pasted screenshot arrives as
+ * "image.png" (the browser's placeholder), which names nothing.
+ */
+export function importedName(fileName: string): string | undefined {
+  const name = fileName.trim();
+  if (!name || /^image\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) return undefined;
+  return name;
 }
 
 /** Scale (w, h) down to fit a square of `max`, preserving aspect. Never scales up. */
@@ -113,5 +132,6 @@ export function createImageElement(doc: LabelDocument, imported: ImportedImage):
     halftone: imported.photo ? "dither" : "threshold",
     threshold: 128,
     invert: false,
+    ...(imported.name ? { name: imported.name } : {}),
   };
 }

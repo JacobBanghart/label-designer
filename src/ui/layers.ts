@@ -7,7 +7,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { SYMBOLOGY_LABELS } from "../core/barcode/index.ts";
+import { symbologyName } from "../editor/barcodeName.ts";
 
 export type LayerIcon = Element["kind"] | "qr";
 
@@ -94,10 +94,24 @@ function ownLabel(el: Element): string | null {
   }
   if (el.kind === "barcode") {
     const value = el.binding ? `{${el.binding}}` : el.value.trim();
-    const name = SYMBOLOGY_LABELS[el.symbology].split(" / ")[0]!;
+    const name = symbologyName(el).split(" / ")[0]!;
     return truncate(value ? `${name} ${value}` : name);
   }
+  if (el.kind === "image" && el.name?.trim()) return truncate(el.name.trim());
   return null;
+}
+
+/**
+ * The row's accessible name: "Text: Ship to", "Barcode: Code 128 0123". A row
+ * whose label already is its kind -- "Rectangle", "Rectangle 2" -- says it
+ * once, not "Rectangle: Rectangle".
+ */
+export function layerName(row: Pick<LayerRow, "kindName" | "label" | "clipped">): string {
+  const repeats =
+    row.label === row.kindName ||
+    (/^ \d+$/.test(row.label.slice(row.kindName.length)) && row.label.startsWith(row.kindName));
+  const name = repeats ? row.label : `${row.kindName}: ${row.label}`;
+  return row.clipped ? `${name}, outside the label` : name;
 }
 
 /**
