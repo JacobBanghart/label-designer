@@ -14,6 +14,7 @@ import type { Dataset } from "../core/merge.ts";
 import { loadDataset, removeDataset, saveDataset } from "./dataset.ts";
 import { nextId } from "../editor/operations.ts";
 import { migrate } from "./local.ts";
+import { writeEvictingTrash, type TrashItem } from "./trash.ts";
 
 const LIBRARY_KEY = "label-designer:library";
 const ACTIVE_KEY = "label-designer:active";
@@ -166,7 +167,8 @@ export function saveToLibrary(doc: LabelDocument): void {
   const order = existing?.order ?? nextOrder(library);
   library[doc.id] = { doc, updatedAt: Date.now(), order };
 
-  if (!write(LIBRARY_KEY, library)) throw new StorageFullError();
+  // Recently deleted labels give their space up before a live one fails to save.
+  if (!writeEvictingTrash(() => write(LIBRARY_KEY, library))) throw new StorageFullError();
   write(ACTIVE_KEY, doc.id);
 }
 
@@ -210,9 +212,41 @@ export function snapshotLabel(id: string): LabelSnapshot | null {
 export function restoreLabel({ entry, dataset }: LabelSnapshot): Library {
   const library = loadLibrary();
   library[entry.doc.id] = entry;
-  if (!write(LIBRARY_KEY, library)) throw new StorageFullError();
+  if (!writeEvictingTrash(() => write(LIBRARY_KEY, library))) throw new StorageFullError();
   saveDataset(entry.doc.id, dataset);
   return library;
+}
+
+/**
+ * What restoring `item` from the trash puts back.
+ *
+ * Normally exactly what was deleted, in its old place. If a label with its id
+ * exists again (the delete was undone and the trash entry outlived it), the
+ * restore comes back beside it as a copy rather than overwriting it.
+ */
+export function snapshotFromTrash(library: Library, { entry, dataset }: TrashItem): LabelSnapshot {
+  if (!library[entry.doc.id]) return { entry, dataset };
+  const doc = {
+    ...entry.doc,
+    id: nextId("doc"),
+    name: uniqueName(library, `${entry.doc.name || "Untitled label"} (restored)`),
+  };
+  return { entry: { ...entry, doc, order: nextOrder(library) }, dataset };
+}
+
+/**
+ * Move `id` to sit directly after `afterId` in the list, for a duplicate:
+ * a copy at the far end of a long list was out of sight, and away from the
+ * label it was made from.
+ */
+export function placeAfter(id: string, afterId: string): Library {
+  const ids = sortedEntries(loadLibrary())
+    .map((e) => e.doc.id)
+    .filter((each) => each !== id);
+  const at = ids.indexOf(afterId);
+  if (at === -1) return loadLibrary();
+  ids.splice(at + 1, 0, id);
+  return reorderLibrary(ids);
 }
 
 export function setActiveId(id: string): void {
