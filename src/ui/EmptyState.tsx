@@ -1,0 +1,72 @@
+/**
+ * What a blank label shows: a few tips, templates, and a PDF import.
+ *
+ * A blank canvas tells a first-time user nothing about what the app can do or
+ * where to start. This floats over the empty label until the first element is
+ * added, and steps aside while a drawing tool is active so it never gets in the
+ * way of drawing on the label.
+ */
+
+import { useRef } from "react";
+
+import type { LabelDocument } from "../core/document.ts";
+import type { EditorAction } from "../editor/store.ts";
+import { applyTemplate, TEMPLATES } from "../editor/templates.ts";
+
+interface Props {
+  doc: LabelDocument;
+  dispatch: (action: EditorAction) => void;
+  /** Merge variables a template binds to, to offer in the Data tab. */
+  onVariables: (names: readonly string[]) => void;
+  onImportFiles: (files: FileList) => void | Promise<void>;
+}
+
+export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props) {
+  const pdfRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <section className="empty-state" aria-labelledby="empty-state-title">
+      <h2 id="empty-state-title">This label is empty</h2>
+      <ul className="empty-tips">
+        <li>
+          Press <kbd>T</kbd> for text, or <kbd>R</kbd> and drag on the label for a box.
+        </li>
+        <li>Drop or paste an image or PDF straight onto the label.</li>
+        <li>
+          Press <kbd>?</kbd> for every shortcut. Right-drag pans the view.
+        </li>
+      </ul>
+
+      <h3>Start from a template</h3>
+      <div className="template-list">
+        {TEMPLATES.map((template) => (
+          <button
+            key={template.id}
+            type="button"
+            onClick={() => {
+              dispatch({ type: "replace", doc: applyTemplate(doc, template) });
+              if (template.variables.length) onVariables(template.variables);
+            }}
+          >
+            <span className="template-name">{template.name}</span>
+            <span className="template-hint">{template.description}</span>
+          </button>
+        ))}
+      </div>
+
+      <button type="button" className="empty-import" onClick={() => pdfRef.current?.click()}>
+        Import a PDF label&hellip;
+      </button>
+      <input
+        ref={pdfRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        onChange={async (event) => {
+          if (event.target.files?.length) await onImportFiles(event.target.files);
+          event.target.value = "";
+        }}
+      />
+    </section>
+  );
+}

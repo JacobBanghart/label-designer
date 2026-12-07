@@ -57,6 +57,7 @@ import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
+import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
@@ -756,6 +757,16 @@ export function App() {
             question mark for all shortcuts.
           </p>
           <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
+          {doc.elements.length === 0 && tool === null && (
+            <EmptyState
+              doc={doc}
+              dispatch={dispatch}
+              onVariables={(names) =>
+                setDataset((prev) => ({ ...prev, names: [...new Set([...prev.names, ...names])] }))
+              }
+              onImportFiles={importImages}
+            />
+          )}
 
           <div className="zoom-controls">
             <button

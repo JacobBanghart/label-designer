@@ -1,0 +1,278 @@
+/**
+ * Built-in starting points, offered on a blank label.
+ *
+ * Plain LabelDocuments built from literals: nothing here is special to the
+ * editor, so a template is exactly as editable, exportable and printable as a
+ * design made by hand. Every barcode is sized so it encodes at 203 DPI, and
+ * every element sits inside its label -- a test holds both, because a template
+ * that opens with an error or a clipping warning would teach the wrong lesson.
+ */
+
+import { SCHEMA_VERSION, type Element, type LabelDocument } from "../core/document.ts";
+import type { LabelSizeId, Orientation } from "../core/label.ts";
+import { DPI } from "../core/units.ts";
+import { nextId } from "./operations.ts";
+
+export interface LabelTemplate {
+  id: string;
+  name: string;
+  /** One line for the picker. */
+  description: string;
+  /** Merge variables the template binds to; offered in the Data tab. */
+  variables: readonly string[];
+  build: () => LabelDocument;
+}
+
+/** An element without its id; ids are minted fresh each time a template is built. */
+type Draft = Element extends unknown ? DistributiveOmit<Element, "id"> : never;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+function doc(
+  name: string,
+  sizeId: LabelSizeId,
+  orientation: Orientation,
+  drafts: readonly Draft[],
+): LabelDocument {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: nextId("doc"),
+    name,
+    sizeId,
+    orientation,
+    dpi: DPI,
+    elements: drafts.map((draft) => ({ ...draft, id: nextId(draft.kind) }) as Element),
+  };
+}
+
+const text = {
+  kind: "text",
+  rotation: 0,
+  fontFamily: "sans-serif",
+  bold: false,
+  italic: false,
+  align: "left",
+  verticalAlign: "top",
+} as const;
+
+const rule = (x: number, y: number, widthPx: number, strokeWidthPx: number): Draft => ({
+  kind: "line",
+  x,
+  y,
+  widthPx,
+  heightPx: 0,
+  rotation: 0,
+  strokeWidthPx,
+  points: [0, 0.5, 1, 0.5],
+  arrowHeadPx: 0,
+});
+
+/** 4x6 portrait: 812 x 1218 px. */
+function shippingLabel(): LabelDocument {
+  return doc("Shipping label", "4x6", "portrait", [
+    {
+      ...text,
+      x: 40,
+      y: 40,
+      widthPx: 560,
+      heightPx: 150,
+      fontSizePx: 30,
+      text: "FROM\nYour Shop\n123 Example Street\nSpringfield, ST 00000",
+    },
+    rule(40, 215, 732, 4),
+    {
+      ...text,
+      x: 40,
+      y: 240,
+      widthPx: 300,
+      heightPx: 40,
+      fontSizePx: 30,
+      bold: true,
+      text: "SHIP TO",
+    },
+    {
+      ...text,
+      x: 40,
+      y: 290,
+      widthPx: 732,
+      heightPx: 240,
+      fontSizePx: 48,
+      text: "Recipient Name\n456 Sample Avenue\nApt 7\nRiverside, ST 00000",
+    },
+    rule(40, 555, 732, 4),
+    {
+      kind: "barcode",
+      x: 66,
+      y: 590,
+      widthPx: 680,
+      heightPx: 230,
+      rotation: 0,
+      symbology: "code128",
+      value: "ORDER-1001",
+      ecc: "M",
+      showText: true,
+    },
+    // The "Thank you" area: a framed note for the customer.
+    {
+      kind: "rect",
+      x: 40,
+      y: 870,
+      widthPx: 732,
+      heightPx: 300,
+      rotation: 0,
+      strokeWidthPx: 4,
+      filled: false,
+      cornerRadiusPx: 24,
+    },
+    {
+      ...text,
+      x: 70,
+      y: 905,
+      widthPx: 672,
+      heightPx: 140,
+      fontSizePx: 56,
+      bold: true,
+      align: "center",
+      verticalAlign: "middle",
+      text: "Thank you for\nyour order!",
+    },
+    {
+      ...text,
+      x: 70,
+      y: 1060,
+      widthPx: 672,
+      heightPx: 80,
+      fontSizePx: 30,
+      align: "center",
+      text: "We hope you love it. Questions?\nJust reply to your order email.",
+    },
+  ]);
+}
+
+/** 2x1: 406 x 203 px. */
+function productLabel(): LabelDocument {
+  return doc("Product label", "2x1", "portrait", [
+    {
+      ...text,
+      x: 12,
+      y: 10,
+      widthPx: 250,
+      heightPx: 64,
+      fontSizePx: 26,
+      bold: true,
+      text: "Product name\nSize / variant",
+    },
+    {
+      ...text,
+      x: 262,
+      y: 10,
+      widthPx: 132,
+      heightPx: 50,
+      fontSizePx: 40,
+      bold: true,
+      align: "right",
+      text: "$9.99",
+    },
+    {
+      kind: "barcode",
+      x: 12,
+      y: 80,
+      widthPx: 382,
+      heightPx: 115,
+      rotation: 0,
+      symbology: "ean13",
+      value: "012345678905",
+      ecc: "M",
+      showText: true,
+    },
+  ]);
+}
+
+/** 6x4 (4x6 landscape): 1218 x 812 px. Name and company come from variables. */
+function nameBadge(): LabelDocument {
+  return doc("Name badge", "4x6", "landscape", [
+    {
+      kind: "rect",
+      x: 24,
+      y: 24,
+      widthPx: 1170,
+      heightPx: 764,
+      rotation: 0,
+      strokeWidthPx: 6,
+      filled: false,
+      cornerRadiusPx: 32,
+    },
+    {
+      ...text,
+      x: 60,
+      y: 70,
+      widthPx: 1098,
+      heightPx: 100,
+      fontSizePx: 72,
+      bold: true,
+      align: "center",
+      text: "HELLO, my name is",
+    },
+    rule(120, 200, 978, 4),
+    {
+      ...text,
+      x: 60,
+      y: 260,
+      widthPx: 1098,
+      heightPx: 200,
+      fontSizePx: 140,
+      bold: true,
+      align: "center",
+      verticalAlign: "middle",
+      text: "Ada Lovelace",
+      binding: "name",
+    },
+    {
+      ...text,
+      x: 60,
+      y: 520,
+      widthPx: 1098,
+      heightPx: 100,
+      fontSizePx: 64,
+      align: "center",
+      verticalAlign: "middle",
+      text: "Analytical Engines Ltd",
+      binding: "company",
+    },
+  ]);
+}
+
+export const TEMPLATES: readonly LabelTemplate[] = [
+  {
+    id: "shipping",
+    name: "Shipping label",
+    description: '4" x 6" with addresses, a barcode and a "Thank you" note',
+    variables: [],
+    build: shippingLabel,
+  },
+  {
+    id: "product",
+    name: "Product label",
+    description: '2" x 1" with name, price and a retail barcode',
+    variables: [],
+    build: productLabel,
+  },
+  {
+    id: "badge",
+    name: "Name badge",
+    description: '6" x 4" with name and company variables, for printing a list',
+    variables: ["name", "company"],
+    build: nameBadge,
+  },
+];
+
+/**
+ * The template, laid into the label being edited.
+ *
+ * Keeps the label's id, so it stays the same library entry, and its name unless
+ * that is still a default "Untitled" one.
+ */
+export function applyTemplate(current: LabelDocument, template: LabelTemplate): LabelDocument {
+  const built = template.build();
+  const untitled = current.name.trim().startsWith("Untitled") || current.name.trim() === "";
+  return { ...built, id: current.id, name: untitled ? built.name : current.name };
+}
