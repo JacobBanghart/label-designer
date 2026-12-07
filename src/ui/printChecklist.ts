@@ -1,0 +1,88 @@
+/**
+ * What to check before printing, for this label size and this route.
+ *
+ * The dialog route is where prints go wrong: every browser's dialog defaults to
+ * fitting the page to the paper, adding margins and stamping a header with the
+ * date and URL, and any one of those rescales a 1-bit label into mush or pushes
+ * it off the stock. "Set scale to 100%" alone was the only advice, and it is
+ * one of five settings that matter. The USB route has no dialog, so its
+ * checklist is about the printer's own settings instead.
+ *
+ * Pure, so the wording for each size and route is tested; PrintChecklist.tsx
+ * renders it wherever it is shown.
+ */
+
+import { stockDimensions } from "../core/label.ts";
+
+export type PrintRouteKind = "usb" | "dialog";
+
+export interface PrintChecklistInput {
+  /** The label's printed width and height, orientation applied. */
+  widthIn: number;
+  heightIn: number;
+  route: PrintRouteKind;
+  /** Whether this browser can print over USB at all (no on phones, Safari, Firefox). */
+  webUsb: boolean;
+  /** A USB printer is paired, though Print may be set to use the dialog. */
+  usbPaired?: boolean;
+  /** The paired USB printer's name, for the USB route. */
+  printerName?: string | null;
+}
+
+export interface ChecklistStep {
+  /** The setting, as the dialog names it. */
+  setting: string;
+  /** What to set it to. */
+  value: string;
+}
+
+export interface PrintChecklist {
+  /** One line on which route Print takes. */
+  intro: string;
+  steps: readonly ChecklistStep[];
+  /** A pointer to another route, when one would serve better. */
+  alternative: string | null;
+}
+
+/**
+ * The paper size to pick. A wide label is the same stock as a tall one turned
+ * on its side, and printer drivers usually list only the tall form, so that is
+ * named too. Stock measured in millimetres is given in millimetres, as the
+ * Size menu names it (50 × 30 mm, not 1.97 × 1.18 in).
+ */
+export function paperSize(widthIn: number, heightIn: number): string {
+  const { unit, width, height } = stockDimensions(widthIn, heightIn);
+  const exact = `${width} × ${height} ${unit}`;
+  if (widthIn <= heightIn) return exact;
+  return `${exact} (or ${height} × ${width} ${unit}, Landscape)`;
+}
+
+export function printChecklist(input: PrintChecklistInput): PrintChecklist {
+  if (input.route === "usb") {
+    const printer = input.printerName?.trim() || "the USB printer";
+    return {
+      intro: `Print goes straight to ${printer}, with no dialog to set up.`,
+      steps: [
+        { setting: "Upside down", value: "set Direction to Flipped" },
+        { setting: "Off center", value: "adjust Offset X / Y, then Print test label" },
+        { setting: "Faint or blotchy", value: "change Darkness" },
+      ],
+      alternative: null,
+    };
+  }
+  return {
+    intro: "Print opens the system print dialog. Set it up once like this:",
+    steps: [
+      { setting: "Printer", value: "your label printer, not Save as PDF" },
+      { setting: "Paper size", value: paperSize(input.widthIn, input.heightIn) },
+      { setting: "Margins", value: "None" },
+      { setting: "Scale", value: "100% (Actual size), not Fit to page" },
+      { setting: "Headers and footers", value: "Off" },
+    ],
+    alternative: !input.webUsb
+      ? "On a phone or tablet: Export › PDF, then print it from your printer's app at 100%."
+      : input.usbPaired
+        ? null
+        : "Print often? Connect the printer in the Printer tab to skip the dialog.",
+  };
+}

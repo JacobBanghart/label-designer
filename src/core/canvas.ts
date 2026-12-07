@@ -35,7 +35,12 @@ export interface Ctx2D {
   rotate(angle: number): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
-  measureText(text: string): { width: number };
+  /** The font-box metrics are optional: the text layout falls back without them. */
+  measureText(text: string): {
+    width: number;
+    fontBoundingBoxAscent?: number;
+    fontBoundingBoxDescent?: number;
+  };
   getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
 
   // Path construction, for shapes.

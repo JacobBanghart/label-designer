@@ -168,3 +168,21 @@ export function touchAnchors(widthPx: number, heightPx: number, anchorPx: number
   if (heightPx >= room) anchors.push("middle-left", "middle-right");
   return anchors;
 }
+
+/** Finger-sized handle bounds, in screen pixels. */
+export const TOUCH_HANDLE_MAX_PX = 24;
+export const TOUCH_HANDLE_MIN_PX = 16;
+
+/**
+ * How big the touch resize handles are, given the label's shorter side as it
+ * appears on screen.
+ *
+ * A 2x1 label fitted to a phone is under 150px tall, and 24px handles padded
+ * outside the selection covered a third of it. The handles scale with the label
+ * on screen -- a tenth of its shorter side -- between a fingertip-ish 16px
+ * and the full 24px, so zooming in brings the big handles back.
+ */
+export function touchHandleSize(labelShortSidePx: number): number {
+  const size = Math.round(labelShortSidePx / 10);
+  return Math.min(TOUCH_HANDLE_MAX_PX, Math.max(TOUCH_HANDLE_MIN_PX, size));
+}

@@ -23,8 +23,12 @@ Everything you design lives in your browser.
 
 Currently supported:
 
-- Four label sizes: 4"x6", 2"x1", and 1.08"/1.44" round stock, with artwork
-  clipped to the die-cut so nothing prints onto the backing liner
+- Common label sizes (4"x6", 4"x4", 4"x3", 3"x2", 2.25"x1.25", 2"x1",
+  1.5"x1", 1"x1", 1.08"/1.44" round) plus any custom size in inches or mm,
+  rectangular or round, with optional rounded corners. Artwork is clipped to
+  the die-cut so nothing prints onto the backing liner
+- 203 or 300 DPI per label, to match the printer; switching converts the
+  design so it prints at the same physical size
 - An orientation toggle that swaps width/height (e.g. 4x6 -> 6x4), changing
   the actual output dimensions, not just the editing view
 - Rotatable text elements, with drag/resize/rotate handles and a property
@@ -56,8 +60,13 @@ Currently supported:
 - Export as **PDF** (print-ready, exact physical size), **PNG** (1-bit at native
   resolution), or **JSON** (the design, for re-import). All three go through the
   same rasterizer as printing, so an exported file is what the printer receives
-- A library of named labels — create, duplicate, switch, delete. Autosaved
-  continuously, so there is no save button to forget. Plus JSON export/import
+- A library of named labels — create, duplicate, switch, delete — in its own
+  Labels tab with thumbnails and a filter, and a Labels menu in the header for
+  switching from anywhere. Autosaved continuously, so there is no save button
+  to forget. Deleted labels stay in **Recently deleted**, with their data, until
+  ten more go. Plus JSON export/import
+- A **Layers** list of every element, top of the stack first: pick ones that
+  are covered or too small to click, and drag to change their order
 - **Direct USB printing** for TSPL printers (Chrome/Edge) — no print dialog, no
   CUPS, no vendor driver, with darkness, speed, rotation and registration offset
   under your control. See [docs/direct-usb.md](docs/direct-usb.md)
@@ -111,6 +120,7 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | Hold `Shift` while resizing an image       | Stretch it out of proportion       |
 | Hold `Shift` on a shape or text corner     | Resize it in proportion            |
 | `Alt+↑` / `Alt+↓` on a saved label         | Reorder the label list             |
+| `Alt+↑` / `Alt+↓` in Layers                | Bring forward / send back          |
 | `V`                                        | Select/move tool                   |
 | `T`                                        | Add text                           |
 | `R` / `O`                                  | Rectangle / ellipse                |
@@ -243,8 +253,8 @@ first. See [docs/direct-usb.md](docs/direct-usb.md).
 **Print dialog** works everywhere and needs no setup, but every layer it passes
 through is a layer that can alter your output.
 
-Output is rendered as a 1-bit raster at 203 DPI (the resolution of common
-desktop thermal printers, e.g. the Rollo). This is real, fixed-resolution
+Output is rendered as a 1-bit raster at the label's DPI: 203 (the resolution
+of common desktop thermal printers, e.g. the Rollo) or 300. This is real, fixed-resolution
 pixel data, not a vector page that gets rasterized at whatever resolution
 the printer driver feels like.
 

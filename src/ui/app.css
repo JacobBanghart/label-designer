@@ -1034,17 +1034,6 @@ input[type="number"] {
   border-color: #e5c9c6;
 }
 
-.record-undo {
-  margin: 0.4rem 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.record-undo button {
-  padding: 2px 10px;
-  font-size: 12px;
-}
-
 /* ==========================================================================
  * Lane: status, preview and fidelity
  * ========================================================================== */
@@ -1324,8 +1313,10 @@ input[type="number"] {
   }
 }
 
-/* Phone widths only: the "More" toggle. */
-.toolbar .more-toggle {
+/* Phone widths only: the "More" toggle, the title button, the tool row's slot. */
+.toolbar .more-toggle,
+.toolbar .phone-title,
+.toolbar .toolbar-phone-tools {
   display: none;
 }
 
@@ -1334,9 +1325,10 @@ input[type="number"] {
  *
  * The full toolbar wrapped to five rows on a phone and took 29% of the screen.
  * Here it is two: the essentials (name, Undo, Redo, Print, More), then the
- * tools in one row that scrolls sideways. Size, units, export, import and
- * copies live behind "More". Done with flex order so it is the same DOM as the
- * desktop toolbar, not a second copy to keep in step.
+ * tools in one row that scrolls sideways. Size, units, export, import, copies
+ * and help live in the More sheet (MoreSheet.tsx). The tool row is moved after
+ * More in the DOM (ToolRow.tsx), so the order things are drawn in is the order
+ * Tab visits them; the flex order values below only ever agree with it.
  */
 @media (max-width: 720px) {
   .toolbar {
@@ -1349,7 +1341,13 @@ input[type="number"] {
     display: contents;
   }
 
+  /* The name is a button that opens the sheet's full-width name field. */
   .toolbar .doc-name {
+    display: none;
+  }
+
+  .toolbar .phone-title {
+    display: block;
     order: 0;
     flex: 1 1 0;
     min-width: 0;
@@ -1364,26 +1362,20 @@ input[type="number"] {
    * There is no room on the first row for both the name and "Saved locally";
    * the name wins. A save that failed still shows here, and as a message.
    */
-  .toolbar .doc-name + .save-indicator {
+  .toolbar .phone-title + .save-indicator {
     order: 0;
   }
 
-  .toolbar .doc-name + .save-indicator:not(.error) {
+  .toolbar .phone-title + .save-indicator:not(.error) {
     display: none;
   }
 
   /*
    * A merge run's "Print N labels" and its menu need the name's room on the
-   * first row, so the name moves behind "More" while there is one.
+   * first row, so the name is left to the More sheet while there is one.
    */
-  .toolbar:has(.group.right > button.primary + .menu) > .doc-name {
+  .toolbar:has(.group.right > button.primary + .menu) > .phone-title {
     display: none;
-  }
-
-  .toolbar.more-open:has(.group.right > button.primary + .menu) > .doc-name {
-    display: block;
-    order: 4;
-    flex: 1 0 100%;
   }
 
   /* Print, and its "print this record only" menu, stay on the first row. */
@@ -1398,7 +1390,7 @@ input[type="number"] {
     order: 3;
   }
 
-  /* Behind "More": the settings row, then the file actions. */
+  /* In the More sheet instead. */
   .toolbar .group.settings,
   .toolbar .group.right > .menu,
   .toolbar .group.right > button:not(.primary, .more-toggle),
@@ -1407,29 +1399,19 @@ input[type="number"] {
     display: none;
   }
 
-  .toolbar.more-open .group.settings {
-    display: flex;
+  /* One row of tools, scrolled sideways rather than wrapped (ToolRow.tsx). */
+  .toolbar .toolbar-phone-tools {
+    display: block;
     order: 4;
     flex: 1 0 100%;
+    min-width: 0;
   }
 
-  .toolbar.more-open .group.right > .menu,
-  .toolbar.more-open .group.right > button:not(.primary, .more-toggle) {
-    display: block;
-    order: 5;
+  .tool-row {
+    position: relative;
   }
 
-  .toolbar.more-open .group.right > label,
-  .toolbar.more-open .group.right > input:not([type="file"]) {
-    display: inline-block;
-    align-self: center;
-    order: 5;
-  }
-
-  /* One row of tools, scrolled sideways rather than wrapped. */
-  .toolbar .group.tools {
-    order: 6;
-    flex: 1 0 100%;
+  .tool-row .group.tools {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1438,11 +1420,11 @@ input[type="number"] {
     margin: -2px;
   }
 
-  .toolbar .group.tools::-webkit-scrollbar {
+  .tool-row .group.tools::-webkit-scrollbar {
     display: none;
   }
 
-  .toolbar .group.tools > * {
+  .tool-row .group.tools > * {
     flex: none;
   }
 
@@ -1686,19 +1668,51 @@ kbd {
   align-items: center;
 }
 
+/* Closing the card is for phones, where it covers the panel (see below). */
+.empty-state-close {
+  display: none;
+}
+
+/* Keyboard tips are beside the point under a finger. */
+@media (pointer: coarse) {
+  .empty-tips {
+    display: none;
+  }
+}
+
 /*
  * On a phone the canvas is short, and keyboard tips are beside the point: lead
  * with the templates, as one row of three, so the whole card fits without
- * scrolling. Pinned to the top of the stage, clear of the zoom strip the phone
- * layout keeps below the canvas.
+ * scrolling. Docked to the foot of the screen like a sheet, over the panel:
+ * pinned over the stage it covered the top of the label.
  */
 @media (max-width: 720px) {
   .empty-state {
-    top: 8px;
-    transform: translateX(-50%);
-    /* The stage's bottom 56px is the zoom strip. */
-    max-height: calc(100% - 72px);
-    padding: 12px 14px;
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    width: auto;
+    max-height: 45dvh;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 24px rgba(20, 22, 26, 0.14);
+    z-index: 20;
+  }
+
+  .empty-state-close {
+    display: block;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    border-color: transparent;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--muted);
   }
 
   .empty-tips,
@@ -1708,6 +1722,7 @@ kbd {
 
   .empty-state h2 {
     font-size: 15px;
+    padding-right: 44px;
   }
 
   .empty-state h3 {
@@ -1724,6 +1739,12 @@ kbd {
     align-items: center;
     text-align: center;
     padding-inline: 4px;
+  }
+
+  /* Centred in a finger-sized button, not hugging its top edge. */
+  .template-list button,
+  .empty-import {
+    justify-content: center;
   }
 }
 
@@ -1823,8 +1844,9 @@ dialog.modal:not([open]) {
 /*
  * Everything fits one row from 1280px: the tool palette and Undo/Redo show
  * icons (their words stay as accessible names, and tooltips say the rest),
- * Size and Units drop their visible captions (the selects show "4" x 6"" and
- * "in"), and the spacing tightens. The phone layout keeps its words.
+ * Size drops its visible caption (the select shows "4" x 6""), Units moved
+ * to the view controls under the canvas, and the spacing tightens. The phone
+ * layout keeps its words.
  */
 .tool-icon {
   display: none;
@@ -1832,7 +1854,7 @@ dialog.modal:not([open]) {
 
 @media (min-width: 721px) {
   .toolbar {
-    gap: 8px;
+    gap: 6px;
   }
 
   .toolbar .group {
@@ -1861,7 +1883,8 @@ dialog.modal:not([open]) {
   }
 
   .toolbar .tool-label,
-  .toolbar .toolbar-label {
+  .toolbar .toolbar-label,
+  .toolbar .group.settings > label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1883,7 +1906,7 @@ dialog.modal:not([open]) {
     flex: 1 1 110px;
     width: 110px;
     max-width: 220px;
-    min-width: 110px;
+    min-width: 100px;
     text-overflow: ellipsis;
   }
 
@@ -1902,7 +1925,12 @@ dialog.modal:not([open]) {
   }
 
   .toolbar #copies {
-    width: 52px;
+    width: 44px;
+  }
+
+  /* Sized to the current value, not the longest option ("Custom size / DPI…"). */
+  .toolbar #size {
+    width: 104px;
   }
 
   /* Fixed width, so "Saving…" replacing "Saved locally" never shifts the header. */
@@ -1922,4 +1950,899 @@ dialog.modal:not([open]) {
   color: var(--accent);
   text-decoration: underline;
   font: inherit;
+}
+
+/* ---- fidelity lane: fit and 1-bit warnings in the inspector ---- */
+
+.fit-warning {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fffaeb;
+  border: 1px solid #f3d9a4;
+  color: #93370d;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.text-fit .fit-warning {
+  margin-bottom: 0;
+}
+
+.fit-warning p {
+  margin: 0;
+}
+
+.fit-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fit-warning button {
+  padding: 3px 10px;
+  font-size: 12px;
+  background: #fff;
+  border-color: #f3d9a4;
+  color: #93370d;
+}
+
+.fit-warning button:hover {
+  border-color: #93370d;
+}
+
+.text-fit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.text-fit .field-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.text-fit .hint {
+  margin: 0;
+}
+
+.record-warnings {
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.record-warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.record-warnings li + li {
+  margin-top: 4px;
+}
+
+/* ==========================================================================
+ * Lane: data & print flow (round 2)
+ * ========================================================================== */
+
+/* ---- print checklist: popover, reminder dialog, Printer tab ---- */
+
+/* One grid for the whole list, so every value starts in the same column. */
+.print-checklist dl {
+  margin: 6px 0 8px;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.print-checklist dl > div {
+  display: contents;
+}
+
+.print-checklist dt {
+  font-weight: 600;
+}
+
+.print-checklist dd {
+  margin: 0;
+}
+
+.print-checklist .hint {
+  margin: 0;
+}
+
+.print-tips {
+  position: relative;
+}
+
+.print-tips-button {
+  min-width: 32px;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.print-tips-panel {
+  z-index: 20;
+  width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.16);
+  padding: 10px 12px 12px;
+  font-size: 13px;
+}
+
+.print-tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.print-tips-head h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.print-tips-head button {
+  border: none;
+  background: none;
+  padding: 2px 8px;
+  font-size: 16px;
+}
+
+.print-reminder {
+  max-width: min(92vw, 420px);
+}
+
+.print-reminder .print-checklist {
+  margin: 10px 0 12px;
+  font-size: 13px;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* The sidebar is too narrow for two columns: each setting reads as one line. */
+.print-guide .print-checklist dl {
+  display: block;
+}
+
+.print-guide .print-checklist dl > div {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.print-guide .print-checklist dt,
+.print-guide .print-checklist dd {
+  display: inline;
+}
+
+.print-guide .print-checklist dt::after {
+  content: ": ";
+}
+
+.print-guide label.check {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+/* ---- Printer tab: route choice ---- */
+
+.print-route {
+  border: none;
+  margin: 4px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.print-route legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Data tab ---- */
+
+.bind-hint button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
+
+.record-empty {
+  margin-top: 12px;
+}
+
+.record-empty .hint {
+  margin: 0 0 6px;
+}
+
+/* "Data (20)" wrapped onto two lines; the tab strip stays one row. */
+.sidebar-tabs button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+/* ---- PDF page picker ---- */
+
+.pdf-page-picker {
+  max-width: min(92vw, 560px);
+}
+
+.pdf-pages {
+  border: none;
+  margin: 12px 0 0;
+  padding: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+.pdf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pdf-page.active {
+  border-color: var(--accent);
+  background: #f2f1ff;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.pdf-page:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pdf-page-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 104px;
+  background: #fff;
+}
+
+.pdf-page-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+}
+
+.pdf-page-thumb > span {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.pdf-page-picker .confirm-dialog-actions {
+  flex-wrap: wrap;
+}
+
+/*
+ * Phone toolbar: no room for the tips button beside Print (it pushed More
+ * onto a second row). The Printer tab and the reminder before the first
+ * dialog print carry the same checklist there.
+ */
+@media (max-width: 720px) {
+  .print-tips {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+ * Sidebar & library lane (round 2): Labels tab, header label switcher,
+ * Layers list, recently deleted, editable-title affordance.
+ * ========================================================================== */
+
+/* Four tabs share the 280px sidebar now; they keep to one line. */
+.sidebar-tabs {
+  gap: 2px;
+}
+
+.sidebar-tabs button {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+/*
+ * The name reads as a heading, so it needs a visible "you can edit this": a
+ * pencil after the text, and the existing border on hover and focus.
+ */
+.doc-name {
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23646b78' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+  background-size: 14px 14px;
+  text-overflow: ellipsis;
+}
+
+.doc-name:hover,
+.doc-name:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234f46e5' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+}
+
+/* Sized to the name, so the pencil sits right after it rather than far off. */
+@media (min-width: 721px) {
+  .doc-name {
+    field-sizing: content;
+    min-width: 6ch;
+    max-width: 320px;
+  }
+}
+
+/* The header's Labels menu: on phones the Labels tab under the canvas does its job. */
+@media (max-width: 720px) {
+  .toolbar .label-switcher {
+    display: none;
+  }
+}
+
+/* A toggle that opens a section, drawn as the section's heading. */
+.disclosure {
+  border: 1px solid transparent;
+  background: none;
+  padding: 2px 4px;
+  margin-left: -4px;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+.disclosure:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.disclosure-arrow {
+  display: inline-block;
+  width: 1em;
+}
+
+/* ---- layers ---- */
+
+.layers {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.layers h2 {
+  margin-bottom: 8px;
+}
+
+/* Capped, so a busy label does not push the inspector out of sight. */
+.layer-list {
+  /* The offset parent for scrolling a selected row into view. */
+  position: relative;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 2px;
+  max-height: 236px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.layer-list li {
+  cursor: grab;
+}
+
+.layer-list li.dragging {
+  opacity: 0.4;
+}
+
+.layer-list li.drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.layer-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  border-radius: 4px;
+}
+
+.layer-list button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bg);
+}
+
+.layer-list li.selected button,
+.layer-list li.selected button:hover:not(:disabled) {
+  background: #f2f1ff;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.layer-list .layer-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.layer-list li.selected .layer-icon {
+  color: var(--accent);
+}
+
+.layer-list .layer-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-list .layer-flag {
+  flex: none;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* ---- labels tab: filter and recently deleted ---- */
+
+/* A narrower delete column, so a row's details fit on one line. */
+.library-list .remove {
+  padding: 0 7px;
+}
+
+.library-filter {
+  width: 100%;
+  margin-top: 0;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+
+.trash {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.trash > .disclosure {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.trash-list {
+  list-style: none;
+  margin: 8px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trash-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trash-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-text .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-text .meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The undo notice's second way out, lesser than Undo: a link-styled button. */
+.toast .toast-secondary {
+  border-color: transparent;
+  background: transparent;
+  color: #c7d2fe;
+  text-decoration: underline;
+  flex: none;
+}
+
+/* Label thumbnails: a small 1-bit render beside each name. */
+.library-list .open {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.library-list .open-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.library-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.library-thumb img {
+  max-width: 36px;
+  max-height: 36px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+/* --------------------------------------------------------------------------
+ * Custom label size dialog (lane: custom sizes & DPI)
+ * -------------------------------------------------------------------------- */
+
+.size-dialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(20, 22, 26, 0.22);
+}
+
+.size-dialog::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.size-dialog-inner {
+  padding: 18px 18px 14px;
+}
+
+.size-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.size-dialog-shape {
+  margin-bottom: 12px;
+}
+
+.size-dialog .hint {
+  margin: -4px 0 12px;
+}
+
+.size-dialog-error {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.size-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+ * Phone polish lane (round 2): the title button, Undo/Redo icons, the tool
+ * row's edge chevrons, and the More sheet. Everything here is either inside
+ * the 720px phone breakpoint or styles an element only phones render.
+ * ========================================================================== */
+
+/* The label's name on a phone: ellipsized, never cut mid-letter. */
+.toolbar .phone-title {
+  border-color: transparent;
+  background: none;
+  padding: 4px 6px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.phone-title > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The press is the only hint a plain title gets that it can be renamed. */
+.phone-title:active {
+  background: #f2f1ff;
+}
+
+/* A tap leaves :hover behind on a touch screen; no border to linger. */
+.toolbar .phone-title:hover {
+  border-color: transparent;
+}
+
+@media (max-width: 720px) {
+  /*
+   * Undo and Redo as the usual arrows: their words took the room the label's
+   * name needed. The words stay in the DOM as the buttons' accessible names.
+   */
+  .toolbar .group.history button {
+    font-size: 0;
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .toolbar .group.history button::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: auto;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .toolbar .group.history button + button::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 14 5-5-5-5'/%3E%3Cpath d='M20 9H9.5a5.5 5.5 0 0 0 0 11H13'/%3E%3C/svg%3E");
+  }
+
+  /*
+   * The tool row's edges: where more tools lie beyond, the row fades out
+   * under a chevron that scrolls it along (ToolRow.tsx).
+   */
+  .tool-row-more {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 64px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: linear-gradient(to right, rgb(255 255 255 / 0), var(--panel) 60%);
+    color: var(--text);
+  }
+
+  .tool-row-more.end {
+    right: -2px;
+  }
+
+  .tool-row-more.start {
+    left: -2px;
+    justify-content: flex-start;
+    background: linear-gradient(to left, rgb(255 255 255 / 0), var(--panel) 60%);
+  }
+
+  .tool-row-more > span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel);
+    box-shadow: 0 1px 4px rgb(20 22 26 / 0.15);
+    font-size: 20px;
+    line-height: 1;
+  }
+}
+
+/* ---- the More sheet: a dialog that rises from the bottom of the screen ---- */
+
+dialog.more-sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  border: none;
+  border-radius: 14px 14px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.18);
+}
+
+dialog.more-sheet::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.more-sheet .modal-head {
+  margin-bottom: 12px;
+}
+
+.more-sheet .modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.more-sheet .field > span {
+  font-size: 13px;
+}
+
+.more-sheet .field input,
+.more-sheet .field select {
+  font-size: 16px;
+}
+
+.more-sheet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.more-sheet h3 {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.more-sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.more-sheet-actions:last-child {
+  margin-bottom: 0;
+}
+
+.more-sheet-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+
+.more-sheet-action {
+  font-weight: 600;
+}
+
+.more-sheet-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* Never as wide as a tablet: a sheet stays a phone-width column. */
+@media (min-width: 600px) {
+  dialog.more-sheet {
+    max-width: 560px;
+    margin: auto auto 0;
+  }
+}
+
+/*
+ * Editing a field on a phone: the keyboard takes half the screen, so the
+ * panel takes the toolbar's second row and the zoom strip for itself. What is
+ * left is the label, the field being typed in, and Print on the first row.
+ * The app is sized to what the keyboard leaves (useKeyboardViewport.ts).
+ */
+@media (max-width: 720px) and (pointer: coarse) {
+  .app {
+    height: var(--app-height, 100dvh);
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .toolbar-phone-tools,
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .zoom-controls,
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .sidebar-tabs {
+    display: none;
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .stage-area {
+    padding-bottom: 0;
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .sidebar {
+    flex-basis: 50%;
+    padding-top: 8px;
+  }
+}
+
+/*
+ * The phone's panel is short and scrolls; its tabs stay at the top of it, so
+ * a scrolled inspector never leaves them half cut off or out of reach.
+ */
+@media (max-width: 720px) {
+  .sidebar-tabs {
+    position: sticky;
+    top: -12px;
+    z-index: 2;
+    margin-top: -12px;
+    padding-top: 12px;
+    background: var(--panel);
+  }
+}
+
+/* The sheet's Size is the toolbar's SizePicker: a label and a select. */
+.more-sheet-size > label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.more-sheet-size > select {
+  width: 100%;
+}
+
+/* The phone title gets the same pencil as the desktop name field. */
+.phone-title > span {
+  padding-right: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23646b78' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E")
+    no-repeat right 2px center / 14px 14px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* ---- Units, in the view controls under the canvas ---- */
+
+.zoom-controls .unit-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 3px;
+  padding: 0 6px 0 4px;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.zoom-controls .unit-picker select {
+  padding: 2px 2px 2px 4px;
+  color: var(--text);
+}
+
+/* The phone sets units in its More sheet. */
+@media (max-width: 720px) {
+  .zoom-controls .unit-picker {
+    display: none;
+  }
 }

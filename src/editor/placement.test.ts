@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { LabelDocument } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import { pxToPt } from "../core/units.ts";
 import { isOutOfBounds } from "./bounds.ts";
 import {
@@ -64,7 +64,7 @@ describe("placeFree", () => {
   it("never places an element off the label, round stock included", () => {
     for (const sizeId of ["4x6", "2x1", "round108", "round144"] as const) {
       const doc = addFour(createDocument(sizeId));
-      const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+      const geometry = documentGeometry(doc);
       for (const el of doc.elements) expect(isOutOfBounds(el, geometry)).toBe(false);
     }
   });
@@ -89,7 +89,7 @@ describe("placeAt", () => {
   it("clamps a drop near the edge onto the label", () => {
     const doc = createDocument("4x6");
     const placed = placeAt(doc, createTextElement(doc), { x: 5, y: 5000 });
-    const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+    const geometry = documentGeometry(doc);
     expect(placed.x).toBe(0);
     expect(placed.y + placed.heightPx).toBe(geometry.heightPx);
   });
@@ -97,7 +97,7 @@ describe("placeAt", () => {
   it("pulls a drop in the corner of round stock onto the die-cut", () => {
     const doc = createDocument("round144");
     const placed = placeAt(doc, createTextElement(doc), { x: 0, y: 0 });
-    const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+    const geometry = documentGeometry(doc);
     expect(isOutOfBounds(placed, geometry)).toBe(false);
   });
 });
@@ -116,7 +116,7 @@ describe("default sizes", () => {
   it("starts barcodes inside the label on every stock", () => {
     for (const sizeId of ["4x6", "2x1", "round108", "round144"] as const) {
       const doc = createDocument(sizeId);
-      const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+      const geometry = documentGeometry(doc);
       for (const symbology of ["code128", "ean13", "qr"] as const) {
         expect(isOutOfBounds(createBarcodeElement(doc, symbology), geometry)).toBe(false);
       }
@@ -140,7 +140,7 @@ describe("placeFreeShrinking", () => {
     );
 
     const placed = placeFreeShrinking(doc, image);
-    expect(isOutOfBounds(placed, resolveGeometry("4x6", doc.orientation, doc.dpi))).toBe(false);
+    expect(isOutOfBounds(placed, documentGeometry(doc))).toBe(false);
     for (const el of doc.elements) {
       expect(overlapArea(boundingBox(el), boundingBox(placed))).toBeLessThanOrEqual(1);
     }
@@ -156,7 +156,7 @@ describe("placeFreeShrinking", () => {
 });
 
 describe("bringOntoLabel", () => {
-  const geometry = resolveGeometry("4x6", "portrait", 203);
+  const geometry = documentGeometry(createDocument("4x6"));
 
   it("puts an element back where it was before it was dragged off", () => {
     const doc = createDocument("4x6");

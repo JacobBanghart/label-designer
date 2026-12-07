@@ -9,6 +9,8 @@ import { useEffect } from "react";
 
 import { Modal } from "./Modal.tsx";
 import { keyParts, SHORTCUTS, type ShortcutSection } from "./shortcuts.ts";
+import { TOUCH_GESTURES } from "./touchHelp.ts";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
 
 const SECTIONS: readonly ShortcutSection[] = [
   "Edit",
@@ -19,13 +21,29 @@ const SECTIONS: readonly ShortcutSection[] = [
 ];
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  // On a touch screen the gestures come first; the keys still apply to a
+  // tablet with a keyboard.
+  const coarse = useCoarsePointer();
   return (
     <Modal
-      title="Keyboard shortcuts"
+      title={coarse ? "Gestures and shortcuts" : "Keyboard shortcuts"}
       onClose={onClose}
       className="preview-modal-inner shortcuts-dialog"
     >
       <div className="shortcuts-grid">
+        {coarse && (
+          <table className="shortcuts-table">
+            <caption>Touch</caption>
+            <tbody>
+              {TOUCH_GESTURES.map(({ gesture, action }) => (
+                <tr key={gesture}>
+                  <th scope="row">{gesture}</th>
+                  <td>{action}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         {SECTIONS.map((section) => (
           <table key={section} className="shortcuts-table">
             <caption>{section}</caption>

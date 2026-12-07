@@ -17,7 +17,14 @@ import {
 } from "../core/document.ts";
 
 import type { Symbology } from "../core/barcode/index.ts";
-import { resolveGeometry, type LabelSizeId, type Orientation } from "../core/label.ts";
+import {
+  chooseStock,
+  documentGeometry,
+  type CustomLabelSize,
+  type LabelSizeId,
+  type Orientation,
+  type SizeChoice,
+} from "../core/label.ts";
 import { DPI } from "../core/units.ts";
 
 /** The drawing tools the toolbar offers. */
@@ -51,7 +58,7 @@ export function createDocument(
 
 /** A text element sized and centred sensibly for the given document. */
 export function createTextElement(doc: LabelDocument, text = "Text"): TextElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   // Roughly 60% of the label width, and tall enough for a couple of lines.
   const widthPx = Math.round(geometry.widthPx * 0.6);
   const fontSizePx = defaultFontSize(geometry);
@@ -90,7 +97,7 @@ function defaultFontSize(geometry: { widthPx: number; heightPx: number }): numbe
 
 /** Default outline thickness, scaled so it stays visible on a small label. */
 function defaultStroke(doc: LabelDocument): number {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   // ~0.6% of the short edge, floored at 2px so it survives 1-bit thresholding.
   return Math.max(2, Math.round(Math.min(geometry.widthPx, geometry.heightPx) * 0.006));
 }
@@ -102,7 +109,7 @@ function defaultStroke(doc: LabelDocument): number {
  * from the gesture instead.
  */
 export function createShapeElement(doc: LabelDocument, kind: ShapeKind): ShapeElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const widthPx = Math.round(geometry.widthPx * 0.4);
   const heightPx = Math.round(geometry.heightPx * 0.2);
   const x = Math.round((geometry.widthPx - widthPx) / 2);
@@ -141,7 +148,7 @@ export function createBarcodeElement(
   doc: LabelDocument,
   symbology: Symbology = "code128",
 ): BarcodeElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const square = symbology === "qr";
 
   // Sized from the short side as well as the long one, so a QR code fits on a
@@ -290,41 +297,165 @@ export function reorderElement(
 }
 
 /**
- * Change label size, rescaling element positions proportionally.
+ * Change label size, scaling the design uniformly to fit and centring it.
  *
  * Without rescaling, switching a 4x6 design to 2x1 would leave every element
- * off-canvas. Proportional mapping keeps the layout recognisable.
+ * off-canvas. See scaleElementsToFit for how.
  */
-export function setLabelSize(doc: LabelDocument, sizeId: LabelSizeId): LabelDocument {
-  if (sizeId === doc.sizeId) return doc;
-  const from = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
-  const to = resolveGeometry(sizeId, doc.orientation, doc.dpi);
-  const scaleX = to.widthPx / from.widthPx;
-  const scaleY = to.heightPx / from.heightPx;
-  // Uniform scale for font size so text does not distort.
-  const scaleFont = Math.min(scaleX, scaleY);
+export function setLabelSize(doc: LabelDocument, size: LabelSizeId | SizeChoice): LabelDocument {
+  const choice = typeof size === "string" ? { sizeId: size, orientation: doc.orientation } : size;
+  const resized = withSize(doc, choice);
+  if (
+    choice.sizeId === doc.sizeId &&
+    choice.orientation === doc.orientation &&
+    JSON.stringify(resized.customSize) === JSON.stringify(doc.customSize)
+  ) {
+    return doc;
+  }
+  const from = documentGeometry(doc);
+  const to = documentGeometry(resized);
+  return { ...resized, elements: scaleElementsToFit(doc.elements, from, to) };
+}
+
+interface Extent {
+  widthPx: number;
+  heightPx: number;
+}
+
+/**
+ * Elements laid out on a label of size `from`, scaled to fit one of size `to`.
+ *
+ * The scale is the SAME on both axes -- the largest that fits the old label
+ * inside the new one -- because stretching each axis by its own ratio turned
+ * circles into ovals, squashed logos, and shrank text boxes more than their
+ * type, so names that fitted were suddenly cut off. The room left over on the
+ * other axis is shared equally either side, centring the design. Works in
+ * device pixels only, so a change of DPI is just another scale.
+ */
+export function scaleElementsToFit(
+  elements: readonly Element[],
+  from: Extent,
+  to: Extent,
+): Element[] {
+  const scale = Math.min(to.widthPx / from.widthPx, to.heightPx / from.heightPx);
+  const offsetX = (to.widthPx - from.widthPx * scale) / 2;
+  const offsetY = (to.heightPx - from.heightPx * scale) / 2;
+
+  return elements.map((el) => {
+    const scaled = {
+      ...el,
+      x: Math.round(el.x * scale + offsetX),
+      y: Math.round(el.y * scale + offsetY),
+      widthPx: Math.round(el.widthPx * scale),
+      heightPx: Math.round(el.heightPx * scale),
+    };
+    // Font size and stroke width are thicknesses, not extents. Floor them so
+    // they survive 1-bit thresholding after a big downscale.
+    if (el.kind === "text") {
+      return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scale)) };
+    }
+    if (isShapeElement(el)) {
+      // A visible stroke never rounds away to nothing; no stroke stays none.
+      const strokeWidthPx =
+        el.strokeWidthPx > 0 ? Math.max(1, Math.round(el.strokeWidthPx * scale)) : 0;
+      const stroke = { strokeWidthPx };
+      // Corner radii and arrowheads are lengths on the shape: they scale too.
+      if (el.kind === "rect") {
+        return { ...scaled, ...stroke, cornerRadiusPx: Math.round(el.cornerRadiusPx * scale) };
+      }
+      if (el.kind === "arrow" || el.kind === "line" || el.kind === "freehand") {
+        return { ...scaled, ...stroke, arrowHeadPx: Math.round(el.arrowHeadPx * scale) };
+      }
+      return { ...scaled, ...stroke };
+    }
+    return scaled;
+  });
+}
+
+/**
+ * Resize to stock the user measured, given as it appears on screen.
+ *
+ * A size that is really a preset becomes that preset (see chooseStock), so
+ * the Size menu shows its name instead of a second, anonymous copy.
+ */
+export function setCustomLabelSize(doc: LabelDocument, onScreen: CustomLabelSize): LabelDocument {
+  return setLabelSize(doc, chooseStock(onScreen, doc.orientation));
+}
+
+/** The document with its size fields replaced, and no stale customSize left on a preset. */
+function withSize(doc: LabelDocument, choice: SizeChoice): LabelDocument {
+  const { customSize: _old, ...rest } = doc;
+  const next = { ...rest, sizeId: choice.sizeId, orientation: choice.orientation };
+  return choice.customSize ? { ...next, customSize: choice.customSize } : next;
+}
+
+/**
+ * A blank document for the same stock, orientation and DPI as `doc`.
+ *
+ * "New label" and the diagnostics labels start from what is loaded in the
+ * printer, which createDocument() cannot express for a custom size.
+ */
+export function createBlankLike(
+  doc: Pick<LabelDocument, "sizeId" | "customSize" | "orientation" | "dpi">,
+): LabelDocument {
+  const blank = { ...createDocument(), orientation: doc.orientation, dpi: doc.dpi };
+  return doc.customSize
+    ? { ...blank, sizeId: doc.sizeId, customSize: doc.customSize }
+    : { ...blank, sizeId: doc.sizeId };
+}
+
+/**
+ * Retarget the document at a printer of another resolution.
+ *
+ * Every pixel value is a count of printer dots, so a 203 DPI design printed
+ * as-is on a 300 DPI printer comes out two-thirds the size. This converts the
+ * geometry ONCE, keeping physical size: positions, boxes, font sizes and
+ * strokes scale by the ratio and round to whole dots. It is a deliberate
+ * one-time resample of coordinates -- the output is still rendered fresh at
+ * the new DPI, never scaled. Images keep their source and are re-rendered into
+ * the new box; barcodes re-lay-out to whole dots per module.
+ */
+export function setDocumentDpi(doc: LabelDocument, dpi: number): LabelDocument {
+  if (dpi === doc.dpi) return doc;
+  const ratio = dpi / doc.dpi;
+  const px = (value: number) => Math.round(value * ratio);
+  /** Thicknesses: never let a visible stroke round away to nothing. */
+  const thickness = (value: number) => (value > 0 ? Math.max(1, px(value)) : 0);
 
   return {
     ...doc,
-    sizeId,
-    elements: doc.elements.map((el) => {
-      const scaled = {
+    dpi,
+    elements: doc.elements.map((el): Element => {
+      const base = {
         ...el,
-        x: Math.round(el.x * scaleX),
-        y: Math.round(el.y * scaleY),
-        widthPx: Math.round(el.widthPx * scaleX),
-        heightPx: Math.round(el.heightPx * scaleY),
+        x: px(el.x),
+        y: px(el.y),
+        widthPx: px(el.widthPx),
+        heightPx: px(el.heightPx),
       };
-      // Font size and stroke width are thicknesses, not extents -- scale them
-      // uniformly so they do not distort, and floor them so they survive 1-bit
-      // thresholding after a big downscale.
-      if (el.kind === "text") {
-        return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scaleFont)) };
+      switch (base.kind) {
+        case "text":
+          return { ...base, fontSizePx: Math.max(1, px(base.fontSizePx)) };
+        case "rect":
+          return {
+            ...base,
+            strokeWidthPx: thickness(base.strokeWidthPx),
+            cornerRadiusPx: px(base.cornerRadiusPx),
+          };
+        case "ellipse":
+          return { ...base, strokeWidthPx: thickness(base.strokeWidthPx) };
+        case "line":
+        case "arrow":
+        case "freehand":
+          return {
+            ...base,
+            strokeWidthPx: thickness(base.strokeWidthPx),
+            arrowHeadPx: px(base.arrowHeadPx),
+          };
+        case "image":
+        case "barcode":
+          return base;
       }
-      if (isShapeElement(el)) {
-        return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scaleFont)) };
-      }
-      return scaled;
     }),
   };
 }
@@ -339,7 +470,7 @@ export function setLabelSize(doc: LabelDocument, sizeId: LabelSizeId): LabelDocu
  */
 export function setOrientation(doc: LabelDocument, orientation: Orientation): LabelDocument {
   if (orientation === doc.orientation) return doc;
-  const from = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const from = documentGeometry(doc);
 
   /*
    * Rotate each element's CENTRE about the label, and add a quarter turn to its

@@ -36,9 +36,9 @@ no accounts. Full plan lives in the Obsidian vault at
   rewrite it to assert the new behaviour and say so.
 - **Documents are immutable.** Undo/redo is a stack of `LabelDocument`
   snapshots. Never mutate a document, element, or nested value in place.
-- **Everything is device pixels at the target DPI** (203). Inches exist only at
-  the UI boundary. Never resample the output -- that is what destroys 1-bit
-  thermal output.
+- **Everything is device pixels at the target DPI** (the document's `dpi`:
+  203 or 300). Inches exist only at the UI boundary. Never resample the
+  output -- that is what destroys 1-bit thermal output.
 - **`MonoRaster` is the canonical render artifact.** Transports consume it and
   nothing else. No transport-specific format (PDF, PNG, ZPL) may leak upward
   into the editor.

@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useReducer } from "react";
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import type { LabelSizeId, Orientation } from "../core/label.ts";
+import type { CustomLabelSize, LabelSizeId, Orientation } from "../core/label.ts";
 import {
   amend,
   canRedo,
@@ -30,12 +30,14 @@ import {
   renameDocument,
   setLabelSize,
   setOrientation,
+  setCustomLabelSize,
+  setDocumentDpi,
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
 import { bringOntoLabel, placeFree } from "./placement.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
-import { reorderElements } from "./arrange.ts";
+import { moveElementTo, reorderElements } from "./arrange.ts";
 import { placePaste } from "./clipboard.ts";
 
 export interface EditorState {
@@ -59,6 +61,11 @@ export type EditorAction =
   | { type: "remove"; ids: readonly string[] }
   | { type: "reorder"; id: string; direction: "forward" | "backward" }
   | { type: "setSize"; sizeId: LabelSizeId }
+  /**
+   * Stock and printer resolution together, from the Custom size dialog: one
+   * undo step. `size` is as it appears on screen (width x height now).
+   */
+  | { type: "setStock"; size: CustomLabelSize; dpi: number }
   | { type: "setOrientation"; orientation: Orientation }
   // Transient like `update`: a rename burst (one per keystroke) is one undo
   // step when the field opens it with beginGesture.
@@ -77,6 +84,8 @@ export type EditorAction =
   // that keeps them off their originals is decided where the document is.
   | { type: "paste"; elements: readonly Element[] }
   | { type: "reorderMany"; ids: readonly string[]; direction: "forward" | "backward" }
+  // Drag-to-reorder in the Layers list: straight to a paint index, one step.
+  | { type: "moveTo"; id: string; index: number }
   // Swap in a whole new design (a template) as one undoable step, unlike load.
   | { type: "replace"; doc: LabelDocument }
   | { type: "beginGesture" }
@@ -154,6 +163,11 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
 
     case "setSize":
       return { ...state, history: push(state.history, setLabelSize(doc, action.sizeId)) };
+
+    case "setStock": {
+      const next = setCustomLabelSize(setDocumentDpi(doc, action.dpi), action.size);
+      return { ...state, history: push(state.history, next) };
+    }
 
     case "setOrientation":
       return { ...state, history: push(state.history, setOrientation(doc, action.orientation)) };
@@ -248,6 +262,12 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         history: push(state.history, reorderElements(doc, action.ids, action.direction)),
+      };
+
+    case "moveTo":
+      return {
+        ...state,
+        history: push(state.history, moveElementTo(doc, action.id, action.index)),
       };
 
     case "replace":

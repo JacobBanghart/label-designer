@@ -9,7 +9,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { resolveGeometry, type LabelGeometry } from "../core/label.ts";
+import { documentGeometry, type LabelGeometry } from "../core/label.ts";
 import { clampIntoBounds, isOutOfBounds } from "./bounds.ts";
 import { boundingBox, type Box } from "./snapping.ts";
 
@@ -39,7 +39,7 @@ function at<T extends Element>(element: T, x: number, y: number): T {
  * so).
  */
 export function placeFree<T extends Element>(doc: LabelDocument, element: T): T {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   if (isOutOfBounds(element, geometry)) return element;
   return nearestFree(doc, element, geometry) ?? cascade(doc, element, geometry);
 }
@@ -107,7 +107,7 @@ export function placeAt<T extends Element>(
   element: T,
   point: { x: number; y: number },
 ): T {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), Math.max(0, max));
   const wanted = at(
     element,
@@ -148,7 +148,7 @@ export function placeFreeShrinking<T extends Element>(
   element: T,
   minScale = 0.35,
 ): T {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const asIs = nearestFree(doc, element, geometry);
   if (asIs) return asIs;
   for (let scale = SHRINK_STEP; scale >= minScale; scale *= SHRINK_STEP) {
@@ -182,7 +182,7 @@ export function bringOntoLabel(
   ids: readonly string[],
   past: readonly LabelDocument[],
 ): LabelDocument {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   let result = doc;
   for (const id of ids) {
     const element = result.elements.find((el) => el.id === id);

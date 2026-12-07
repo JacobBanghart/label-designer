@@ -10,6 +10,17 @@
 /** Target device resolution. The reference Rollo prints at 203 DPI. */
 export const DPI = 203;
 
+/**
+ * Resolutions a document may target. 203 is the common desktop thermal
+ * printer; 300 is the other one sold in quantity. A document's pixels are at
+ * its own DPI, so this is a per-label choice, not an app setting.
+ */
+export const SUPPORTED_DPIS: readonly number[] = [203, 300];
+
+export function isSupportedDpi(value: unknown): value is number {
+  return typeof value === "number" && SUPPORTED_DPIS.includes(value);
+}
+
 /** Inches -> device pixels, rounded to a whole pixel. */
 export function inToPx(inches: number, dpi: number = DPI): number {
   return Math.round(inches * dpi);

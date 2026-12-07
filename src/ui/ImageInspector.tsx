@@ -11,6 +11,7 @@ import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { useAspectLock } from "./aspectLock.ts";
+import { useInkLossIds } from "./useImageInk.ts";
 
 interface Props {
   element: ImageElement;
@@ -19,6 +20,7 @@ interface Props {
   dispatch: (action: EditorAction) => void;
   /** Whether the canvas is showing the 1-bit view, which this panel points to. */
   monoView?: boolean;
+  /** Turn on the 1-bit view, so the user can see what prints. */
   onShowMonoView?: () => void;
 }
 
@@ -40,10 +42,32 @@ export function ImageInspector({
 
   const active = MODES.find((m) => m.mode === element.halftone);
   const [locked, setLocked] = useAspectLock();
+  const inkLost = useInkLossIds([element]).has(element.id);
 
   return (
     <div className="inspector">
       <h2>Image</h2>
+
+      {inkLost && (
+        <div className="fit-warning" role="status">
+          <p>
+            <strong>Most of this image won&rsquo;t print.</strong> Its grays and colors are lighter
+            than the cut-off, so the printer leaves them blank.
+          </p>
+          <div className="fit-warning-actions">
+            {element.halftone !== "dither" && (
+              <button type="button" onClick={() => update({ halftone: "dither" })}>
+                Use Photo
+              </button>
+            )}
+            {onShowMonoView && !monoView && (
+              <button type="button" onClick={onShowMonoView}>
+                Show 1-bit view
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <GeometryFields
         element={element}
@@ -116,16 +140,17 @@ export function ImageInspector({
         />
       </label>
 
-      {/* Pointless once the 1-bit view is on: the canvas already shows the result. */}
-      {!monoView && (
+      {/* Pointless once the 1-bit view is on, and when the ink-loss warning above
+          already offers the same button: one way to the 1-bit view, not two. */}
+      {!monoView && !inkLost && (
         <p className="hint">
           The canvas shows the original image, not the halftoned result.{" "}
           {onShowMonoView ? (
             <button type="button" className="link" onClick={onShowMonoView}>
-              Turn on 1-bit view
+              Show 1-bit view
             </button>
           ) : (
-            "Turn on 1-bit view"
+            "Show the 1-bit view"
           )}{" "}
           to see what actually prints.
         </p>

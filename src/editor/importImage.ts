@@ -12,8 +12,9 @@
  */
 
 import type { ImageElement } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import type { LabelDocument } from "../core/document.ts";
+import { isContinuousTone } from "./imageTone.ts";
 import { nextId } from "./operations.ts";
 
 /** Anything above this is pointless at 203 DPI on a 4x6 label. */
@@ -24,6 +25,11 @@ export interface ImportedImage {
   /** Natural size after downscaling, used to preserve aspect ratio. */
   widthPx: number;
   heightPx: number;
+  /**
+   * Whether the picture is a photograph (continuous tone) rather than line
+   * art. Absent means line art. Decides the starting halftone mode.
+   */
+  photo?: boolean;
 }
 
 /**
@@ -62,8 +68,9 @@ export async function readImageFile(file: File): Promise<ImportedImage | null> {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(image, 0, 0, width, height);
+  const photo = isContinuousTone(ctx.getImageData(0, 0, width, height).data, width, height);
 
-  return { src: canvas.toDataURL("image/png"), widthPx: width, heightPx: height };
+  return { src: canvas.toDataURL("image/png"), widthPx: width, heightPx: height, photo };
 }
 
 /** Scale (w, h) down to fit a square of `max`, preserving aspect. Never scales up. */
@@ -84,7 +91,7 @@ export function fitWithin(
  * preserving its aspect ratio.
  */
 export function createImageElement(doc: LabelDocument, imported: ImportedImage): ImageElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const { width, height } = fitWithin(
     imported.widthPx,
     imported.heightPx,
@@ -100,9 +107,10 @@ export function createImageElement(doc: LabelDocument, imported: ImportedImage):
     heightPx: height,
     rotation: 0,
     src: imported.src,
-    // Threshold suits logos and line art, which is the overwhelmingly common
-    // case for a label. Photographs can be switched to dither in the inspector.
-    halftone: "threshold",
+    // Threshold suits logos and line art: hard, clean edges. A photograph
+    // thresholded keeps its shadows and loses every grey the canvas shows, so
+    // continuous-tone images start dithered instead.
+    halftone: imported.photo ? "dither" : "threshold",
     threshold: 128,
     invert: false,
   };

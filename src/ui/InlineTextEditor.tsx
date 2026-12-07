@@ -13,6 +13,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { TextElement } from "../core/document.ts";
+import { useTextLayout } from "./TextNode.tsx";
 
 interface Props {
   element: TextElement;
@@ -53,6 +54,7 @@ export function InlineTextEditor({ element, scale, offsetX, offsetY, onChange, o
     };
   }, [onCommit]);
 
+  const layout = useTextLayout(element);
   const fontStyle = [element.italic ? "italic" : "", element.bold ? "bold" : ""]
     .filter(Boolean)
     .join(" ");
@@ -80,7 +82,8 @@ export function InlineTextEditor({ element, scale, offsetX, offsetY, onChange, o
         top: (element.y + offsetY) * scale,
         width: element.widthPx * scale,
         height: element.heightPx * scale,
-        fontSize: element.fontSizePx * scale,
+        // The size the label draws at, which shrink to fit may have reduced.
+        fontSize: (layout?.fontSizePx ?? element.fontSizePx) * scale,
         fontFamily: element.fontFamily,
         fontStyle: fontStyle.includes("italic") ? "italic" : "normal",
         fontWeight: element.bold ? "bold" : "normal",

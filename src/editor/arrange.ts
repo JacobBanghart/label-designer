@@ -36,3 +36,20 @@ export function reorderElements(
 
   return changed ? { ...doc, elements } : doc;
 }
+
+/**
+ * Move one element to `index` in paint order (0 is the bottom), for dragging a
+ * row in the Layers list. Out-of-range indexes clamp to the ends.
+ *
+ * One call is one document, so a drag that jumps several places is one undo
+ * step rather than one per place passed.
+ */
+export function moveElementTo(doc: LabelDocument, id: string, index: number): LabelDocument {
+  const from = doc.elements.findIndex((el) => el.id === id);
+  if (from === -1) return doc;
+  const to = Math.max(0, Math.min(doc.elements.length - 1, index));
+  if (to === from) return doc;
+  const elements = [...doc.elements];
+  elements.splice(to, 0, elements.splice(from, 1)[0]!);
+  return { ...doc, elements };
+}

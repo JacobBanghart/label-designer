@@ -177,6 +177,16 @@ describe("clipboard, arrange and templates", () => {
     expect(run(moved, { type: "undo" }).history.present).toBe(start.history.present);
   });
 
+  it("moves one element to a paint index as one undo step, keeping the selection", () => {
+    const start = threeSelected();
+    const [a, b, c] = start.history.present.elements;
+    const moved = run(start, { type: "moveTo", id: a!.id, index: 2 });
+    expect(moved.history.present.elements.map((el) => el.id)).toEqual([b!.id, c!.id, a!.id]);
+    expect(moved.selectedIds).toEqual(start.selectedIds);
+    expect(run(moved, { type: "undo" }).history.present).toBe(start.history.present);
+    expect(run(start, { type: "moveTo", id: a!.id, index: 0 }).history).toBe(start.history);
+  });
+
   it("replaces the document as an undoable step, clearing the selection", () => {
     const start = threeSelected();
     const next = { ...createDocument("2x1"), id: start.history.present.id };

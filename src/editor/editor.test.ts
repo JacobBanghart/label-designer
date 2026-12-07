@@ -220,6 +220,55 @@ describe("operations", () => {
       expect(moved.fontSizePx).toBeGreaterThanOrEqual(8);
       expect(moved.fontSizePx).toBeLessThan(el.fontSizePx);
     });
+
+    it("scales uniformly: a circle stays a circle and a box keeps its aspect", () => {
+      const doc = createDocument("4x6", "portrait");
+      const circle = { ...boxElementFromDrag(doc, "ellipse", [100, 100, 500, 500])!, id: "c" };
+      const resized = setLabelSize(addElement(doc, circle), "2x1");
+      const after = resized.elements[0]!;
+      expect(after.widthPx).toBe(after.heightPx);
+    });
+
+    it("centres the scaled design on the new label", () => {
+      // A box covering the whole 4x6 portrait label.
+      const doc = createDocument("4x6", "portrait");
+      const full = resolveGeometry("4x6", "portrait");
+      const box = boxElementFromDrag(doc, "rect", [0, 0, full.widthPx, full.heightPx])!;
+      const resized = setLabelSize(addElement(doc, box), "2x1");
+      const to = resolveGeometry("2x1", "portrait");
+      const after = resized.elements[0]!;
+
+      // Height-limited: fills the height, centred across the width.
+      expect(after.y).toBe(0);
+      expect(after.heightPx).toBe(to.heightPx);
+      expect(Math.abs(after.x - (to.widthPx - (after.x + after.widthPx)))).toBeLessThanOrEqual(1);
+      expect(after.widthPx / after.heightPx).toBeCloseTo(full.widthPx / full.heightPx, 1);
+    });
+
+    it("scales corner radii and arrowheads, and keeps a fill-only shape unstroked", () => {
+      const doc = createDocument("4x6", "portrait");
+      const box = {
+        ...boxElementFromDrag(doc, "rect", [0, 0, 600, 600])!,
+        strokeWidthPx: 0,
+        filled: true,
+        cornerRadiusPx: 60,
+      };
+      const after = setLabelSize(addElement(doc, box), "2x1").elements[0] as ShapeElement & {
+        cornerRadiusPx: number;
+      };
+      expect(after.strokeWidthPx).toBe(0);
+      expect(after.cornerRadiusPx).toBe(Math.round(60 * (after.widthPx / 600)));
+    });
+
+    it("keeps text fitting: the box shrinks with the type", () => {
+      const doc = createDocument("4x6", "portrait");
+      const el = { ...createTextElement(doc), fontSizePx: 120, widthPx: 600, heightPx: 288 };
+      const resized = setLabelSize(addElement(doc, el), "2x1");
+      const moved = resized.elements[0] as TextElement;
+      const ratio = moved.fontSizePx / el.fontSizePx;
+      expect(moved.heightPx / el.heightPx).toBeCloseTo(ratio, 1);
+      expect(moved.widthPx / el.widthPx).toBeCloseTo(ratio, 1);
+    });
   });
 });
 
