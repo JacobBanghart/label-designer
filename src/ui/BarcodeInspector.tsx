@@ -122,6 +122,16 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 
+      <label className="field">
+        <span>Rotation</span>
+        <input
+          type="number"
+          step={15}
+          value={element.rotation}
+          onChange={(event) => update({ rotation: Number(event.target.value) || 0 })}
+        />
+      </label>
+
       <div className="field-row">
         <button
           type="button"
