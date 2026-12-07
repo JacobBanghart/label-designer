@@ -125,7 +125,11 @@ export interface BarcodeLayout {
   /** Actual drawn extent, which is the element box rounded down to modules. */
   widthPx: number;
   heightPx: number;
-  /** Offset that centres the drawn symbol inside the element box. */
+  /**
+   * Offset that centres the drawn symbol inside the element box, in WHOLE
+   * pixels: a half-pixel centring offset put every bar edge between two dots,
+   * and thresholding then printed some bars a module too wide.
+   */
   offsetX: number;
   offsetY: number;
 }
@@ -199,8 +203,8 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
         moduleSizePx,
         widthPx: side,
         heightPx: side,
-        offsetX: (box.widthPx - side) / 2,
-        offsetY: (box.heightPx - side) / 2,
+        offsetX: Math.floor((box.widthPx - side) / 2),
+        offsetY: Math.floor((box.heightPx - side) / 2),
       },
     };
   }
@@ -241,7 +245,7 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
       moduleSizePx,
       widthPx: width,
       heightPx: height,
-      offsetX: (box.widthPx - width) / 2,
+      offsetX: Math.floor((box.widthPx - width) / 2),
       offsetY: 0,
     },
   };
