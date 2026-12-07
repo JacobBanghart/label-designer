@@ -504,6 +504,7 @@ export function App() {
         <div className="group tools">
           <button
             type="button"
+            aria-pressed={tool === null}
             className={tool === null ? "active" : ""}
             onClick={() => setTool(null)}
             title="Select and move (V)"
@@ -545,6 +546,7 @@ export function App() {
             <button
               key={kind}
               type="button"
+              aria-pressed={tool === kind}
               className={tool === kind ? "active" : ""}
               onClick={() => setTool(tool === kind ? null : kind)}
               title={hint}

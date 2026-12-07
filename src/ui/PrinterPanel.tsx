@@ -96,6 +96,7 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
                 <button
                   key={value}
                   type="button"
+                  aria-pressed={settings.direction === value}
                   className={settings.direction === value ? "active" : ""}
                   onClick={() => update({ direction: value })}
                 >

@@ -42,6 +42,7 @@ export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
             <button
               key={mode}
               type="button"
+              aria-pressed={element.halftone === mode}
               className={element.halftone === mode ? "active" : ""}
               onClick={() => update({ halftone: mode })}
             >
@@ -70,6 +71,7 @@ export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
         <div className="segmented">
           <button
             type="button"
+            aria-pressed={!element.invert}
             className={!element.invert ? "active" : ""}
             onClick={() => update({ invert: false })}
           >
@@ -77,6 +79,7 @@ export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
           </button>
           <button
             type="button"
+            aria-pressed={element.invert}
             className={element.invert ? "active" : ""}
             onClick={() => update({ invert: true })}
           >

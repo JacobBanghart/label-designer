@@ -838,3 +838,45 @@ input[type="number"] {
 .merge-panel .field-row input[type="text"] + button {
   flex: none;
 }
+
+/* ==========================================================================
+ * Keyboard, accessibility and help lane: canvas focus, menus, dialogs,
+ * shortcuts list, empty-label onboarding, and legible small text.
+ * ========================================================================== */
+
+/* Keyboard focus is always visible; a mouse click does not draw a ring. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stage-canvas:focus {
+  outline: none;
+}
+
+/* Inset, because the canvas fills its panel edge to edge. */
+.stage-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.menu-items button:focus-visible {
+  background: #f2f1ff;
+  outline-offset: -2px;
+}
+
+/* Text that carries information is never below 13px. */
+.field > span,
+.segmented button,
+.hint,
+.library-list .meta,
+.warning,
+.warning button,
+.group-label,
+.menu-hint,
+.panel-head button,
+.merge-panel h2,
+.variable-list code,
+.badge {
+  font-size: 13px;
+}

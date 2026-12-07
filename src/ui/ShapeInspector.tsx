@@ -65,6 +65,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
           <div className="segmented">
             <button
               type="button"
+              aria-pressed={!element.filled}
               className={!element.filled ? "active" : ""}
               onClick={() => update({ filled: false })}
             >
@@ -72,6 +73,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
             </button>
             <button
               type="button"
+              aria-pressed={element.filled}
               className={element.filled ? "active" : ""}
               onClick={() => update({ filled: true })}
             >

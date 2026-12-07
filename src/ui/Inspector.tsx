@@ -98,6 +98,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
             <button
               key={align}
               type="button"
+              aria-pressed={element.align === align}
               className={element.align === align ? "active" : ""}
               onClick={() => update({ align })}
             >
@@ -114,6 +115,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
             <button
               key={value}
               type="button"
+              aria-pressed={element.verticalAlign === value}
               className={element.verticalAlign === value ? "active" : ""}
               onClick={() => update({ verticalAlign: value })}
             >
@@ -128,6 +130,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
         <div className="segmented">
           <button
             type="button"
+            aria-pressed={element.bold}
             className={element.bold ? "active" : ""}
             onClick={() => update({ bold: !element.bold })}
           >
@@ -135,6 +138,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
           </button>
           <button
             type="button"
+            aria-pressed={element.italic}
             className={element.italic ? "active" : ""}
             onClick={() => update({ italic: !element.italic })}
           >
@@ -150,6 +154,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
             <button
               key={deg}
               type="button"
+              aria-pressed={element.rotation === deg}
               className={element.rotation === deg ? "active" : ""}
               onClick={() => update({ rotation: deg })}
             >
