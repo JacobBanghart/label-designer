@@ -36,7 +36,7 @@ import {
 import { placeFree } from "./placement.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
 import { clampIntoBounds } from "./bounds.ts";
-import { reorderElements } from "./arrange.ts";
+import { moveElementTo, reorderElements } from "./arrange.ts";
 import { placePaste } from "./clipboard.ts";
 
 export interface EditorState {
@@ -78,6 +78,8 @@ export type EditorAction =
   // that keeps them off their originals is decided where the document is.
   | { type: "paste"; elements: readonly Element[] }
   | { type: "reorderMany"; ids: readonly string[]; direction: "forward" | "backward" }
+  // Drag-to-reorder in the Layers list: straight to a paint index, one step.
+  | { type: "moveTo"; id: string; index: number }
   // Swap in a whole new design (a template) as one undoable step, unlike load.
   | { type: "replace"; doc: LabelDocument }
   | { type: "beginGesture" }
@@ -248,6 +250,12 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return {
         ...state,
         history: push(state.history, reorderElements(doc, action.ids, action.direction)),
+      };
+
+    case "moveTo":
+      return {
+        ...state,
+        history: push(state.history, moveElementTo(doc, action.id, action.index)),
       };
 
     case "replace":
