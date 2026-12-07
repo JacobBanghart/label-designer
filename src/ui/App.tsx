@@ -25,6 +25,7 @@ import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/i
 import { importJson } from "../storage/local.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
+import { createPdfElement, isPdfFile, readPdfFile } from "../editor/importPdf.ts";
 import { createAlignmentDoc, createTestPatternElement } from "../editor/testPattern.ts";
 import {
   loadActive,
@@ -206,12 +207,27 @@ export function App() {
 
   useAutosave(doc, persist, onSaveResult);
 
-  /** Import one or more dropped/selected image files. */
+  /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
     async (files: FileList | File[]) => {
       for (const file of Array.from(files)) {
+        if (isPdfFile(file)) {
+          setStatus(`Rendering ${file.name}...`);
+          const imported = await readPdfFile(file, doc).catch(() => null);
+          if (!imported) {
+            setStatus(`Could not read ${file.name}, or its first page is blank.`);
+            continue;
+          }
+          dispatch({ type: "addElement", element: createPdfElement(doc, imported) });
+          const notes = [
+            imported.pageCount > 1 ? `imported page 1 of ${imported.pageCount}` : null,
+            imported.rotated ? "turned 90° to fit the label" : null,
+          ].filter(Boolean);
+          setStatus(notes.length ? `${file.name}: ${notes.join(", ")}.` : null);
+          continue;
+        }
         if (!file.type.startsWith("image/")) {
-          setStatus(`${file.name} is not an image.`);
+          setStatus(`${file.name} is not an image or PDF.`);
           continue;
         }
         const imported = await readImageFile(file);
@@ -224,6 +240,26 @@ export function App() {
     },
     [dispatch, doc],
   );
+
+  /*
+   * Paste an image (a screenshot, "Copy image" in a browser) or a PDF file
+   * copied in the file manager straight onto the label. Text pastes into form
+   * fields are left alone, and a paste carrying no files is ignored.
+   */
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (target?.isContentEditable) return;
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (!files.length) return;
+      event.preventDefault();
+      void importImages(files);
+    }
+
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [importImages]);
 
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
 
@@ -447,10 +483,21 @@ export function App() {
           <button
             type="button"
             onClick={() => imageRef.current?.click()}
-            title="Add an image (or drop one on the label)"
+            title="Add an image or PDF (or drop or paste one on the label)"
           >
             Image
           </button>
+          <input
+            ref={imageRef}
+            type="file"
+            accept="image/*,application/pdf,.pdf"
+            multiple
+            hidden
+            onChange={async (event) => {
+              if (event.target.files) await importImages(event.target.files);
+              event.target.value = "";
+            }}
+          />
           <ExportMenu
             label="Barcode"
             actions={SYMBOLOGIES.map((symbology) => ({

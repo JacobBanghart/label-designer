@@ -39,9 +39,14 @@ Currently supported:
 - A live 1-bit preview showing exactly what the printer will burn
 - A built-in **Test pattern** — a tonal ramp plus an 11-step wedge, for checking
   how greys survive 1-bit conversion at your printer's darkness setting
-- Image import — drop a file on the label or use the Image button. Choose
-  hard-threshold rendering for logos and line art, or Floyd-Steinberg
-  dithering for photographs, with an invert toggle
+- Image import — drop a file on the label, paste one (`Ctrl+V`, e.g. a
+  screenshot), or use the Image button. Choose hard-threshold rendering for
+  logos and line art, or Floyd-Steinberg dithering for photographs, with an
+  invert toggle
+- **PDF import** — drop, paste or pick a PDF (say, a shipping label bought
+  elsewhere) and page 1 is cropped to its printed content, turned 90° when that
+  fits the label better, and re-rendered at the label's exact device resolution
+  so barcodes stay crisp. A letter page with a 4×6 label in one corner just works
 - Export as **PDF** (print-ready, exact physical size), **PNG** (1-bit at native
   resolution), or **JSON** (the design, for re-import). All three go through the
   same rasterizer as printing, so an exported file is what the printer receives

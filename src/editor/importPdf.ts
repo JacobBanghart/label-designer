@@ -1,0 +1,246 @@
+/**
+ * Turning a PDF (typically a shipping label bought elsewhere) into an image
+ * element that fills the label.
+ *
+ * Two passes, so the result never needs resampling:
+ *
+ *   1. Render page 1 at a fixed survey resolution and find the printed
+ *      content's bounding box (letter-size label PDFs are mostly white).
+ *   2. Decide whether turning it 90 degrees fits the label better, then render
+ *      again at exactly the scale that makes the content fill the label in
+ *      device pixels, cropped to the content.
+ *
+ * Pass 2 is why this re-renders instead of cropping pass 1's bitmap: a barcode
+ * module that lands on whole device pixels scans, and one stretched from 300
+ * DPI to 203 DPI may not. See "Barcode pixel alignment" in the project plan.
+ *
+ * pdf.js and the canvas are injected so tests can run this in Node against
+ * @napi-rs/canvas; the browser entry point is `readPdfFile`.
+ */
+
+import type { ImageElement, LabelDocument } from "../core/document.ts";
+import { resolveGeometry } from "../core/label.ts";
+import { nextId } from "./operations.ts";
+import {
+  contentBounds,
+  fitContain,
+  padRect,
+  rotateRectClockwise,
+  scaleRect,
+  wantsRotation,
+} from "./pdfFit.ts";
+
+/** Survey resolution for finding the content. Fine enough for a 1px margin. */
+const SURVEY_DPI = 150;
+/** PDF user space is 72 units per inch. */
+const PDF_UNITS_PER_INCH = 72;
+/** Breathing room around the content, in survey pixels (~1.5 mm). */
+const SURVEY_PAD = 8;
+
+/** The parts of a canvas this module needs, satisfied by DOM and @napi-rs/canvas. */
+export interface PdfCanvas {
+  width: number;
+  height: number;
+  getContext(type: "2d"): {
+    fillStyle: string | CanvasGradient | CanvasPattern;
+    fillRect(x: number, y: number, w: number, h: number): void;
+    getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+  } | null;
+  toDataURL(type: "image/png"): string;
+}
+
+/** The slice of the pdf.js API used here, so tests can pass either build. */
+export interface PdfJs {
+  getDocument(params: {
+    data: Uint8Array;
+    isEvalSupported?: boolean;
+    disableFontFace?: boolean;
+  }): PdfLoadingTask;
+}
+
+/** pdf.js 6 tears a document down through its loading task, not the proxy. */
+interface PdfLoadingTask {
+  promise: Promise<PdfDocumentProxy>;
+  destroy(): Promise<void>;
+}
+
+interface PdfDocumentProxy {
+  numPages: number;
+  getPage(n: number): Promise<PdfPageProxy>;
+}
+
+interface PdfViewport {
+  width: number;
+  height: number;
+}
+
+interface PdfPageProxy {
+  getViewport(params: { scale: number; rotation?: number }): PdfViewport;
+  render(params: {
+    canvas: unknown;
+    viewport: PdfViewport;
+    transform?: number[];
+    background?: string;
+  }): { promise: Promise<void> };
+}
+
+export interface PdfRenderDeps {
+  pdfjs: PdfJs;
+  createCanvas(width: number, height: number): PdfCanvas;
+}
+
+export interface ImportedPdf {
+  /** PNG data URI at exactly `widthPx` x `heightPx`. */
+  src: string;
+  widthPx: number;
+  heightPx: number;
+  /** Total pages in the file; only page 1 is imported. */
+  pageCount: number;
+  /** True when the content was turned 90 degrees to fit the label. */
+  rotated: boolean;
+}
+
+/**
+ * Render page 1 of a PDF to fill a `labelWidthPx` x `labelHeightPx` label.
+ *
+ * Returns null for a file pdf.js cannot open or a blank page -- the caller
+ * shows a message rather than a stack trace.
+ */
+export async function renderPdfForLabel(
+  data: Uint8Array,
+  labelWidthPx: number,
+  labelHeightPx: number,
+  deps: PdfRenderDeps,
+): Promise<ImportedPdf | null> {
+  // isEvalSupported: false keeps pdf.js from compiling fonts with
+  // new Function(), which the deployed CSP (script-src 'self') forbids.
+  const task = deps.pdfjs.getDocument({ data, isEvalSupported: false });
+  let pdf: PdfDocumentProxy;
+  try {
+    pdf = await task.promise;
+  } catch {
+    await task.destroy();
+    return null;
+  }
+
+  try {
+    const page = await pdf.getPage(1);
+
+    // Pass 1: find the content, in PDF units.
+    const surveyScale = SURVEY_DPI / PDF_UNITS_PER_INCH;
+    const survey = page.getViewport({ scale: surveyScale });
+    const surveyWidth = Math.ceil(survey.width);
+    const surveyHeight = Math.ceil(survey.height);
+    const surveyCanvas = deps.createCanvas(surveyWidth, surveyHeight);
+    const surveyCtx = surveyCanvas.getContext("2d");
+    if (!surveyCtx) return null;
+    surveyCtx.fillStyle = "#ffffff";
+    surveyCtx.fillRect(0, 0, surveyWidth, surveyHeight);
+    await page.render({ canvas: surveyCanvas, viewport: survey, background: "#ffffff" }).promise;
+
+    const found = contentBounds(
+      surveyCtx.getImageData(0, 0, surveyWidth, surveyHeight).data,
+      surveyWidth,
+      surveyHeight,
+    );
+    if (!found) return null;
+    const bounds = scaleRect(
+      padRect(found, SURVEY_PAD, surveyWidth, surveyHeight),
+      1 / surveyScale,
+    );
+
+    // Orientation: turn only when it makes the content meaningfully bigger.
+    const pageHeight = page.getViewport({ scale: 1 }).height;
+    const contentW = bounds.x1 - bounds.x0;
+    const contentH = bounds.y1 - bounds.y0;
+    const rotated = wantsRotation(contentW, contentH, labelWidthPx, labelHeightPx);
+    const oriented = rotated ? rotateRectClockwise(bounds, pageHeight) : bounds;
+    const orientedW = oriented.x1 - oriented.x0;
+    const orientedH = oriented.y1 - oriented.y0;
+
+    // Pass 2: render at the exact scale that fills the label, cropped.
+    const target = fitContain(orientedW, orientedH, labelWidthPx, labelHeightPx);
+    const scale = target.width / orientedW;
+    const viewport = page.getViewport({ scale, rotation: rotated ? 90 : 0 });
+    const canvas = deps.createCanvas(target.width, target.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, target.width, target.height);
+    await page.render({
+      canvas,
+      viewport,
+      // Applied in device space before the viewport transform: shifts the
+      // crop's top-left corner to the canvas origin.
+      transform: [1, 0, 0, 1, -oriented.x0 * scale, -oriented.y0 * scale],
+      background: "#ffffff",
+    }).promise;
+
+    return {
+      src: canvas.toDataURL("image/png"),
+      widthPx: target.width,
+      heightPx: target.height,
+      pageCount: pdf.numPages,
+      rotated,
+    };
+  } catch {
+    return null;
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** Whether a file looks like a PDF, by type or, failing that, by name. */
+export function isPdfFile(file: { type: string; name: string }): boolean {
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+}
+
+/**
+ * Browser entry point: load pdf.js on demand and render with DOM canvases.
+ *
+ * pdf.js is several hundred KB, so it is imported only when someone actually
+ * drops a PDF, keeping it out of the main bundle.
+ */
+export async function readPdfFile(file: File, doc: LabelDocument): Promise<ImportedPdf | null> {
+  const [pdfjs, worker] = await Promise.all([
+    import("pdfjs-dist"),
+    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+
+  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const data = new Uint8Array(await file.arrayBuffer());
+  return renderPdfForLabel(data, geometry.widthPx, geometry.heightPx, {
+    pdfjs: pdfjs as unknown as PdfJs,
+    createCanvas: (width, height) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      return canvas;
+    },
+  });
+}
+
+/**
+ * Place an imported PDF on the label, centred and filling it.
+ *
+ * Unlike a photo (placed at 60% for the user to arrange), a PDF is almost
+ * always a finished label, so it takes the whole label at 1:1 device pixels.
+ */
+export function createPdfElement(doc: LabelDocument, imported: ImportedPdf): ImageElement {
+  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  return {
+    id: nextId("image"),
+    kind: "image",
+    x: Math.round((geometry.widthPx - imported.widthPx) / 2),
+    y: Math.round((geometry.heightPx - imported.heightPx) / 2),
+    widthPx: imported.widthPx,
+    heightPx: imported.heightPx,
+    rotation: 0,
+    src: imported.src,
+    // Label PDFs are text, barcodes and rules: line art, so a hard threshold.
+    halftone: "threshold",
+    threshold: 128,
+    invert: false,
+  };
+}
