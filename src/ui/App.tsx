@@ -60,6 +60,7 @@ import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
+import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -216,17 +217,24 @@ export function App() {
    * image labels is megabytes, which drops frames while typing. A pending save
    * is flushed when the page hides, so debouncing cannot cost the last edit.
    */
-  const persist = useCallback((next: LabelDocument) => {
-    // Quota exhaustion is realistic once a label carries images. Silently not
-    // saving would be the worst possible response, so this throws and the
-    // result handler surfaces it.
-    saveToLibrary(next);
-    setLibrary(loadLibrary());
-  }, []);
+  const saveStatus = useSaveStatus(doc, saveError);
+  const markSaved = saveStatus.markSaved;
+  const persist = useCallback(
+    (next: LabelDocument) => {
+      // Quota exhaustion is realistic once a label carries images. Silently not
+      // saving would be the worst possible response, so this throws and the
+      // result handler surfaces it.
+      saveToLibrary(next);
+      setLibrary(loadLibrary());
+      markSaved(next);
+    },
+    [markSaved],
+  );
 
   const onSaveResult = useCallback(({ error }: AutosaveResult) => setSaveError(error), []);
 
   const flushAutosave = useAutosave(doc, persist, onSaveResult);
+  useSaveShortcut(flushAutosave, saveStatus.flash);
 
   /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
@@ -552,6 +560,7 @@ export function App() {
           }}
           aria-label="Label name"
         />
+        <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
 
         <div className="group">
           <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!canUndo}>

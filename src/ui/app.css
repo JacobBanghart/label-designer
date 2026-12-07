@@ -936,3 +936,20 @@ input[type="number"] {
   gap: 8px;
   margin-top: 16px;
 }
+
+/* Autosave state beside the label name. Muted; only a failure asks for attention. */
+.save-indicator {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.save-indicator.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.save-indicator.flash {
+  color: var(--accent);
+  font-weight: 600;
+}
