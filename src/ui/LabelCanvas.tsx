@@ -59,6 +59,13 @@ export const FIT_MARGIN_PX = 48;
 const HANDLE_SIZE_PX = 12;
 const ROTATE_HANDLE_OFFSET_PX = 28;
 
+/**
+ * Selection blue, for the Transformer and the per-element outlines. Darker than
+ * Konva's default (#00a1ff, 2.6:1 on white) so a 1px box clears the 3:1 that
+ * non-text graphics need against the white label.
+ */
+const SELECTION_COLOR = "#1a73e8";
+
 /** The same, for a finger: a 12px handle is a fraction of a fingertip. */
 const TOUCH_HANDLE_SIZE_PX = 24;
 const TOUCH_ROTATE_HANDLE_OFFSET_PX = 40;
@@ -796,8 +803,32 @@ export function LabelCanvas({
             />
           ))}
 
+          {/* With several selected, the Transformer draws one box round them all
+            and nothing says which elements are in it. Outline each one too. */}
+          {selectedIds.length > 1 &&
+            doc.elements
+              .filter((element) => selectedIds.includes(element.id))
+              .map((element) => (
+                <Rect
+                  key={`selected-${element.id}`}
+                  x={element.x + element.widthPx / 2}
+                  y={element.y + element.heightPx / 2}
+                  offsetX={element.widthPx / 2}
+                  offsetY={element.heightPx / 2}
+                  width={element.widthPx}
+                  height={element.heightPx}
+                  rotation={element.rotation}
+                  stroke={SELECTION_COLOR}
+                  strokeWidth={1.5 / scale}
+                  dash={[4 / scale, 3 / scale]}
+                  listening={false}
+                />
+              ))}
+
           <Transformer
             ref={transformerRef}
+            borderStroke={SELECTION_COLOR}
+            anchorStroke={SELECTION_COLOR}
             // While a draw tool is active a stroke that starts on a handle must
             // draw, not resize whatever happens to be selected.
             listening={!tool}

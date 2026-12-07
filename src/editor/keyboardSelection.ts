@@ -71,6 +71,19 @@ export function describeElement(element: Element): string {
 }
 
 /**
+ * What kind of thing an element is, in the terms describeElement speaks:
+ * "barcode:ean13", "rect:filled". Not its content -- a change here (Code 128
+ * switched to EAN-13) is worth announcing, a keystroke in its value is not.
+ */
+export function elementIdentity(element: Element): string {
+  if (element.kind === "barcode") return `barcode:${element.symbology}`;
+  if (element.kind === "rect" || element.kind === "ellipse") {
+    return `${element.kind}:${element.filled ? "filled" : "outline"}`;
+  }
+  return element.kind;
+}
+
+/**
  * The selection in words, for an aria-live region: "Text 'Widget', 2 of 5".
  *
  * The position is in paint order, so it also tells a screen-reader user where

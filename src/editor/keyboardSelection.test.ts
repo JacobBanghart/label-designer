@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { cycleSelection, describeElement, describeSelection } from "./keyboardSelection.ts";
+import {
+  cycleSelection,
+  describeElement,
+  describeSelection,
+  elementIdentity,
+} from "./keyboardSelection.ts";
 import {
   createBarcodeElement,
   createDocument,
@@ -73,6 +78,27 @@ describe("describeElement", () => {
     expect(describeElement(createShapeElement(doc, "line"))).toBe("Line");
     expect(describeElement(createShapeElement(doc, "arrow"))).toBe("Arrow");
     expect(describeElement(createShapeElement(doc, "freehand"))).toBe("Pen stroke");
+  });
+});
+
+describe("elementIdentity", () => {
+  const doc = createDocument();
+
+  it("changes with a barcode's symbology, so the announcement names the new type", () => {
+    const barcode = createBarcodeElement(doc, "code128");
+    expect(elementIdentity(barcode)).not.toBe(elementIdentity({ ...barcode, symbology: "ean13" }));
+  });
+
+  it("ignores content, so typing a value is not read back per keystroke", () => {
+    const barcode = createBarcodeElement(doc, "code128");
+    expect(elementIdentity({ ...barcode, value: "X" })).toBe(elementIdentity(barcode));
+    const text = createTextElement(doc, "a");
+    expect(elementIdentity({ ...text, text: "ab" })).toBe(elementIdentity(text));
+  });
+
+  it("changes when a shape is filled", () => {
+    const rect = createShapeElement(doc, "rect") as Extract<Element, { kind: "rect" }>;
+    expect(elementIdentity({ ...rect, filled: true })).not.toBe(elementIdentity(rect));
   });
 });
 

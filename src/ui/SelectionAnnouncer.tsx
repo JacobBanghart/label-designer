@@ -5,13 +5,14 @@
  * user learns what Tab, a click, or Bring forward just did. It speaks when the
  * selection changes or the selected element moves in paint order -- not on
  * every edit, or typing into the inspector would be read back keystroke by
- * keystroke.
+ * keystroke. A change of what the element IS (a Code 128 switched to EAN-13)
+ * is spoken too, or the last announcement goes on naming the old type.
  */
 
 import { useEffect, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import { describeSelection } from "../editor/keyboardSelection.ts";
+import { describeSelection, elementIdentity } from "../editor/keyboardSelection.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -21,9 +22,14 @@ interface Props {
 export function SelectionAnnouncer({ doc, selectedIds }: Props) {
   const [message, setMessage] = useState("");
 
-  // What should trigger a fresh announcement: the selection, and where it sits.
+  // What should trigger a fresh announcement: the selection, where it sits,
+  // and what kind of thing each selected element is.
   const key = `${selectedIds.join()}|${selectedIds
-    .map((id) => doc.elements.findIndex((el) => el.id === id))
+    .map((id) => {
+      const index = doc.elements.findIndex((el) => el.id === id);
+      const element = doc.elements[index];
+      return element ? `${index}:${elementIdentity(element)}` : "-1";
+    })
     .join()}`;
   // Seeded with the first key, so there is nothing to say on load.
   const lastKey = useRef(key);

@@ -17,6 +17,7 @@ import type Konva from "konva";
 
 import { layoutBarcode } from "../core/barcode/index.ts";
 import type { BarcodeElement } from "../core/document.ts";
+import { hatchSegments } from "./hatch.ts";
 
 const INK = "#000000";
 const WARN = "#b42318";
@@ -105,10 +106,9 @@ function InvalidBarcode({
   reason: string;
 }) {
   const spacing = Math.max(8, Math.round(Math.min(widthPx, heightPx) / 6));
-  const hatch: number[][] = [];
-  for (let offset = -heightPx; offset < widthPx; offset += spacing) {
-    hatch.push([offset, heightPx, offset + heightPx, 0]);
-  }
+  // Cut to the box in the geometry itself: Konva's bounds ignore a clip, so
+  // overhanging lines stretched the selection box well past the element.
+  const hatch = hatchSegments(widthPx, heightPx, spacing);
   const fontSize = Math.max(10, Math.min(widthPx / 22, heightPx / 3.5));
   const textWidth = Math.max(40, Math.min(widthPx - 8, fontSize * 24));
 
@@ -122,7 +122,7 @@ function InvalidBarcode({
   return (
     <Group>
       <Rect width={widthPx} height={heightPx} fill="rgba(255, 255, 255, 0.55)" />
-      <Group clipX={0} clipY={0} clipWidth={widthPx} clipHeight={heightPx} listening={false}>
+      <Group listening={false}>
         {hatch.map((points, i) => (
           <Line key={i} points={points} stroke={WARN} strokeWidth={1.5} opacity={0.7} />
         ))}
