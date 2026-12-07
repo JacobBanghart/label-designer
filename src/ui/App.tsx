@@ -15,7 +15,7 @@ import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
-import { watchGrantedDevice } from "../transports/webusb/index.ts";
+import { getGrantedDevice, watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { importJson } from "../storage/local.ts";
@@ -53,6 +53,7 @@ import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
+import { DIALOG_SCALE_TIP, printButtonLabel, printedMessage } from "./printMessages.ts";
 import { placeAt, placeFree } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
@@ -398,49 +399,69 @@ export function App() {
     [dispatch, doc.id],
   );
 
-  const handlePrint = useCallback(async () => {
-    // Prefer the direct connection when there is one: it skips the dialog, the
-    // OS driver, and every layer that has caused a printing bug here.
-    const transport = getTransport(usbConnected ? "webusb" : "pdf");
-    if (!transport) {
-      showStatus("error", "No print transport registered.");
-      return;
-    }
-    /*
-     * A merge run prints every record; without one, just the label on screen.
-     *
-     * Records that cannot produce a valid barcode are refused up front rather
-     * than skipped quietly. Half a run of labels, with gaps nobody noticed, is
-     * worse than not starting.
-     */
-    const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
-    const problems = merging ? validateDataset(doc, dataset) : [];
-    if (problems.length > 0) {
-      const rows = new Set(problems.map((p) => p.row));
+  const handlePrint = useCallback(
+    async (only?: "current") => {
+      // Prefer the direct connection when there is one: it skips the dialog, the
+      // OS driver, and every layer that has caused a printing bug here.
+      const transport = getTransport(usbConnected ? "webusb" : "pdf");
+      if (!transport) {
+        showStatus("error", "No print transport registered.");
+        return;
+      }
+      /*
+       * A merge run prints every record; without one, just the label on screen.
+       *
+       * Records that cannot produce a valid barcode are refused up front rather
+       * than skipped quietly. Half a run of labels, with gaps nobody noticed, is
+       * worse than not starting.
+       */
+      const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
+      // "Print this record only" runs the merge for the previewed record alone.
+      const current = dataset.records[recordIndexSafe];
+      const records = !merging ? [] : only === "current" && current ? [current] : dataset.records;
+      const problems = merging ? validateDataset(doc, { ...dataset, records }) : [];
+      if (problems.length > 0) {
+        const rows = new Set(problems.map((p) => p.row));
+        showStatus(
+          "error",
+          records.length === 1
+            ? "Not printing: this record has a barcode that will not encode. See the Data tab."
+            : `Not printing: ${rows.size} of ${records.length} records have a barcode that will not encode. See the Data tab.`,
+        );
+        setSidebarTab("data");
+        return;
+      }
+
       showStatus(
-        "error",
-        `Not printing: ${rows.size} of ${dataset.records.length} records have a barcode that will not encode. See the Data tab.`,
+        "info",
+        records.length > 1 ? `Rendering ${records.length} labels...` : "Rendering...",
+        {
+          sticky: true,
+        },
       );
-      setSidebarTab("data");
-      return;
-    }
+      try {
+        const docs = records.length ? records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
+        const rasters = [];
+        for (const each of docs) rasters.push(await rasterizeDocument(each));
 
-    showStatus("info", merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...", {
-      sticky: true,
-    });
-    try {
-      const docs = merging ? dataset.records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
-      const rasters = [];
-      for (const each of docs) rasters.push(await rasterizeDocument(each));
+        const result = await printAll(transport, rasters, { copies });
+        const printer = usbConnected ? (await getGrantedDevice())?.productName : null;
+        if (result.ok)
+          showStatus(
+            "success",
+            printedMessage({ usb: usbConnected, printerName: printer }, rasters.length, copies),
+          );
+        else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+      } catch (err) {
+        showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [doc, resolvedDoc, dataset, recordIndexSafe, copies, usbConnected, showStatus],
+  );
 
-      const result = await printAll(transport, rasters, { copies });
-      if (result.ok)
-        showStatus("success", merging ? `Sent ${rasters.length} labels.` : "Sent to print dialog.");
-      else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
-    } catch (err) {
-      showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [doc, resolvedDoc, dataset, copies, usbConnected, showStatus]);
+  // How many labels a click on Print produces.
+  const printCount =
+    dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
 
   return (
     <div className="app">
@@ -635,18 +656,39 @@ export function App() {
             value={copies}
             onChange={(event) => setCopies(Math.max(1, Number(event.target.value) || 1))}
           />
+          {!usbConnected && (
+            <span className="print-tip" id="print-tip">
+              {DIALOG_SCALE_TIP}
+            </span>
+          )}
           <button
             type="button"
             className="primary"
-            onClick={handlePrint}
+            onClick={() => void handlePrint()}
+            aria-describedby={usbConnected ? undefined : "print-tip"}
             title={
               usbConnected
                 ? "Send straight to the connected printer, no dialog"
                 : "Open the system print dialog"
             }
           >
-            {usbConnected ? "Print (USB)" : "Print"}
+            {printButtonLabel(printCount)}
+            {usbConnected ? " (USB)" : ""}
           </button>
+          {printCount > 1 && (
+            <ExportMenu
+              label=""
+              ariaLabel="More print options"
+              actions={[
+                {
+                  id: "current",
+                  label: "Print this record only",
+                  hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed`,
+                  run: () => handlePrint("current"),
+                },
+              ]}
+            />
+          )}
         </div>
       </header>
 
@@ -676,7 +718,7 @@ export function App() {
           <div className="stage-meta">
             {geometry.widthIn}&Prime; &times; {geometry.heightIn}&Prime; &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
-            {monoView && <> &middot; showing 1-bit print output</>}
+            {monoView && <> &middot; 1-bit view</>}
           </div>
           {/*
             Wrapper sized to the scaled label so the inline text editor can be

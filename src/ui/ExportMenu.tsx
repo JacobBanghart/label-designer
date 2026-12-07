@@ -17,10 +17,12 @@ export interface ExportAction {
 
 interface Props {
   label: string;
+  /** Accessible name, for a trigger whose visible label is just the arrow. */
+  ariaLabel?: string;
   actions: readonly ExportAction[];
 }
 
-export function ExportMenu({ label, actions }: Props) {
+export function ExportMenu({ label, ariaLabel, actions }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -49,9 +51,10 @@ export function ExportMenu({ label, actions }: Props) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={ariaLabel}
         onClick={() => setOpen(!open)}
       >
-        {label} ▾
+        {label ? `${label} ▾` : "▾"}
       </button>
 
       {open && (

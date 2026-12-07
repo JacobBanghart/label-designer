@@ -758,7 +758,12 @@ input[type="number"] {
   background: #fafafa;
 }
 
-.warning {
+/*
+ * Sidebar warnings (merge problems, barcode errors). Scoped to the sidebar:
+ * unscoped, these overrode the stage's clipping-warning pill and stripped its
+ * buttons down to bare underlined text.
+ */
+.sidebar .warning {
   font-size: 0.8rem;
   color: #b42318;
   background: #fef3f2;
@@ -768,12 +773,12 @@ input[type="number"] {
   margin: 0;
 }
 
-.warning ul {
+.sidebar .warning ul {
   margin: 0.4rem 0 0;
   padding-left: 1rem;
 }
 
-.warning button {
+.sidebar .warning button {
   border: none;
   background: none;
   padding: 0;
@@ -999,4 +1004,32 @@ input[type="number"] {
 .toolbar .orientation-toggle button:last-child {
   border-radius: 0 6px 6px 0;
   margin-left: -1px;
+}
+
+/* ---- print route tip ---- */
+
+.print-tip {
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 150px;
+  line-height: 1.25;
+}
+
+/* The status message after printing repeats the tip where space is short. */
+@media (max-width: 720px) {
+  .print-tip {
+    display: none;
+  }
+}
+
+/*
+ * On a phone the zoom controls span most of the bottom edge, so messages move
+ * to the top of the canvas, under the size readout, instead of colliding.
+ */
+@media (max-width: 720px) {
+  .stage-messages {
+    top: 30px;
+    bottom: auto;
+    z-index: 6;
+  }
 }
