@@ -904,3 +904,130 @@ input[type="number"] {
     padding: 0 10px;
   }
 }
+
+/* Phone widths only: the "More" toggle. */
+.toolbar .more-toggle {
+  display: none;
+}
+
+/*
+ * Phone toolbar.
+ *
+ * The full toolbar wrapped to five rows on a phone and took 29% of the screen.
+ * Here it is two: the essentials (name, Undo, Redo, Print, More), then the
+ * tools in one row that scrolls sideways. Size, units, export, import and
+ * copies live behind "More". Done with flex order so it is the same DOM as the
+ * desktop toolbar, not a second copy to keep in step.
+ */
+@media (max-width: 720px) {
+  .toolbar {
+    gap: 6px 8px;
+    padding: 6px 12px;
+  }
+
+  /* Its children join the toolbar row so they can be ordered individually. */
+  .toolbar .group.right {
+    display: contents;
+  }
+
+  .toolbar .doc-name {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .toolbar .group.history {
+    order: 1;
+    flex-wrap: nowrap;
+  }
+
+  .toolbar .group.right > button.primary {
+    order: 2;
+  }
+
+  .toolbar .more-toggle {
+    display: inline-block;
+    order: 3;
+  }
+
+  /* Behind "More": the settings row, then the file actions. */
+  .toolbar .group.settings,
+  .toolbar .group.right > .menu,
+  .toolbar .group.right > button:not(.primary, .more-toggle),
+  .toolbar .group.right > label,
+  .toolbar .group.right > input:not([type="file"]) {
+    display: none;
+  }
+
+  .toolbar.more-open .group.settings {
+    display: flex;
+    order: 4;
+    flex: 1 0 100%;
+  }
+
+  .toolbar.more-open .group.right > .menu,
+  .toolbar.more-open .group.right > button:not(.primary, .more-toggle) {
+    display: block;
+    order: 5;
+  }
+
+  .toolbar.more-open .group.right > label,
+  .toolbar.more-open .group.right > input:not([type="file"]) {
+    display: inline-block;
+    align-self: center;
+    order: 5;
+  }
+
+  /* One row of tools, scrolled sideways rather than wrapped. */
+  .toolbar .group.tools {
+    order: 6;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the focus ring, which overflow would otherwise clip. */
+    padding: 2px;
+    margin: -2px;
+  }
+
+  .toolbar .group.tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar .group.tools > * {
+    flex: none;
+  }
+
+  /*
+   * Overlays get a strip of their own instead of covering the artwork: the
+   * stage is measured from the content box, so this padding shrinks the fit
+   * and the zoom controls sit below the label. The size readout is dropped;
+   * the Size menu says the same.
+   */
+  .stage-area {
+    padding-bottom: 56px;
+  }
+
+  .stage-meta {
+    display: none;
+  }
+
+  .zoom-controls {
+    right: 8px;
+    bottom: 4px;
+  }
+
+  .stage-messages {
+    bottom: 60px;
+  }
+
+  .sidebar {
+    flex-basis: 38%;
+    padding: 12px;
+  }
+
+  .sidebar-tabs {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+}

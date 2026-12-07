@@ -53,6 +53,7 @@ import { ExportMenu } from "./ExportMenu.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
+import { useRevealInspector } from "./useRevealInspector.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
@@ -124,6 +125,10 @@ export function App() {
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
   /** Touch: taps add to the selection instead of replacing it. */
   const [multiSelect, setMultiSelect] = useState(false);
+  /** Phone toolbar: the row of settings and file actions behind "More" is open. */
+  const [moreOpen, setMoreOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  useRevealInspector(sidebarRef, selectedIds);
 
   /*
    * The merge dataset, loaded per label and held outside the document.
@@ -439,7 +444,7 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="toolbar">
+      <header className={moreOpen ? "toolbar more-open" : "toolbar"}>
         <h1 className="visually-hidden">Label Designer</h1>
         <input
           className="doc-name"
@@ -448,7 +453,7 @@ export function App() {
           aria-label="Label name"
         />
 
-        <div className="group">
+        <div className="group history">
           <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!canUndo}>
             Undo
           </button>
@@ -457,7 +462,7 @@ export function App() {
           </button>
         </div>
 
-        <div className="group">
+        <div className="group settings">
           <label htmlFor="size">Size</label>
           <select
             id="size"
@@ -653,6 +658,15 @@ export function App() {
           >
             {usbConnected ? "Print (USB)" : "Print"}
           </button>
+          {/* Phone widths only: shows the settings and file actions it hides. */}
+          <button
+            type="button"
+            className="more-toggle"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+          >
+            More {moreOpen ? "▴" : "▾"}
+          </button>
         </div>
       </header>
 
@@ -801,7 +815,7 @@ export function App() {
           </div>
         </main>
 
-        <aside className="sidebar">
+        <aside className="sidebar" ref={sidebarRef}>
           <div className="sidebar-tabs" role="tablist">
             <button
               type="button"
