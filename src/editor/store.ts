@@ -33,9 +33,8 @@ import {
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
-import { placeFree } from "./placement.ts";
+import { bringOntoLabel, placeFree } from "./placement.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
-import { clampIntoBounds } from "./bounds.ts";
 import { reorderElements } from "./arrange.ts";
 import { placePaste } from "./clipboard.ts";
 
@@ -199,8 +198,9 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     // Selects as well as moves: an element that was off-canvas is unreachable
     // by clicking, so leaving the selection untouched would strand the user.
     case "clampIntoBounds":
+      // Back where each was last on the label, not just shoved to the edge.
       return {
-        history: push(state.history, clampIntoBounds(doc, action.ids)),
+        history: push(state.history, bringOntoLabel(doc, action.ids, state.history.past)),
         selectedIds: action.ids,
       };
 

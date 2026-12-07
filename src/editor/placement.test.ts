@@ -10,7 +10,9 @@ import {
   createDocument,
   createTextElement,
 } from "./operations.ts";
-import { placeAt, placeFree } from "./placement.ts";
+import { createImageElement } from "./importImage.ts";
+import { applyTemplate, TEMPLATES } from "./templates.ts";
+import { bringOntoLabel, placeAt, placeFree, placeFreeShrinking } from "./placement.ts";
 import { boundingBox } from "./snapping.ts";
 
 function overlapArea(a: ReturnType<typeof boundingBox>, b: ReturnType<typeof boundingBox>) {
@@ -119,5 +121,69 @@ describe("default sizes", () => {
         expect(isOutOfBounds(createBarcodeElement(doc, symbology), geometry)).toBe(false);
       }
     }
+  });
+});
+
+describe("placeFreeShrinking", () => {
+  const shipping = () =>
+    applyTemplate(createDocument("4x6"), TEMPLATES.find((t) => t.name === "Shipping label")!);
+  const logo = (doc: LabelDocument) =>
+    createImageElement(doc, { src: "data:image/png;base64,", widthPx: 300, heightPx: 100 });
+
+  it("puts an image on a full label somewhere free, smaller, with its proportions", () => {
+    const doc = shipping();
+    const image = logo(doc);
+    // At its default size there is no free spot on this label.
+    const unshrunk = placeFree(doc, image);
+    expect(doc.elements.some((el) => overlapArea(boundingBox(el), boundingBox(unshrunk)) > 0)).toBe(
+      true,
+    );
+
+    const placed = placeFreeShrinking(doc, image);
+    expect(isOutOfBounds(placed, resolveGeometry("4x6", doc.orientation, doc.dpi))).toBe(false);
+    for (const el of doc.elements) {
+      expect(overlapArea(boundingBox(el), boundingBox(placed))).toBeLessThanOrEqual(1);
+    }
+    expect(placed.widthPx).toBeLessThan(image.widthPx);
+    expect(placed.widthPx / placed.heightPx).toBeCloseTo(image.widthPx / image.heightPx, 1);
+  });
+
+  it("keeps the full size when there is room", () => {
+    const doc = createDocument("4x6");
+    const image = logo(doc);
+    expect(placeFreeShrinking(doc, image)).toEqual(image);
+  });
+});
+
+describe("bringOntoLabel", () => {
+  const geometry = resolveGeometry("4x6", "portrait", 203);
+
+  it("puts an element back where it was before it was dragged off", () => {
+    const doc = createDocument("4x6");
+    const text = { ...createTextElement(doc), x: 100, y: 200 };
+    const before = addElement(doc, text);
+    const after = {
+      ...before,
+      elements: before.elements.map((el) => ({ ...el, x: geometry.widthPx - 20 })),
+    };
+    const fixed = bringOntoLabel(after, [text.id], [doc, before]);
+    expect(fixed.elements[0]).toMatchObject({ x: 100, y: 200 });
+  });
+
+  it("without an on-label past, moves to the nearest free spot rather than onto a neighbour", () => {
+    const doc = createDocument("4x6");
+    const right = { ...createTextElement(doc, "R"), x: geometry.widthPx - 300, y: 100 };
+    const stray = { ...createTextElement(doc, "S"), x: geometry.widthPx - 100, y: 100 };
+    const both = addElement(addElement(doc, right), stray);
+    expect(isOutOfBounds(both.elements[1]!, geometry)).toBe(true);
+    const fixed = bringOntoLabel(both, [stray.id], []);
+    const moved = fixed.elements[1]!;
+    expect(isOutOfBounds(moved, geometry)).toBe(false);
+    expect(overlapArea(boundingBox(moved), boundingBox(right))).toBe(0);
+  });
+
+  it("leaves elements already on the label alone", () => {
+    const doc = addElement(createDocument("4x6"), createTextElement(createDocument("4x6")));
+    expect(bringOntoLabel(doc, [doc.elements[0]!.id], [])).toEqual(doc);
   });
 });

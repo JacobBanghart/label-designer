@@ -66,7 +66,7 @@ import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
 import { DIALOG_SCALE_TIP, printButtonLabel, printedMessage } from "./printMessages.ts";
-import { placeAt, placeFree } from "../editor/placement.ts";
+import { placeAt, placeFree, placeFreeShrinking } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
@@ -390,7 +390,8 @@ export function App() {
         const element = createImageElement(doc, imported);
         dispatch({
           type: "addElement",
-          element: dropPoint ? placeAt(doc, element, dropPoint) : placeFree(doc, element),
+          // A free spot, smaller if need be, rather than on top of the artwork.
+          element: dropPoint ? placeAt(doc, element, dropPoint) : placeFreeShrinking(doc, element),
         });
       }
     },

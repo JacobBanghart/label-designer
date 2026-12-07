@@ -10,7 +10,7 @@
 
 import type { Element, LabelDocument } from "../core/document.ts";
 import { resolveGeometry, type LabelGeometry } from "../core/label.ts";
-import { isOutOfBounds } from "./bounds.ts";
+import { clampIntoBounds, isOutOfBounds } from "./bounds.ts";
 import { boundingBox, type Box } from "./snapping.ts";
 
 /** Boxes that merely touch, or overlap by less than this, do not collide. */
@@ -41,7 +41,19 @@ function at<T extends Element>(element: T, x: number, y: number): T {
 export function placeFree<T extends Element>(doc: LabelDocument, element: T): T {
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   if (isOutOfBounds(element, geometry)) return element;
+  return nearestFree(doc, element, geometry) ?? cascade(doc, element, geometry);
+}
 
+/**
+ * `element` itself if it overlaps nothing on the label, else the nearest free
+ * grid position to it, else null (no room, or it does not fit the label).
+ */
+function nearestFree<T extends Element>(
+  doc: LabelDocument,
+  element: T,
+  geometry: LabelGeometry,
+): T | null {
+  if (isOutOfBounds(element, geometry)) return null;
   const others = doc.elements.filter((el) => el.id !== element.id).map((el) => boundingBox(el));
   const free = (candidate: T) =>
     !isOutOfBounds(candidate, geometry) &&
@@ -63,9 +75,7 @@ export function placeFree<T extends Element>(doc: LabelDocument, element: T): T 
       bestDistance = distance;
     }
   }
-  if (best) return best;
-
-  return cascade(doc, element, geometry);
+  return best;
 }
 
 /**
@@ -119,4 +129,79 @@ export function placeAt<T extends Element>(
     if (!isOutOfBounds(candidate, geometry)) return candidate;
   }
   return at(element, centreX, centreY);
+}
+
+/** Each try at a smaller size is this fraction of the last. */
+const SHRINK_STEP = 0.85;
+
+/**
+ * Like placeFree, but for an image: on a label with no free spot big enough,
+ * try it smaller (about its own centre, proportions kept) before giving up and
+ * stacking it on the artwork. A new logo dropped over a full shipping label
+ * landed in the middle of the address; a smaller one in the free corner is
+ * what was meant, and a corner handle restores its size.
+ *
+ * Never below `minScale` of the size it came in at; past that, placeFree.
+ */
+export function placeFreeShrinking<T extends Element>(
+  doc: LabelDocument,
+  element: T,
+  minScale = 0.35,
+): T {
+  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const asIs = nearestFree(doc, element, geometry);
+  if (asIs) return asIs;
+  for (let scale = SHRINK_STEP; scale >= minScale; scale *= SHRINK_STEP) {
+    const widthPx = Math.max(1, Math.round(element.widthPx * scale));
+    const heightPx = Math.max(1, Math.round(element.heightPx * scale));
+    const smaller = {
+      ...element,
+      widthPx,
+      heightPx,
+      x: Math.round(element.x + (element.widthPx - widthPx) / 2),
+      y: Math.round(element.y + (element.heightPx - heightPx) / 2),
+    };
+    const spot = nearestFree(doc, smaller, geometry);
+    if (spot) return spot;
+  }
+  return placeFree(doc, element);
+}
+
+/**
+ * "Move onto label" for elements that hang off it.
+ *
+ * Pushing each to the nearest edge -- the old behaviour, clampIntoBounds --
+ * often dropped it on top of something else. Instead each goes back to the
+ * last position it had on the label (from the undo history: usually where it
+ * was before the drag that took it off), keeping its present size. One that
+ * was never on the label at its present size goes to the free spot nearest
+ * the edge it was pushed to, or to that edge when the label has no room.
+ */
+export function bringOntoLabel(
+  doc: LabelDocument,
+  ids: readonly string[],
+  past: readonly LabelDocument[],
+): LabelDocument {
+  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  let result = doc;
+  for (const id of ids) {
+    const element = result.elements.find((el) => el.id === id);
+    if (!element || !isOutOfBounds(element, geometry)) continue;
+
+    let target: Element | null = null;
+    for (let i = past.length - 1; i >= 0 && !target; i--) {
+      const earlier = past[i]!.elements.find((el) => el.id === id);
+      if (!earlier) continue;
+      const restored = at(element, earlier.x, earlier.y);
+      if (!isOutOfBounds(restored, geometry)) target = restored;
+    }
+    if (!target) {
+      const clamped = clampIntoBounds(result, [id]).elements.find((el) => el.id === id)!;
+      target = nearestFree(result, clamped, geometry) ?? clamped;
+    }
+
+    const placed = target;
+    result = { ...result, elements: result.elements.map((el) => (el.id === id ? placed : el)) };
+  }
+  return result;
 }
