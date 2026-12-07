@@ -82,6 +82,20 @@ export function useBottomSheet(
     dispatch({ type: "tab" });
   }, [tab]);
 
+  // A tap on the tab already open raises a peeking sheet too: in a peek the
+  // active tab is the obvious thing to tap to see its panel.
+  useEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('[role="tab"]')) {
+        dispatch({ type: "tab" });
+      }
+    };
+    element.addEventListener("click", onClick);
+    return () => element.removeEventListener("click", onClick);
+  }, [sheet]);
+
   const setSnap = useCallback((snap: SheetSnap) => dispatch({ type: "set", snap }), []);
 
   const end = (event: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
