@@ -88,6 +88,7 @@ import {
 import { placeAt, placeFree, placeFreeShrinking } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
+import { useTabScrollReset } from "./useTabScrollReset.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
@@ -221,6 +222,7 @@ export function App() {
   const [toolSlot, setToolSlot] = useState<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   useRevealInspector(sidebarRef, selectedIds);
+  useTabScrollReset(sidebarRef, sidebarTab);
   /** A finger, not a mouse: hints say "tap" rather than "click". */
   const coarse = useCoarsePointer();
   useKeyboardViewport();
