@@ -24,6 +24,8 @@ import { watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { parseLabelFile } from "../storage/local.ts";
+import { parseCsv } from "../editor/csv.ts";
+import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
 import { createPdfElement, isPdfFile, readPdfFile } from "../editor/importPdf.ts";
@@ -429,6 +431,61 @@ export function App() {
     [dataset, doc.id, recordIndex, toast.show],
   );
 
+  /** Open a .json label design as a label of its own, never over an existing one. */
+  const importLabelFile = useCallback(
+    async (file: File) => {
+      const parsed = parseLabelFile(await file.text());
+      if (!parsed.ok) {
+        setStatus(`Could not import ${file.name}: ${parsed.reason}`);
+        return;
+      }
+      if (!flushAutosave()) return;
+      // Never under an id already in use: see planImport.
+      const plan = planImport(loadLibrary(), parsed.doc);
+      if (plan.kind === "same") handleOpen(plan.doc);
+      else createAndOpen(plan.doc);
+      setStatus(null);
+      toast.show({
+        message:
+          plan.kind === "same"
+            ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
+            : plan.kind === "copy"
+              ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
+              : `Imported “${plan.doc.name}”.`,
+      });
+    },
+    [createAndOpen, flushAutosave, handleOpen, toast.show],
+  );
+
+  /*
+   * Load a .csv from the toolbar's Import as the open label's merge data,
+   * replacing any (undoably). The merge-export lane has its own CSV drop path;
+   * when the two meet, one of these should call the other.
+   */
+  const importCsvFile = useCallback(
+    async (file: File) => {
+      const result = parseCsv(await file.text());
+      if (!result.ok) {
+        setStatus(`Could not import ${file.name}: ${result.error}.`);
+        return;
+      }
+      const next = { names: result.parsed.headers, records: result.parsed.rows };
+      if (dataset.names.length > 0 || dataset.records.length > 0) {
+        replaceDataset(
+          next,
+          `Replaced the data with ${next.records.length} rows from ${file.name}.`,
+        );
+      } else {
+        setDataset(next);
+        toast.show({ message: `Loaded ${next.records.length} rows from ${file.name}.` });
+      }
+      setRecordIndex(0);
+      setSidebarTab("data");
+      setStatus(null);
+    },
+    [dataset, replaceDataset, toast.show],
+  );
+
   /** Undo a delete: put the label back and, if it was open, reopen it. */
   const restoreDeleted = useCallback(
     (snapshot: LabelSnapshot, reopen: boolean, placeholderId: string | null) => {
@@ -713,37 +770,27 @@ export function App() {
               },
             ]}
           />
-          <button type="button" onClick={() => fileRef.current?.click()} title="Open a .json label">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            title="Open a label (.json), add a PDF or image to this one, or load merge data (.csv)"
+          >
             Import
           </button>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json"
+            accept={IMPORT_ACCEPT}
             hidden
             onChange={async (event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
-              const parsed = parseLabelFile(await file.text());
-              if (!parsed.ok) {
-                setStatus(`Could not import ${file.name}: ${parsed.reason}`);
-                return;
-              }
-              if (!flushAutosave()) return;
-              // Never under an id already in use: see planImport.
-              const plan = planImport(loadLibrary(), parsed.doc);
-              if (plan.kind === "same") handleOpen(plan.doc);
-              else createAndOpen(plan.doc);
-              setStatus(null);
-              toast.show({
-                message:
-                  plan.kind === "same"
-                    ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
-                    : plan.kind === "copy"
-                      ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
-                      : `Imported “${plan.doc.name}”.`,
-              });
+              const kind = importKind(file);
+              if (kind === "label") await importLabelFile(file);
+              else if (kind === "artwork") await importImages([file]);
+              else if (kind === "data") await importCsvFile(file);
+              else setStatus(`Could not import ${file.name}. Import takes ${IMPORT_TYPES_TEXT}.`);
             }}
           />
 
