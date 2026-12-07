@@ -10,6 +10,7 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
+import { removeDataset } from "./dataset.ts";
 import { migrate } from "./local.ts";
 
 const LIBRARY_KEY = "label-designer:library";
@@ -164,6 +165,9 @@ export function removeFromLibrary(id: string): Library {
   const library = loadLibrary();
   delete library[id];
   write(LIBRARY_KEY, library);
+  // Its merge data goes with it. Left behind, a large CSV kept eating the
+  // same ~5MB quota the remaining labels need, with nothing able to reach it.
+  removeDataset(id);
 
   if (readRaw(ACTIVE_KEY) === id) {
     const next = sortedEntries(library)[0];

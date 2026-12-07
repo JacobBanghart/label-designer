@@ -11,6 +11,7 @@ import {
   setActiveId,
   sortedEntries,
 } from "./library.ts";
+import { loadDataset, saveDataset } from "./dataset.ts";
 
 /** Minimal in-memory localStorage; these tests run in the node environment. */
 function installStorage() {
@@ -120,6 +121,18 @@ describe("removeFromLibrary", () => {
     removeFromLibrary("b");
 
     expect(loadActive()?.id).toBe("a");
+  });
+
+  it("deletes the label's merge data with it", () => {
+    saveToLibrary(doc("a"));
+    saveToLibrary(doc("b"));
+    saveDataset("a", { names: ["sku"], records: [{ sku: "1" }] });
+    saveDataset("b", { names: ["sku"], records: [{ sku: "2" }] });
+
+    removeFromLibrary("a");
+
+    expect(loadDataset("a").records).toEqual([]);
+    expect(loadDataset("b").records).toEqual([{ sku: "2" }]);
   });
 
   it("leaves nothing active when the last label goes", () => {
