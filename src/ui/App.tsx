@@ -68,7 +68,7 @@ const TOOLS = [
 /** What each symbology is actually for, since the names alone do not say. */
 const BARCODE_HINTS: Record<Symbology, string> = {
   code128: "Any text or number. The general-purpose choice.",
-  ean13: "Retail UPC / EAN product codes. 12 or 13 digits.",
+  ean13: "Retail product codes: UPC-A (12 digits) or EAN-13 (13 digits).",
   qr: "Square 2D code. Scannable by any phone camera.",
 };
 
