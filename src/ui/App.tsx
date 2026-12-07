@@ -272,7 +272,7 @@ export function App() {
     onStatus: (message) => {
       if (message === null) clearStatus();
       else if (message.startsWith("Export failed")) showStatus("error", message);
-      else if (message === "Export cancelled.") showStatus("info", message);
+      else if (message === "Export canceled.") showStatus("info", message);
       else showStatus("success", message);
     },
     onJumpToRow: (row) => {

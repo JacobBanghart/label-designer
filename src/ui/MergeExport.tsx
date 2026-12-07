@@ -85,7 +85,7 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
       setState({ kind: "closed" });
       onStatus(
         err instanceof DOMException && err.name === "AbortError"
-          ? "Export cancelled."
+          ? "Export canceled."
           : `Export failed: ${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
