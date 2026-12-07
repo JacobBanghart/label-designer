@@ -65,7 +65,14 @@ import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
-import { DIALOG_SCALE_TIP, printButtonLabel, printedMessage } from "./printMessages.ts";
+import {
+  DIALOG_SCALE_TIP,
+  needsPrintConfirm,
+  printButtonLabel,
+  printConfirm,
+  printedMessage,
+  renderingMessage,
+} from "./printMessages.ts";
 import { placeAt, placeFree } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
@@ -640,28 +647,16 @@ export function App() {
         setSidebarTab("data");
         return;
       }
-      // A run cannot be taken back once it is on the roll: say how many first.
-      // "Print this record only" is one label, so it does not ask.
-      if (records.length > 1) {
-        const total = records.length * copies;
-        const ok = await confirm.ask({
-          title: `Print ${total} labels?`,
-          detail:
-            copies > 1
-              ? `${records.length} records, ${copies} copies of each.`
-              : `One for each of the ${records.length} records in the Data tab.`,
-          confirmLabel: `Print ${total}`,
-        });
+      // A big run cannot be taken back once it is on the roll: say how many
+      // first. Small ones do not ask -- the button has already said the count.
+      const run = { records: Math.max(1, records.length), copies };
+      if (needsPrintConfirm(run)) {
+        const question = printConfirm(run);
+        const ok = await confirm.ask({ ...question, confirmLabel: question.confirm });
         if (!ok) return;
       }
 
-      showStatus(
-        "info",
-        records.length > 1 ? `Rendering ${records.length} labels...` : "Rendering...",
-        {
-          sticky: true,
-        },
-      );
+      showStatus("info", renderingMessage(run), { sticky: true });
       try {
         const docs = records.length ? records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
         const rasters = [];
@@ -670,10 +665,7 @@ export function App() {
         const result = await printAll(transport, rasters, { copies });
         const printer = usbConnected ? (await getGrantedDevice())?.productName : null;
         if (result.ok)
-          showStatus(
-            "success",
-            printedMessage({ usb: usbConnected, printerName: printer }, rasters.length, copies),
-          );
+          showStatus("success", printedMessage({ usb: usbConnected, printerName: printer }, run));
         else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
       } catch (err) {
         showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -692,7 +684,7 @@ export function App() {
     ],
   );
 
-  // How many labels a click on Print produces.
+  // How many distinct labels a click on Print produces; copies multiply it.
   const printCount =
     dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
 
@@ -940,7 +932,7 @@ export function App() {
                 : "Open the system print dialog"
             }
           >
-            {printButtonLabel(printCount)}
+            {printButtonLabel({ records: printCount, copies })}
             {usbConnected ? " (USB)" : ""}
           </button>
           {printCount > 1 && (
@@ -951,7 +943,7 @@ export function App() {
                 {
                   id: "current",
                   label: "Print this record only",
-                  hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed`,
+                  hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed${copies > 1 ? `, ${copies} copies` : ""}`,
                   run: () => handlePrint("current"),
                 },
               ]}
