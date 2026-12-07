@@ -532,7 +532,7 @@ export function App() {
                 run: async () => {
                   setStatus("Exporting PDF...");
                   try {
-                    await exportPdf(doc);
+                    await exportPdf(resolvedDoc);
                     setStatus(null);
                   } catch (err) {
                     setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -546,7 +546,7 @@ export function App() {
                 run: async () => {
                   setStatus("Exporting PNG...");
                   try {
-                    await exportPng(doc);
+                    await exportPng(resolvedDoc);
                     setStatus(null);
                   } catch (err) {
                     setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -557,6 +557,7 @@ export function App() {
                 id: "json",
                 label: "JSON",
                 hint: "The design, for re-import",
+                // The design itself, bindings intact -- not the previewed record.
                 run: () => exportJson(doc),
               },
             ]}
@@ -847,7 +848,7 @@ export function App() {
                       Exactly what gets burned &mdash; 1 bit, no grey. Click to enlarge.
                     </p>
                     <MonoPreview
-                      doc={doc}
+                      doc={resolvedDoc}
                       displayWidth={220}
                       onExpand={() => setPreviewExpanded(true)}
                     />
@@ -919,7 +920,7 @@ export function App() {
             {/* Rendered at 1:1 device pixels, which is the only honest way to
                 judge 1-bit output; the container scrolls rather than scaling. */}
             <div className="preview-modal-scroll">
-              <MonoPreview doc={doc} displayWidth={geometry.widthPx} />
+              <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
             </div>
           </div>
         </div>
