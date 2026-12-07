@@ -20,6 +20,7 @@ import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
+import { watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { importJson } from "../storage/local.ts";
@@ -139,6 +140,9 @@ export function App() {
   useEffect(() => {
     saveDataset(doc.id, dataset);
   }, [doc.id, dataset]);
+
+  // Whether Print goes straight to a USB printer, known from page load.
+  useEffect(() => watchGrantedDevice(setUsbConnected), []);
 
   /**
    * The document as it will actually print, with bindings resolved against the
