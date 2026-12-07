@@ -23,7 +23,7 @@ import { loadDataset, saveDataset } from "../storage/dataset.ts";
 import { watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
-import { importJson } from "../storage/local.ts";
+import { parseLabelFile } from "../storage/local.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
 import { createPdfElement, isPdfFile, readPdfFile } from "../editor/importPdf.ts";
@@ -32,6 +32,7 @@ import {
   loadActive,
   loadLibrary,
   nextUntitledName,
+  planImport,
   removeFromLibrary,
   reorderLibrary,
   restoreLabel,
@@ -660,19 +661,27 @@ export function App() {
             hidden
             onChange={async (event) => {
               const file = event.target.files?.[0];
-              if (!file) return;
-              const parsed = importJson(await file.text());
-              if (parsed) {
-                if (!flushAutosave()) {
-                  event.target.value = "";
-                  return;
-                }
-                dispatch({ type: "load", doc: parsed });
-                setStatus(null);
-              } else {
-                setStatus("That file is not a valid label design.");
-              }
               event.target.value = "";
+              if (!file) return;
+              const parsed = parseLabelFile(await file.text());
+              if (!parsed.ok) {
+                setStatus(`Could not import ${file.name}: ${parsed.reason}`);
+                return;
+              }
+              if (!flushAutosave()) return;
+              // Never under an id already in use: see planImport.
+              const plan = planImport(loadLibrary(), parsed.doc);
+              if (plan.kind === "same") handleOpen(plan.doc);
+              else createAndOpen(plan.doc);
+              setStatus(null);
+              toast.show({
+                message:
+                  plan.kind === "same"
+                    ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
+                    : plan.kind === "copy"
+                      ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
+                      : `Imported “${plan.doc.name}”.`,
+              });
             }}
           />
 

@@ -6,6 +6,7 @@ import {
   loadActive,
   loadLibrary,
   parseLibrary,
+  planImport,
   removeFromLibrary,
   restoreLabel,
   saveToLibrary,
@@ -279,5 +280,41 @@ describe("uniqueName", () => {
 
     expect(uniqueName(library, "Bins copy")).toBe("Bins copy");
     expect(uniqueName(library, "Shipping copy")).toBe("Shipping copy 3");
+  });
+});
+
+describe("planImport", () => {
+  it("adds a design whose id is new as it is", () => {
+    saveToLibrary(doc("a"));
+    expect(planImport(loadLibrary(), doc("b"))).toEqual({ kind: "new", doc: doc("b") });
+  });
+
+  it("opens rather than doubles a design that is already saved unchanged", () => {
+    saveToLibrary(doc("a", "Shipping"));
+    const plan = planImport(loadLibrary(), doc("a", "Shipping"));
+    expect(plan.kind).toBe("same");
+    expect(plan.doc.id).toBe("a");
+  });
+
+  // It used to load under the clashing id, and autosave then replaced the
+  // saved label -- even the one open -- with the file's contents.
+  it("never replaces a saved label that shares its id", () => {
+    saveToLibrary(doc("a", "Shipping"));
+    const changed = { ...doc("a", "Shipping"), sizeId: "2x1" as const };
+
+    const plan = planImport(loadLibrary(), changed);
+
+    expect(plan.kind).toBe("copy");
+    expect(plan.doc.id).not.toBe("a");
+    expect(plan.doc.name).toBe("Shipping (imported)");
+    expect(plan.doc.sizeId).toBe("2x1");
+    expect(loadLibrary().a?.doc).toEqual(doc("a", "Shipping"));
+  });
+
+  it("numbers repeated imports of the same clashing file", () => {
+    saveToLibrary(doc("a", "Shipping"));
+    saveToLibrary(doc("b", "Shipping (imported)"));
+    const plan = planImport(loadLibrary(), { ...doc("a", "Shipping"), dpi: 300 });
+    expect(plan.doc.name).toBe("Shipping (imported) 2");
   });
 });

@@ -12,6 +12,7 @@
 import type { LabelDocument } from "../core/document.ts";
 import type { Dataset } from "../core/merge.ts";
 import { loadDataset, removeDataset, saveDataset } from "./dataset.ts";
+import { nextId } from "../editor/operations.ts";
 import { migrate } from "./local.ts";
 
 const LIBRARY_KEY = "label-designer:library";
@@ -282,4 +283,38 @@ export function uniqueName(library: Library, base: string): string {
     const candidate = `${base} ${n}`;
     if (!used.has(candidate)) return candidate;
   }
+}
+
+/**
+ * What importing `incoming` should do, given the labels already saved.
+ *
+ *   - "new":  no label has its id; it is added as it is.
+ *   - "same": a saved label is exactly this design; it is opened, not doubled.
+ *   - "copy": a saved label has its id but differs; the import is added
+ *             beside it under a new id and a name saying where it came from.
+ *
+ * Importing used to load the file under its own id, so the next autosave
+ * silently replaced the saved label of that id -- even the one open -- with
+ * whatever the file held. Nothing is ever overwritten now.
+ */
+export type ImportPlan =
+  | { kind: "new"; doc: LabelDocument }
+  | { kind: "same"; doc: LabelDocument }
+  | { kind: "copy"; doc: LabelDocument; clashesWith: string };
+
+export function planImport(library: Library, incoming: LabelDocument): ImportPlan {
+  const existing = library[incoming.id];
+  if (!existing) return { kind: "new", doc: incoming };
+  if (JSON.stringify(existing.doc) === JSON.stringify(incoming)) {
+    return { kind: "same", doc: existing.doc };
+  }
+  return {
+    kind: "copy",
+    doc: {
+      ...incoming,
+      id: nextId("doc"),
+      name: uniqueName(library, `${incoming.name || "Untitled label"} (imported)`),
+    },
+    clashesWith: existing.doc.name,
+  };
 }
