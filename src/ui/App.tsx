@@ -50,7 +50,7 @@ import { MergePanel } from "./MergePanel.tsx";
 import { LibraryPanel } from "./LibraryPanel.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
-import { ExportMenu } from "./ExportMenu.tsx";
+import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
 import { describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
@@ -77,6 +77,8 @@ import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
+import { ToolRow } from "./ToolRow.tsx";
+import { MoreSheet, PhoneTitle } from "./MoreSheet.tsx";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { enlargeHint, nothingSelectedHint } from "./pointerCopy.ts";
 
@@ -175,9 +177,10 @@ export function App() {
   docRef.current = doc;
   /** Touch: taps add to the selection instead of replacing it. */
   const [multiSelect, setMultiSelect] = useState(false);
-  /** Phone toolbar: the row of settings and file actions behind "More" is open. */
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  /** Phone toolbar: the "More" sheet is open, from More or from a tap on the title. */
+  const [moreOpen, setMoreOpen] = useState<false | "menu" | "name">(false);
+  /** Phone toolbar: where the tool row goes, after Print and More (see ToolRow). */
+  const [toolSlot, setToolSlot] = useState<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   useRevealInspector(sidebarRef, selectedIds);
   /** A finger, not a mouse: hints say "tap" rather than "click". */
@@ -696,22 +699,55 @@ export function App() {
     ],
   );
 
+  /** Export formats: the toolbar's Export menu, and the phone's More sheet. */
+  const exportActions: ExportAction[] = [
+    {
+      id: "pdf",
+      label: "PDF",
+      hint: "Print-ready, exact physical size",
+      run: async () => {
+        if (!preflight.check(resolvedDoc, "Not exported")) return;
+        showStatus("info", "Exporting PDF...", { sticky: true });
+        try {
+          await exportPdf(resolvedDoc);
+          showStatus("success", "PDF exported.");
+        } catch (err) {
+          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
+    },
+    {
+      id: "png",
+      label: "PNG",
+      hint: "1-bit, native resolution",
+      run: async () => {
+        if (!preflight.check(resolvedDoc, "Not exported")) return;
+        showStatus("info", "Exporting PNG...", { sticky: true });
+        try {
+          await exportPng(resolvedDoc);
+          showStatus("success", "PNG exported.");
+        } catch (err) {
+          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
+    },
+    {
+      id: "json",
+      label: "JSON",
+      hint: "The design, for re-import",
+      // The design itself, bindings intact -- not the previewed record.
+      run: () => exportJson(doc),
+    },
+    ...mergeExport.actions,
+  ];
+
   // How many labels a click on Print produces.
   const printCount =
     dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
 
   return (
     <div className="app">
-      <header
-        className={moreOpen ? "toolbar more-open" : "toolbar"}
-        onKeyDown={(event) => {
-          // "More" is a disclosure: Escape folds it away and returns to its button.
-          if (!moreOpen || event.key !== "Escape") return;
-          event.stopPropagation();
-          setMoreOpen(false);
-          moreButtonRef.current?.focus();
-        }}
-      >
+      <header className="toolbar">
         <h1 className="visually-hidden">Label Designer</h1>
         <input
           className="doc-name"
@@ -726,6 +762,7 @@ export function App() {
           }}
           aria-label="Label name"
         />
+        <PhoneTitle name={doc.name} onOpen={() => setMoreOpen("name")} />
         <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
 
         <div className="group history">
@@ -773,7 +810,7 @@ export function App() {
           />
         </div>
 
-        <div className="group tools">
+        <ToolRow slot={toolSlot}>
           <button
             type="button"
             aria-pressed={tool === null}
@@ -838,58 +875,10 @@ export function App() {
               {label}
             </button>
           ))}
-        </div>
+        </ToolRow>
 
         <div className="group right">
-          <ExportMenu
-            label="Export"
-            actions={[
-              {
-                id: "pdf",
-                label: "PDF",
-                hint: "Print-ready, exact physical size",
-                run: async () => {
-                  if (!preflight.check(resolvedDoc, "Not exported")) return;
-                  showStatus("info", "Exporting PDF...", { sticky: true });
-                  try {
-                    await exportPdf(resolvedDoc);
-                    showStatus("success", "PDF exported.");
-                  } catch (err) {
-                    showStatus(
-                      "error",
-                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
-                    );
-                  }
-                },
-              },
-              {
-                id: "png",
-                label: "PNG",
-                hint: "1-bit, native resolution",
-                run: async () => {
-                  if (!preflight.check(resolvedDoc, "Not exported")) return;
-                  showStatus("info", "Exporting PNG...", { sticky: true });
-                  try {
-                    await exportPng(resolvedDoc);
-                    showStatus("success", "PNG exported.");
-                  } catch (err) {
-                    showStatus(
-                      "error",
-                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
-                    );
-                  }
-                },
-              },
-              {
-                id: "json",
-                label: "JSON",
-                hint: "The design, for re-import",
-                // The design itself, bindings intact -- not the previewed record.
-                run: () => exportJson(doc),
-              },
-              ...mergeExport.actions,
-            ]}
-          />
+          <ExportMenu label="Export" actions={exportActions} />
           {mergeExport.dialog}
           <button
             type="button"
@@ -961,15 +950,14 @@ export function App() {
               ]}
             />
           )}
-          {/* Phone widths only: shows the settings and file actions it hides. */}
+          {/* Phone widths only: opens the settings and file actions it hides. */}
           <button
-            ref={moreButtonRef}
             type="button"
             className="more-toggle"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((open) => !open)}
+            aria-haspopup="dialog"
+            onClick={() => setMoreOpen("menu")}
           >
-            More {moreOpen ? "▴" : "▾"}
+            More
           </button>
           <button
             type="button"
@@ -981,6 +969,7 @@ export function App() {
             ?
           </button>
         </div>
+        <div ref={setToolSlot} className="toolbar-phone-tools" />
       </header>
 
       <div className="body">
@@ -1404,6 +1393,21 @@ export function App() {
             <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
           </div>
         </Modal>
+      )}
+      {moreOpen && (
+        <MoreSheet
+          doc={doc}
+          dispatch={dispatch}
+          unit={unit}
+          onUnitChange={setUnit}
+          copies={copies}
+          onCopiesChange={setCopies}
+          exportActions={exportActions}
+          onImport={() => fileRef.current?.click()}
+          onHelp={() => setShortcutsOpen(true)}
+          focusName={moreOpen === "name"}
+          onClose={() => setMoreOpen(false)}
+        />
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />

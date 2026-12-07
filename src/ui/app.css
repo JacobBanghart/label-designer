@@ -1324,8 +1324,10 @@ input[type="number"] {
   }
 }
 
-/* Phone widths only: the "More" toggle. */
-.toolbar .more-toggle {
+/* Phone widths only: the "More" toggle, the title button, the tool row's slot. */
+.toolbar .more-toggle,
+.toolbar .phone-title,
+.toolbar .toolbar-phone-tools {
   display: none;
 }
 
@@ -1334,9 +1336,10 @@ input[type="number"] {
  *
  * The full toolbar wrapped to five rows on a phone and took 29% of the screen.
  * Here it is two: the essentials (name, Undo, Redo, Print, More), then the
- * tools in one row that scrolls sideways. Size, units, export, import and
- * copies live behind "More". Done with flex order so it is the same DOM as the
- * desktop toolbar, not a second copy to keep in step.
+ * tools in one row that scrolls sideways. Size, units, export, import, copies
+ * and help live in the More sheet (MoreSheet.tsx). The tool row is moved after
+ * More in the DOM (ToolRow.tsx), so the order things are drawn in is the order
+ * Tab visits them; the flex order values below only ever agree with it.
  */
 @media (max-width: 720px) {
   .toolbar {
@@ -1349,7 +1352,13 @@ input[type="number"] {
     display: contents;
   }
 
+  /* The name is a button that opens the sheet's full-width name field. */
   .toolbar .doc-name {
+    display: none;
+  }
+
+  .toolbar .phone-title {
+    display: block;
     order: 0;
     flex: 1 1 0;
     min-width: 0;
@@ -1364,26 +1373,20 @@ input[type="number"] {
    * There is no room on the first row for both the name and "Saved locally";
    * the name wins. A save that failed still shows here, and as a message.
    */
-  .toolbar .doc-name + .save-indicator {
+  .toolbar .phone-title + .save-indicator {
     order: 0;
   }
 
-  .toolbar .doc-name + .save-indicator:not(.error) {
+  .toolbar .phone-title + .save-indicator:not(.error) {
     display: none;
   }
 
   /*
    * A merge run's "Print N labels" and its menu need the name's room on the
-   * first row, so the name moves behind "More" while there is one.
+   * first row, so the name is left to the More sheet while there is one.
    */
-  .toolbar:has(.group.right > button.primary + .menu) > .doc-name {
+  .toolbar:has(.group.right > button.primary + .menu) > .phone-title {
     display: none;
-  }
-
-  .toolbar.more-open:has(.group.right > button.primary + .menu) > .doc-name {
-    display: block;
-    order: 4;
-    flex: 1 0 100%;
   }
 
   /* Print, and its "print this record only" menu, stay on the first row. */
@@ -1398,7 +1401,7 @@ input[type="number"] {
     order: 3;
   }
 
-  /* Behind "More": the settings row, then the file actions. */
+  /* In the More sheet instead. */
   .toolbar .group.settings,
   .toolbar .group.right > .menu,
   .toolbar .group.right > button:not(.primary, .more-toggle),
@@ -1407,29 +1410,19 @@ input[type="number"] {
     display: none;
   }
 
-  .toolbar.more-open .group.settings {
-    display: flex;
+  /* One row of tools, scrolled sideways rather than wrapped (ToolRow.tsx). */
+  .toolbar .toolbar-phone-tools {
+    display: block;
     order: 4;
     flex: 1 0 100%;
+    min-width: 0;
   }
 
-  .toolbar.more-open .group.right > .menu,
-  .toolbar.more-open .group.right > button:not(.primary, .more-toggle) {
-    display: block;
-    order: 5;
+  .tool-row {
+    position: relative;
   }
 
-  .toolbar.more-open .group.right > label,
-  .toolbar.more-open .group.right > input:not([type="file"]) {
-    display: inline-block;
-    align-self: center;
-    order: 5;
-  }
-
-  /* One row of tools, scrolled sideways rather than wrapped. */
-  .toolbar .group.tools {
-    order: 6;
-    flex: 1 0 100%;
+  .tool-row .group.tools {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1438,11 +1431,11 @@ input[type="number"] {
     margin: -2px;
   }
 
-  .toolbar .group.tools::-webkit-scrollbar {
+  .tool-row .group.tools::-webkit-scrollbar {
     display: none;
   }
 
-  .toolbar .group.tools > * {
+  .tool-row .group.tools > * {
     flex: none;
   }
 
@@ -1743,4 +1736,193 @@ dialog.modal:not([open]) {
 
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
+}
+
+/* ==========================================================================
+ * Phone polish lane (round 2): the title button, Undo/Redo icons, the tool
+ * row's edge chevrons, and the More sheet. Everything here is either inside
+ * the 720px phone breakpoint or styles an element only phones render.
+ * ========================================================================== */
+
+/* The label's name on a phone: ellipsized, never cut mid-letter. */
+.toolbar .phone-title {
+  border-color: transparent;
+  background: none;
+  padding: 4px 6px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.phone-title > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The press is the only hint a plain title gets that it can be renamed. */
+.phone-title:active {
+  background: #f2f1ff;
+}
+
+@media (max-width: 720px) {
+  /*
+   * Undo and Redo as the usual arrows: their words took the room the label's
+   * name needed. The words stay in the DOM as the buttons' accessible names.
+   */
+  .toolbar .group.history button {
+    font-size: 0;
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .toolbar .group.history button::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    margin: auto;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 14 4 9l5-5'/%3E%3Cpath d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .toolbar .group.history button + button::before {
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 14 5-5-5-5'/%3E%3Cpath d='M20 9H9.5a5.5 5.5 0 0 0 0 11H13'/%3E%3C/svg%3E");
+  }
+
+  /*
+   * The tool row's edges: where more tools lie beyond, the row fades out
+   * under a chevron that scrolls it along (ToolRow.tsx).
+   */
+  .tool-row-more {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 64px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: linear-gradient(to right, rgb(255 255 255 / 0), var(--panel) 60%);
+    color: var(--text);
+  }
+
+  .tool-row-more.end {
+    right: -2px;
+  }
+
+  .tool-row-more.start {
+    left: -2px;
+    justify-content: flex-start;
+    background: linear-gradient(to left, rgb(255 255 255 / 0), var(--panel) 60%);
+  }
+
+  .tool-row-more > span {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel);
+    box-shadow: 0 1px 4px rgb(20 22 26 / 0.15);
+    font-size: 20px;
+    line-height: 1;
+  }
+}
+
+/* ---- the More sheet: a dialog that rises from the bottom of the screen ---- */
+
+dialog.more-sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  border: none;
+  border-radius: 14px 14px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.18);
+}
+
+dialog.more-sheet::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.more-sheet .modal-head {
+  margin-bottom: 12px;
+}
+
+.more-sheet .modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.more-sheet .field > span {
+  font-size: 13px;
+}
+
+.more-sheet .field input,
+.more-sheet .field select {
+  font-size: 16px;
+}
+
+.more-sheet-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.more-sheet h3 {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.more-sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.more-sheet-actions:last-child {
+  margin-bottom: 0;
+}
+
+.more-sheet-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+}
+
+.more-sheet-action {
+  font-weight: 600;
+}
+
+.more-sheet-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+/* Never as wide as a tablet: a sheet stays a phone-width column. */
+@media (min-width: 600px) {
+  dialog.more-sheet {
+    max-width: 560px;
+    margin: auto auto 0;
+  }
 }
