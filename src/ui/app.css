@@ -852,3 +852,10 @@ input[type="number"] {
   max-width: calc(100vw - 16px);
   overflow-y: auto;
 }
+
+/* "Multi-select" is for fingers; a mouse has shift-click. */
+@media not (pointer: coarse) {
+  .coarse-only {
+    display: none;
+  }
+}

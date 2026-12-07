@@ -122,6 +122,8 @@ export function App() {
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  /** Touch: taps add to the selection instead of replacing it. */
+  const [multiSelect, setMultiSelect] = useState(false);
 
   /*
    * The merge dataset, loaded per label and held outside the document.
@@ -510,6 +512,15 @@ export function App() {
           >
             Select
           </button>
+          <button
+            type="button"
+            className={multiSelect ? "coarse-only active" : "coarse-only"}
+            aria-pressed={multiSelect}
+            onClick={() => setMultiSelect((on) => !on)}
+            title="Taps add to the selection instead of replacing it (or long-press)"
+          >
+            Multi-select
+          </button>
           <button type="button" onClick={() => dispatch({ type: "addText" })} title="Add text (T)">
             Text
           </button>
@@ -687,6 +698,11 @@ export function App() {
               tool={tool}
               onToolUsed={() => setTool(null)}
               dispatch={dispatch}
+              multiSelect={multiSelect}
+              onViewChange={(nextZoom, nextPan) => {
+                setZoom(nextZoom);
+                setPan(nextPan);
+              }}
             />
             {editingElement && (
               <InlineTextEditor
