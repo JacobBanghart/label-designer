@@ -29,6 +29,7 @@ import {
 import { placeBarcode } from "../core/barcode/placement.ts";
 import { snapToDevicePixel } from "../core/pixelSnap.ts";
 import { drawTextLayout, layoutText } from "../core/textLayout.ts";
+import { fontLoader } from "../core/fonts.ts";
 import { documentGeometry } from "../core/label.ts";
 import { buildStrokePath, replayPath } from "../core/smoothing.ts";
 import { createMonoRaster, setPixel, type MonoRaster } from "../core/raster.ts";
@@ -505,6 +506,9 @@ export async function rasterizeDocument(
   // synchronously below. A decode failure is caught per-element so one broken
   // image can't throw and take down the whole label.
   const images = new Map<string, DecodedImage>();
+  // Bundled typefaces load on demand; measuring before one is ready would wrap
+  // with the fallback's metrics and print something the editor never showed.
+  const fonts = fontLoader.ensureDocumentFonts(doc);
   await Promise.all(
     doc.elements.filter(isImageElement).map(async (el) => {
       try {
@@ -514,6 +518,7 @@ export async function rasterizeDocument(
       }
     }),
   );
+  await fonts;
 
   const canvas = createCanvas(geometry.widthPx, geometry.heightPx);
   const ctx = canvas.getContext("2d");

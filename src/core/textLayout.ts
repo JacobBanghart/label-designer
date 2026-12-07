@@ -29,6 +29,7 @@
  */
 
 import type { TextElement } from "./document.ts";
+import { cssFontFamily } from "./fonts.ts";
 
 /** Line spacing as a multiple of the font size. */
 export const LINE_HEIGHT = 1.2;
@@ -78,7 +79,8 @@ export function textFont(el: Pick<TextElement, "bold" | "italic" | "fontFamily">
   if (el.italic) parts.push("italic");
   if (el.bold) parts.push("bold");
   parts.push(`${sizePx}px`);
-  parts.push(el.fontFamily);
+  // Generic families pass through untouched; bundled ones gain a fallback.
+  parts.push(cssFontFamily(el.fontFamily));
   return parts.join(" ");
 }
 

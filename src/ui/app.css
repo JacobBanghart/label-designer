@@ -2861,3 +2861,43 @@ dialog.more-sheet::backdrop {
     display: none;
   }
 }
+
+/* ==========================================================================
+ * Power lane: font picker, multi-selection editing, align to label,
+ * user templates.
+ * ========================================================================== */
+
+/* ---- font picker: a select-like button whose menu previews each face ---- */
+.font-picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.font-picker-name {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-items {
+  min-width: 240px;
+}
+
+.font-picker-items .menu-label {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.font-picker-items button[aria-checked="true"] {
+  background: #f2f1ff;
+}
+
+.font-picker-items button[aria-checked="true"] .menu-label::after {
+  content: " ✓";
+  font-family: system-ui, sans-serif;
+}
