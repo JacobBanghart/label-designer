@@ -838,3 +838,109 @@ input[type="number"] {
 .merge-panel .field-row input[type="text"] + button {
   flex: none;
 }
+
+/* --------------------------------------------------------------------------
+ * Merge-run export dialog (lane: merge export)
+ * -------------------------------------------------------------------------- */
+
+.run-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(20, 22, 26, 0.22);
+}
+
+.run-dialog::backdrop {
+  background: rgba(20, 22, 26, 0.35);
+}
+
+.run-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.run-dialog .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.run-dialog .hint {
+  overflow-wrap: anywhere;
+}
+
+.run-dialog progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.run-dialog-progress {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-dialog .warning {
+  display: block;
+  text-align: left;
+}
+
+.run-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Data tab: jumping to a record, deleting one (lane: merge export) */
+
+.record-stepper span:has(input) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.record-stepper input[type="number"] {
+  width: 52px;
+  padding: 5px 4px;
+  text-align: center;
+}
+
+.record-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.record-delete {
+  color: var(--danger);
+  border-color: #e5c9c6;
+}
+
+.record-undo {
+  margin: 0.4rem 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.record-undo button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+/*
+ * On narrow screens the Export menu's button sits at the start of a wrapped
+ * toolbar row, so a right-anchored menu ran off the left edge (lane: merge
+ * export, whose longer entries made it worse).
+ */
+@media (max-width: 720px) {
+  .toolbar .group.right .menu-items {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 32px);
+  }
+}

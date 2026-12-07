@@ -50,6 +50,8 @@ import { LibraryPanel } from "./LibraryPanel.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
+import { useMergeExport } from "./MergeExport.tsx";
+import { describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
@@ -157,6 +159,15 @@ export function App() {
   const record = dataset.records[recordIndex];
   const resolvedDoc = useMemo(() => (record ? resolveDocument(doc, record) : doc), [doc, record]);
   const recordIndexSafe = Math.min(recordIndex, Math.max(0, dataset.records.length - 1));
+  const mergeExport = useMergeExport({
+    doc,
+    dataset,
+    onStatus: setStatus,
+    onJumpToRow: (row) => {
+      setRecordIndex(row);
+      setSidebarTab("data");
+    },
+  });
 
   /*
    * Single-key tool switching, the way every drawing app works.
@@ -214,10 +225,27 @@ export function App() {
 
   const flushAutosave = useAutosave(doc, persist, onSaveResult);
 
+  /** A CSV dropped or pasted on the canvas is merge data: same path as Data > Import CSV. */
+  const importCsvData = useCallback(async (file: File) => {
+    const result = await readCsvFile(file);
+    if (!result.ok) {
+      setStatus(`Could not import ${file.name}: ${result.error}`);
+      return;
+    }
+    setDataset(result.dataset);
+    setRecordIndex(0);
+    setSidebarTab("data");
+    setStatus(`${describeImport(file.name, result.dataset)} Bind text or barcodes to them.`);
+  }, []);
+
   /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
     async (files: FileList | File[]) => {
       for (const file of Array.from(files)) {
+        if (isCsvFile(file)) {
+          await importCsvData(file);
+          continue;
+        }
         if (isPdfFile(file)) {
           setStatus(`Rendering ${file.name}...`);
           const imported = await readPdfFile(file, doc).catch(() => null);
@@ -245,7 +273,7 @@ export function App() {
         dispatch({ type: "addElement", element: createImageElement(doc, imported) });
       }
     },
-    [dispatch, doc],
+    [dispatch, doc, importCsvData],
   );
 
   /*
@@ -593,8 +621,10 @@ export function App() {
                 // The design itself, bindings intact -- not the previewed record.
                 run: () => exportJson(doc),
               },
+              ...mergeExport.actions,
             ]}
           />
+          {mergeExport.dialog}
           <button type="button" onClick={() => fileRef.current?.click()} title="Open a .json label">
             Import
           </button>
