@@ -5,9 +5,14 @@
  * where to start. This floats over the empty label until the first element is
  * added, and steps aside while a drawing tool is active so it never gets in the
  * way of drawing on the label.
+ *
+ * On a phone it docks to the bottom of the screen, over the panel, instead of
+ * floating over the label: the stage there is too short for the card and the
+ * label both, and the card hid the top of the label. There it can be closed,
+ * for anyone who wants the panel underneath; it stays closed for this label.
  */
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
@@ -23,9 +28,20 @@ interface Props {
 
 export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
+  /** The label it was closed on; a different label shows it again. */
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  if (closedFor === doc.id) return null;
 
   return (
     <section className="empty-state" aria-labelledby="empty-state-title">
+      <button
+        type="button"
+        className="empty-state-close"
+        aria-label="Close templates"
+        onClick={() => setClosedFor(doc.id)}
+      >
+        &times;
+      </button>
       <h2 id="empty-state-title">This label is empty</h2>
       <ul className="empty-tips">
         <li>

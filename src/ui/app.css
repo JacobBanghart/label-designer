@@ -1679,19 +1679,51 @@ kbd {
   align-items: center;
 }
 
+/* Closing the card is for phones, where it covers the panel (see below). */
+.empty-state-close {
+  display: none;
+}
+
+/* Keyboard tips are beside the point under a finger. */
+@media (pointer: coarse) {
+  .empty-tips {
+    display: none;
+  }
+}
+
 /*
  * On a phone the canvas is short, and keyboard tips are beside the point: lead
  * with the templates, as one row of three, so the whole card fits without
- * scrolling. Pinned to the top of the stage, clear of the zoom strip the phone
- * layout keeps below the canvas.
+ * scrolling. Docked to the foot of the screen like a sheet, over the panel:
+ * pinned over the stage it covered the top of the label.
  */
 @media (max-width: 720px) {
   .empty-state {
-    top: 8px;
-    transform: translateX(-50%);
-    /* The stage's bottom 56px is the zoom strip. */
-    max-height: calc(100% - 72px);
-    padding: 12px 14px;
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: none;
+    width: auto;
+    max-height: 45dvh;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 24px rgba(20, 22, 26, 0.14);
+    z-index: 20;
+  }
+
+  .empty-state-close {
+    display: block;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    border-color: transparent;
+    background: none;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--muted);
   }
 
   .empty-tips,
@@ -1701,6 +1733,7 @@ kbd {
 
   .empty-state h2 {
     font-size: 15px;
+    padding-right: 44px;
   }
 
   .empty-state h3 {
@@ -1717,6 +1750,12 @@ kbd {
     align-items: center;
     text-align: center;
     padding-inline: 4px;
+  }
+
+  /* Centred in a finger-sized button, not hugging its top edge. */
+  .template-list button,
+  .empty-import {
+    justify-content: center;
   }
 }
 
