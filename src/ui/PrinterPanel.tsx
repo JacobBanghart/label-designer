@@ -16,7 +16,7 @@ import {
   requestDevice,
   saveTsplSettings,
 } from "../transports/webusb/index.ts";
-import { directUsbNotice } from "./directUsbNotice.ts";
+import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
 
 interface Props {
   onConnectedChange: (connected: boolean) => void;
@@ -43,7 +43,10 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
     saveTsplSettings(next);
   };
 
-  const notice = directUsbNotice(typeof navigator === "undefined" ? undefined : navigator);
+  const notice = directUsbNotice(
+    typeof navigator === "undefined" ? undefined : navigator,
+    isPhone(),
+  );
   if (notice) {
     return (
       <div className="printer-panel">
