@@ -1,8 +1,8 @@
 /**
  * Konva rendering for barcodes.
  *
- * Unlike every other node here, this does NOT mirror the rasterizer -- it calls
- * exactly the same `layoutBarcode` and draws exactly the rectangles it returns.
+ * Unlike most nodes here, this does NOT mirror the rasterizer -- it calls
+ * exactly the same `placeBarcode` and draws exactly the rectangles it returns.
  * Text and shapes can tolerate a pixel of drift between screen and print; a
  * barcode cannot, because the failure mode is a symbol that scans as the wrong
  * value or not at all.
@@ -15,7 +15,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Group, Label, Line, Rect, Tag, Text } from "react-konva";
 import type Konva from "konva";
 
-import { layoutBarcode } from "../core/barcode/index.ts";
+import { placeBarcode } from "../core/barcode/placement.ts";
 import type { BarcodeElement } from "../core/document.ts";
 
 const INK = "#000000";
@@ -28,28 +28,22 @@ interface Props {
 export function BarcodeNode({ element }: Props) {
   const { widthPx, heightPx } = element;
 
-  const result = layoutBarcode(
-    { symbology: element.symbology, value: element.value, ecc: element.ecc },
-    { widthPx, heightPx },
-  );
+  const result = placeBarcode(element);
 
   if (!result.ok) {
     return <InvalidBarcode widthPx={widthPx} heightPx={heightPx} reason={result.error} />;
   }
 
-  const { layout } = result;
-  const captionSize = Math.min(layout.moduleSizePx * 7, heightPx * 0.22);
-  const showCaption = element.showText && element.symbology !== "qr" && captionSize >= 6;
-  // The caption eats into the bars rather than overflowing the box, so what the
-  // element occupies on the label is exactly its declared size.
-  const barHeight = showCaption ? layout.heightPx - captionSize : layout.heightPx;
+  // The same snapped origin and bar height the rasterizer uses, so each bar
+  // sits on the device pixels it will burn (see core/pixelSnap.ts).
+  const { layout, originX, originY, barHeight, showCaption, captionSize } = result.placement;
 
   return (
     <Group>
       {/* Opaque ground: the quiet zone has to be white, not whatever is behind. */}
       <Rect
-        x={layout.offsetX}
-        y={layout.offsetY}
+        x={originX}
+        y={originY}
         width={layout.widthPx}
         height={layout.heightPx}
         fill="#ffffff"
@@ -57,20 +51,20 @@ export function BarcodeNode({ element }: Props) {
       {layout.bars.map((bar, i) => (
         <Rect
           key={i}
-          x={layout.offsetX + bar.x}
-          y={layout.offsetY + bar.y}
+          x={originX + bar.x}
+          y={originY + bar.y}
           width={bar.w}
-          height={element.symbology === "qr" ? bar.h : Math.max(1, barHeight)}
+          height={element.symbology === "qr" ? bar.h : barHeight}
           fill={INK}
           listening={false}
         />
       ))}
       {showCaption && (
         <Text
-          x={layout.offsetX}
-          y={layout.offsetY + barHeight}
+          x={originX}
+          y={originY + barHeight}
           width={layout.widthPx}
-          height={captionSize}
+          height={layout.heightPx - barHeight}
           text={element.value}
           fontSize={captionSize}
           fontFamily="monospace"

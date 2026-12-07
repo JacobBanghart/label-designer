@@ -26,7 +26,9 @@ import {
   type RectElement,
   type TextElement,
 } from "../core/document.ts";
-import { layoutBarcode } from "../core/barcode/index.ts";
+import { placeBarcode } from "../core/barcode/placement.ts";
+import { snapToDevicePixel } from "../core/pixelSnap.ts";
+import { drawTextLayout, layoutText } from "../core/textLayout.ts";
 import { resolveGeometry } from "../core/label.ts";
 import { buildStrokePath, replayPath } from "../core/smoothing.ts";
 import { createMonoRaster, setPixel, type MonoRaster } from "../core/raster.ts";
@@ -82,80 +84,6 @@ export function thresholdImageData(
   return raster;
 }
 
-function buildFont(el: TextElement): string {
-  const parts: string[] = [];
-  if (el.italic) parts.push("italic");
-  if (el.bold) parts.push("bold");
-  parts.push(`${el.fontSizePx}px`);
-  parts.push(el.fontFamily);
-  return parts.join(" ");
-}
-
-/**
- * Break a single token that is too wide for the box into character-wrapped
- * chunks.
- *
- * Letting an over-wide word overflow would push it off the label, and anything
- * past the edge is simply not printed -- a silent data loss on something like an
- * order number. Breaking mid-token is ugly but visible. This also matches how
- * Konva lays out text in the editor, which keeps the canvas WYSIWYG.
- */
-function breakLongWord(ctx: Ctx2D, word: string, maxWidth: number): string[] {
-  const chunks: string[] = [];
-  let current = "";
-
-  for (const char of word) {
-    const candidate = current + char;
-    if (current !== "" && ctx.measureText(candidate).width > maxWidth) {
-      chunks.push(current);
-      current = char;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current !== "") chunks.push(current);
-
-  return chunks;
-}
-
-/** Wrap `text` into lines that fit within `maxWidth`, measured via `ctx`. */
-function wrapText(ctx: Ctx2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  // Respect explicit newlines as hard breaks, then word-wrap within each.
-  const paragraphs = text.split("\n");
-
-  for (const paragraph of paragraphs) {
-    const words = paragraph.split(/\s+/).filter((w) => w.length > 0);
-    if (words.length === 0) {
-      lines.push("");
-      continue;
-    }
-
-    let current = "";
-    for (const word of words) {
-      const candidate = current === "" ? word : `${current} ${word}`;
-      if (ctx.measureText(candidate).width <= maxWidth) {
-        current = candidate;
-        continue;
-      }
-
-      if (current !== "") lines.push(current);
-
-      if (ctx.measureText(word).width <= maxWidth) {
-        current = word;
-      } else {
-        // Too wide even alone: split it and carry the remainder forward.
-        const chunks = breakLongWord(ctx, word, maxWidth);
-        lines.push(...chunks.slice(0, -1));
-        current = chunks[chunks.length - 1] ?? "";
-      }
-    }
-    lines.push(current);
-  }
-
-  return lines;
-}
-
 /**
  * Every element -- text and shapes alike -- rotates about its centre. This
  * wraps that shared save/translate/rotate/restore convention so `draw` can
@@ -179,36 +107,16 @@ function withElementBox<T extends ElementBase>(
   ctx.restore();
 }
 
+/**
+ * Text is laid out and drawn by core/textLayout.ts -- the very calls the
+ * editor's text node makes -- so line breaks, baselines and the overflow clip
+ * agree with the canvas by construction.
+ */
 function drawTextElement(ctx: Ctx2D, el: TextElement): void {
   withElementBox(ctx, el, (widthPx, heightPx) => {
-    ctx.fillStyle = "#000000";
-    ctx.font = buildFont(el);
-    ctx.textBaseline = "top";
-    ctx.textAlign = el.align;
-
-    const lines = wrapText(ctx, el.text, widthPx);
-    const lineHeight = el.fontSizePx * 1.2;
-
-    // Local box coords, relative to the (now-translated) centre.
-    const localLeft = -widthPx / 2;
-    // Vertical alignment shifts the whole block within the box height. Text
-    // taller than its box overflows downward from the top either way, rather
-    // than being centred half-off both edges.
-    const blockHeight = lines.length * lineHeight;
-    const slack = Math.max(0, heightPx - blockHeight);
-    const localTop =
-      -heightPx / 2 +
-      (el.verticalAlign === "middle" ? slack / 2 : el.verticalAlign === "bottom" ? slack : 0);
-
-    let drawX: number;
-    if (el.align === "center") drawX = localLeft + widthPx / 2;
-    else if (el.align === "right") drawX = localLeft + widthPx;
-    else drawX = localLeft;
-
-    for (let i = 0; i < lines.length; i++) {
-      const y = localTop + i * lineHeight;
-      ctx.fillText(lines[i]!, drawX, y);
-    }
+    const layout = layoutText(ctx, el);
+    ctx.translate(-widthPx / 2, -heightPx / 2);
+    drawTextLayout(ctx, layout, widthPx, heightPx);
   });
 }
 
@@ -401,33 +309,57 @@ function floydSteinbergDither(
   }
 }
 
+/** Below this alpha a pixel counts as transparent: it neither burns nor clears. */
+const OPAQUE_ALPHA = 128;
+
 /**
- * Reduce RGBA pixels of an on-label-sized image to a black/white mask,
- * applying the per-image threshold, halftone mode, and invert. This is what
- * makes the document-level threshold pass a no-op for image pixels: they are
- * already pure black or pure white by the time they land on the main canvas.
+ * What one image pixel does to the label: nothing (transparent, the artwork
+ * underneath shows through), burn, or clear (opaque and light, hiding what is
+ * underneath, as it does on the canvas).
  */
-function computeHalftoneMask(
+export const Paint = { None: 0, Black: 1, White: 2 } as const;
+
+/**
+ * Reduce RGBA pixels of an on-label-sized image to a black/white/transparent
+ * mask, applying the per-image threshold, halftone mode, and invert. This is
+ * what makes the document-level threshold pass a no-op for image pixels: they
+ * are already pure black or pure white by the time they land on the main
+ * canvas.
+ *
+ * Opaque light pixels are WHITE, not transparent: the editor draws an image
+ * over whatever is beneath it, so its white background hides that artwork, and
+ * the print must too. Transparent pixels stay transparent, inverted or not --
+ * invert flips the artwork, not the empty space around it (the canvas's Invert
+ * filter keeps alpha the same way).
+ */
+export function computeHalftoneMask(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
-  el: ImageElement,
+  el: Pick<ImageElement, "halftone" | "threshold" | "invert">,
 ): Uint8Array {
   const n = width * height;
   const lum = new Float64Array(n);
   for (let p = 0; p < n; p++) lum[p] = pixelLuminance(rgba, p * 4);
 
-  const mask = new Uint8Array(n);
+  const ink = new Uint8Array(n);
   if (el.halftone === "dither") {
-    floydSteinbergDither(lum, width, height, el.threshold, mask);
+    floydSteinbergDither(lum, width, height, el.threshold, ink);
   } else {
-    for (let p = 0; p < n; p++) mask[p] = lum[p]! <= el.threshold ? 1 : 0;
+    for (let p = 0; p < n; p++) ink[p] = lum[p]! <= el.threshold ? 1 : 0;
   }
 
-  if (el.invert) {
-    for (let p = 0; p < n; p++) mask[p] = mask[p] ? 0 : 1;
+  const mask = new Uint8Array(n);
+  for (let p = 0; p < n; p++) {
+    const opaque = rgba[p * 4 + 3]! >= OPAQUE_ALPHA;
+    if (el.invert) {
+      if (opaque) mask[p] = ink[p] ? Paint.White : Paint.Black;
+    } else if (ink[p]) {
+      mask[p] = Paint.Black;
+    } else if (opaque) {
+      mask[p] = Paint.White;
+    }
   }
-
   return mask;
 }
 
@@ -456,61 +388,69 @@ function drawImageElement(
 
     const mask = computeHalftoneMask(data, w, h, el);
 
-    // Paint the mask onto a second offscreen canvas as hard black on a
-    // transparent background, then composite that onto the main canvas.
-    // Transparent pixels fall back to whatever is already there (white),
-    // which is exactly what "clear" would have given us -- Ctx2D has no
-    // clearRect/putImageData, so this reuses the primitives every other
-    // element already relies on.
+    // Paint the mask onto a second offscreen canvas -- hard black, hard white,
+    // and untouched transparency -- then composite that onto the main canvas.
+    // Ctx2D has no putImageData, so this reuses the primitives every other
+    // element already relies on, one fillRect per same-colour run.
     const outCanvas = createCanvas(w, h);
     const outCtx = outCanvas.getContext("2d");
     if (!outCtx) return;
-    outCtx.fillStyle = "#000000";
     for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (mask[y * w + x]) outCtx.fillRect(x, y, 1, 1);
+      let x = 0;
+      while (x < w) {
+        const paint = mask[y * w + x]!;
+        let end = x + 1;
+        while (end < w && mask[y * w + end] === paint) end++;
+        if (paint !== Paint.None) {
+          outCtx.fillStyle = paint === Paint.Black ? "#000000" : "#ffffff";
+          outCtx.fillRect(x, y, end - x, 1);
+        }
+        x = end;
       }
     }
 
+    // Drawn 1:1 at a whole-pixel origin: a fractional origin or a stretch to
+    // a fractional size would resample the halftone and the threshold pass
+    // would smear it.
+    const origin = snapToDevicePixel(el, 0, 0);
     ctx.drawImage(
       outCanvas as unknown as DecodedImage,
-      -widthPx / 2,
-      -heightPx / 2,
-      widthPx,
-      heightPx,
+      -widthPx / 2 + origin.x,
+      -heightPx / 2 + origin.y,
+      w,
+      h,
     );
   });
 }
 
 /**
- * Draw a barcode from the shared layout in core/barcode.
+ * Draw a barcode from the shared placement in core/barcode.
  *
- * The bar rectangles come from exactly the call the editor makes, so screen and
- * print cannot disagree. A barcode that fails to lay out draws NOTHING rather
- * than something approximate -- see the note in core/barcode/index.ts on why a
- * barcode must never degrade gracefully.
+ * The bar rectangles and their snapped origin come from exactly the call the
+ * editor makes, so screen and print cannot disagree. A barcode that fails to
+ * lay out draws NOTHING rather than something approximate -- see the note in
+ * core/barcode/index.ts on why a barcode must never degrade gracefully.
+ *
+ * The symbol's ground, quiet zone included, is painted white first: on the
+ * canvas a barcode hides whatever is underneath it, and a scanner needs that
+ * quiet zone clear. Burning artwork through it would print a symbol the editor
+ * never showed, and one that may not scan.
  */
 function drawBarcodeElement(ctx: Ctx2D, el: BarcodeElement): void {
-  const result = layoutBarcode(
-    { symbology: el.symbology, value: el.value, ecc: el.ecc },
-    { widthPx: el.widthPx, heightPx: el.heightPx },
-  );
+  const result = placeBarcode(el);
   if (!result.ok) return;
-  const { layout } = result;
-
-  // Caption geometry must match BarcodeNode exactly, or the bars print at a
-  // different height than the editor showed.
-  const captionSize = Math.min(layout.moduleSizePx * 7, el.heightPx * 0.22);
-  const showCaption = el.showText && el.symbology !== "qr" && captionSize >= 6;
-  const barHeight = showCaption ? layout.heightPx - captionSize : layout.heightPx;
+  const { layout, originX, originY, barHeight, showCaption, captionSize } = result.placement;
 
   withElementBox(ctx, el, (widthPx, heightPx) => {
-    const left = -widthPx / 2 + layout.offsetX;
-    const top = -heightPx / 2 + layout.offsetY;
+    const left = -widthPx / 2 + originX;
+    const top = -heightPx / 2 + originY;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(left, top, layout.widthPx, layout.heightPx);
 
     ctx.fillStyle = "#000000";
     for (const bar of layout.bars) {
-      const h = el.symbology === "qr" ? bar.h : Math.max(1, barHeight);
+      const h = el.symbology === "qr" ? bar.h : barHeight;
       ctx.fillRect(left + bar.x, top + bar.y, bar.w, h);
     }
 

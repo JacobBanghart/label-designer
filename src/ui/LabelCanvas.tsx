@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
+import { Ellipse, Group, Layer, Line, Rect, Stage, Transformer } from "react-konva";
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 
@@ -25,6 +25,7 @@ import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
+import { TextNode } from "./TextNode.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
 import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
@@ -1005,29 +1006,7 @@ function ElementNode({
 
 /** The visual for one element, or null if its kind is not renderable yet. */
 function renderContent(element: Element) {
-  if (isTextElement(element)) {
-    const fontStyle = [element.italic ? "italic" : "", element.bold ? "bold" : ""]
-      .filter(Boolean)
-      .join(" ");
-
-    return (
-      <Text
-        text={element.text}
-        width={element.widthPx}
-        // Konva needs an explicit height for verticalAlign to mean anything.
-        height={element.heightPx}
-        verticalAlign={element.verticalAlign}
-        fontSize={element.fontSizePx}
-        fontFamily={element.fontFamily}
-        fontStyle={fontStyle || "normal"}
-        align={element.align}
-        lineHeight={1.2}
-        fill="#000000"
-        listening={false}
-      />
-    );
-  }
-
+  if (isTextElement(element)) return <TextNode element={element} />;
   if (isShapeElement(element)) return <ShapeNode element={element} />;
   if (isImageElement(element)) return <ImageNode element={element} />;
   if (isBarcodeElement(element)) return <BarcodeNode element={element} />;

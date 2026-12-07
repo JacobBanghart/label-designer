@@ -51,6 +51,14 @@ export interface TextElement extends ElementBase {
    * design without its dataset produces a readable label, not empty boxes.
    */
   binding?: string;
+  /**
+   * Shrink the type until the text fits its box, rather than cutting it off.
+   * Optional so documents saved before it existed load unchanged: absent means
+   * off, which is exactly how they already rendered. The size actually drawn
+   * comes from layoutText in core/textLayout.ts, which the editor, the
+   * rasterizer and merge validation all share; `fontSizePx` stays the maximum.
+   */
+  shrinkToFit?: boolean;
 }
 
 /*
