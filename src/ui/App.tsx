@@ -48,6 +48,7 @@ import { MultiInspector } from "./MultiInspector.tsx";
 import { BarcodeInspector } from "./BarcodeInspector.tsx";
 import { MergePanel } from "./MergePanel.tsx";
 import { LibraryPanel } from "./LibraryPanel.tsx";
+import { LayersPanel } from "./LayersPanel.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
@@ -1235,6 +1236,12 @@ export function App() {
               />
             ) : sidebarTab === "design" ? (
               <>
+                <LayersPanel
+                  doc={doc}
+                  selectedIds={selectedIds}
+                  clippedIds={clippedIds}
+                  dispatch={dispatch}
+                />
                 {selectedElements.length > 1 ? (
                   <MultiInspector elements={selectedElements} dispatch={dispatch} />
                 ) : selected && isTextElement(selected) ? (

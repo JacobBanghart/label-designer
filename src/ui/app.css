@@ -1744,3 +1744,115 @@ dialog.modal:not([open]) {
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
 }
+
+/* ==========================================================================
+ * Sidebar & library lane (round 2): Labels tab, header label switcher,
+ * Layers list, recently deleted, editable-title affordance.
+ * ========================================================================== */
+
+/* A toggle that opens a section, drawn as the section's heading. */
+.disclosure {
+  border: 1px solid transparent;
+  background: none;
+  padding: 2px 4px;
+  margin-left: -4px;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+.disclosure:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.disclosure-arrow {
+  display: inline-block;
+  width: 1em;
+}
+
+/* ---- layers ---- */
+
+.layers {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.layers h2 {
+  margin-bottom: 8px;
+}
+
+/* Capped, so a busy label does not push the inspector out of sight. */
+.layer-list {
+  /* The offset parent for scrolling a selected row into view. */
+  position: relative;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 2px;
+  max-height: 236px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.layer-list li {
+  cursor: grab;
+}
+
+.layer-list li.dragging {
+  opacity: 0.4;
+}
+
+.layer-list li.drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.layer-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  border-radius: 4px;
+}
+
+.layer-list button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bg);
+}
+
+.layer-list li.selected button,
+.layer-list li.selected button:hover:not(:disabled) {
+  background: #f2f1ff;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.layer-list .layer-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.layer-list li.selected .layer-icon {
+  color: var(--accent);
+}
+
+.layer-list .layer-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-list .layer-flag {
+  flex: none;
+  font-size: 12px;
+  color: var(--danger);
+}
