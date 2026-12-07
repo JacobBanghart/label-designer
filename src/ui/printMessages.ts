@@ -49,8 +49,7 @@ export function needsPrintConfirm(run: PrintRun): boolean {
 
 /** "3 records × 2 copies", or null when there is nothing to break down. */
 export function printBreakdown(run: PrintRun): string | null {
-  if (run.copies <= 1) return null;
-  if (run.records <= 1) return `${run.copies} copies`;
+  if (run.copies <= 1 || run.records <= 1) return null;
   return `${plural(run.records, "record")} × ${run.copies} copies`;
 }
 

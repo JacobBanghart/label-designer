@@ -70,7 +70,7 @@ describe("printedMessage", () => {
       "Sent 12 labels to the print dialog.",
     );
     expect(printedMessage({ usb: false }, { records: 1, copies: 3 })).toBe(
-      "Sent 3 labels (3 copies) to the print dialog.",
+      "Sent 3 labels to the print dialog.",
     );
   });
 

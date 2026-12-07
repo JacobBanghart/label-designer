@@ -15,7 +15,11 @@ import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
-import { getGrantedDevice, watchGrantedDevice } from "../transports/webusb/index.ts";
+import {
+  getGrantedDevice,
+  isWebUsbSupported,
+  watchGrantedDevice,
+} from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { parseLabelFile } from "../storage/local.ts";
@@ -66,7 +70,6 @@ import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
 import {
-  DIALOG_SCALE_TIP,
   needsPrintConfirm,
   printButtonLabel,
   printConfirm,
@@ -84,6 +87,9 @@ import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
+import { PrintTips } from "./PrintTips.tsx";
+import { PrintGuide } from "./PrintGuide.tsx";
+import { usePrintReminder } from "./PrintReminder.tsx";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -143,6 +149,13 @@ export function App() {
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [unit, setUnit] = useDisplayUnit();
   const [usbConnected, setUsbConnected] = useState(false);
+  // A paired printer can still be bypassed for the dialog; remembered per browser.
+  const [preferDialog, setPreferDialog] = usePersistentFlag(
+    "label-designer:print-via-dialog",
+    false,
+  );
+  const directUsb = usbConnected && !preferDialog;
+  const printReminder = usePrintReminder();
   const [zoom, setZoom] = useState<number | "fit">("fit");
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -422,6 +435,17 @@ export function App() {
   }, [importImages]);
 
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  /** What the print checklist needs to know, wherever it is shown. */
+  const printGuide = useMemo(
+    () => ({
+      widthIn: geometry.widthIn,
+      heightIn: geometry.heightIn,
+      route: directUsb ? ("usb" as const) : ("dialog" as const),
+      webUsb: isWebUsbSupported(),
+      usbPaired: usbConnected,
+    }),
+    [geometry.widthIn, geometry.heightIn, directUsb, usbConnected],
+  );
 
   /*
    * Content outside the label is clipped on print with no error and no trace,
@@ -616,7 +640,7 @@ export function App() {
     async (only?: "current") => {
       // Prefer the direct connection when there is one: it skips the dialog, the
       // OS driver, and every layer that has caused a printing bug here.
-      const transport = getTransport(usbConnected ? "webusb" : "pdf");
+      const transport = getTransport(directUsb ? "webusb" : "pdf");
       if (!transport) {
         showStatus("error", "No print transport registered.");
         return;
@@ -650,7 +674,17 @@ export function App() {
       // A big run cannot be taken back once it is on the roll: say how many
       // first. Small ones do not ask -- the button has already said the count.
       const run = { records: Math.max(1, records.length), copies };
-      if (needsPrintConfirm(run)) {
+      if (!directUsb && printReminder.due()) {
+        // The dialog's settings, before the dialog: once, doubling as the confirm.
+        const big = needsPrintConfirm(run) ? printConfirm(run) : null;
+        const ok = await printReminder.ask({
+          title: big?.title ?? "Before the print dialog opens",
+          detail: big?.detail,
+          confirmLabel: big?.confirm ?? "Open print dialog",
+          checklist: { ...printGuide, route: "dialog" },
+        });
+        if (!ok) return;
+      } else if (needsPrintConfirm(run)) {
         const question = printConfirm(run);
         const ok = await confirm.ask({ ...question, confirmLabel: question.confirm });
         if (!ok) return;
@@ -663,9 +697,9 @@ export function App() {
         for (const each of docs) rasters.push(await rasterizeDocument(each));
 
         const result = await printAll(transport, rasters, { copies });
-        const printer = usbConnected ? (await getGrantedDevice())?.productName : null;
+        const printer = directUsb ? (await getGrantedDevice())?.productName : null;
         if (result.ok)
-          showStatus("success", printedMessage({ usb: usbConnected, printerName: printer }, run));
+          showStatus("success", printedMessage({ usb: directUsb, printerName: printer }, run));
         else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
       } catch (err) {
         showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -677,10 +711,13 @@ export function App() {
       dataset,
       recordIndexSafe,
       copies,
-      usbConnected,
+      directUsb,
+      printGuide,
       showStatus,
       preflight.check,
       confirm.ask,
+      printReminder.ask,
+      printReminder.due,
     ],
   );
 
@@ -916,24 +953,19 @@ export function App() {
             value={copies}
             onChange={(event) => setCopies(Math.max(1, Number(event.target.value) || 1))}
           />
-          {!usbConnected && (
-            <span className="print-tip" id="print-tip">
-              {DIALOG_SCALE_TIP}
-            </span>
-          )}
+          <PrintTips {...printGuide} />
           <button
             type="button"
             className="primary"
             onClick={() => void handlePrint()}
-            aria-describedby={usbConnected ? undefined : "print-tip"}
             title={
-              usbConnected
+              directUsb
                 ? "Send straight to the connected printer, no dialog"
                 : "Open the system print dialog"
             }
           >
             {printButtonLabel({ records: printCount, copies })}
-            {usbConnected ? " (USB)" : ""}
+            {directUsb ? " (USB)" : ""}
           </button>
           {printCount > 1 && (
             <ExportMenu
@@ -1320,8 +1352,16 @@ export function App() {
                   )}
                 </div>
 
+                <PrintGuide
+                  checklist={printGuide}
+                  reminder={printReminder.enabled}
+                  onReminderChange={printReminder.setEnabled}
+                />
                 <PrinterPanel
                   onConnectedChange={setUsbConnected}
+                  preferDialog={preferDialog}
+                  onPreferDialogChange={setPreferDialog}
+                  notify={toast.show}
                   onTestPrint={async () => {
                     const transport = getTransport("webusb");
                     if (!transport) return "Direct USB transport unavailable.";
@@ -1398,6 +1438,7 @@ export function App() {
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
+      {printReminder.dialog}
     </div>
   );
 }

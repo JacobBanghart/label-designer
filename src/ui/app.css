@@ -1744,3 +1744,137 @@ dialog.modal:not([open]) {
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
 }
+
+/* ==========================================================================
+ * Lane: data & print flow (round 2)
+ * ========================================================================== */
+
+/* ---- print checklist: popover, reminder dialog, Printer tab ---- */
+
+/* One grid for the whole list, so every value starts in the same column. */
+.print-checklist dl {
+  margin: 6px 0 8px;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.print-checklist dl > div {
+  display: contents;
+}
+
+.print-checklist dt {
+  font-weight: 600;
+}
+
+.print-checklist dd {
+  margin: 0;
+}
+
+.print-checklist .hint {
+  margin: 0;
+}
+
+.print-tips {
+  position: relative;
+}
+
+.print-tips-button {
+  min-width: 32px;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.print-tips-panel {
+  z-index: 20;
+  width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.16);
+  padding: 10px 12px 12px;
+  font-size: 13px;
+}
+
+.print-tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.print-tips-head h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.print-tips-head button {
+  border: none;
+  background: none;
+  padding: 2px 8px;
+  font-size: 16px;
+}
+
+.print-reminder {
+  max-width: min(92vw, 420px);
+}
+
+.print-reminder .print-checklist {
+  margin: 10px 0 12px;
+  font-size: 13px;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* The sidebar is too narrow for two columns: each setting reads as one line. */
+.print-guide .print-checklist dl {
+  display: block;
+}
+
+.print-guide .print-checklist dl > div {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.print-guide .print-checklist dt,
+.print-guide .print-checklist dd {
+  display: inline;
+}
+
+.print-guide .print-checklist dt::after {
+  content: ": ";
+}
+
+.print-guide label.check {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+/* ---- Printer tab: route choice ---- */
+
+.print-route {
+  border: none;
+  margin: 4px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.print-route legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
