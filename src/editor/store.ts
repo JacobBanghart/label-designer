@@ -36,7 +36,14 @@ import {
   type ShapeKind,
 } from "./operations.ts";
 import { bringOntoLabel, placeNew } from "./placement.ts";
-import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
+import {
+  alignElements,
+  alignToLabel,
+  distributeElements,
+  type AlignEdge,
+  type DistributeAxis,
+} from "./align.ts";
+import { patchElements, type SharedPatch } from "./selectionProps.ts";
 import { moveElementTo, reorderElements } from "./arrange.ts";
 import { placePaste } from "./clipboard.ts";
 
@@ -79,6 +86,12 @@ export type EditorAction =
   | { type: "selectMany"; ids: readonly string[] }
   | { type: "align"; edge: AlignEdge }
   | { type: "distribute"; axis: DistributeAxis }
+  // Centre the selection on the label or snap it to the safe area's edge,
+  // as a group; works for a single element too.
+  | { type: "alignToLabel"; edge: AlignEdge }
+  // One property set on every selected element that has it: one undo step,
+  // and transient like `update` so typing a size is one step per focus.
+  | { type: "patchSelection"; patch: SharedPatch; transient?: boolean }
   | { type: "clampIntoBounds"; ids: readonly string[] }
   // Selection-wide edits take every id at once so they are ONE undo step, not
   // one per element.
@@ -99,7 +112,8 @@ export type EditorAction =
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const next = reduce(state, action);
   const amendable =
-    (action.type === "update" || action.type === "rename") && action.transient
+    (action.type === "update" || action.type === "rename" || action.type === "patchSelection") &&
+    action.transient
       ? true
       : action.type === "beginGesture" || next.history !== state.history
         ? false
@@ -208,6 +222,23 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
         ...state,
         history: push(state.history, alignElements(doc, state.selectedIds, action.edge)),
       };
+
+    case "alignToLabel":
+      return {
+        ...state,
+        history: push(state.history, alignToLabel(doc, state.selectedIds, action.edge)),
+      };
+
+    case "patchSelection": {
+      const next = patchElements(doc, state.selectedIds, action.patch);
+      return {
+        ...state,
+        history:
+          action.transient && state.amendable
+            ? amend(state.history, next)
+            : push(state.history, next),
+      };
+    }
 
     case "distribute":
       return {

@@ -3216,3 +3216,119 @@ dialog.modal[data-scroll~="down"]::after {
   background: #fff4e0;
   color: #8a4b00;
 }
+
+/* ==========================================================================
+ * Power lane: font picker, multi-selection editing, align to label,
+ * user templates.
+ * ========================================================================== */
+
+/* ---- font picker: a select-like button whose menu previews each face ---- */
+.font-picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.font-picker-name {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-picker-items {
+  min-width: 240px;
+}
+
+.font-picker-items .menu-label {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.font-picker-items button[aria-checked="true"] {
+  background: #f2f1ff;
+}
+
+.font-picker-items button[aria-checked="true"] .menu-label::after {
+  content: " ✓";
+  font-family: system-ui, sans-serif;
+}
+
+/* ---- align to label: six icon buttons ---- */
+.align-to-label button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+}
+
+/* ---- multi-selection: what is selected, and "mixed" values ---- */
+.multi-summary {
+  margin: -6px 0 12px;
+}
+
+.mixed-note {
+  font-style: italic;
+}
+
+/* A toggle on for some of the selection and off for the rest. */
+.segmented button.mixed {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.field input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ---- the user's own templates, above the built-ins in the empty state ---- */
+.user-templates {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.user-templates li {
+  display: flex;
+  gap: 4px;
+}
+
+.template-list .template-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.template-list .template-delete {
+  flex: 0 0 auto;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.template-list .template-delete:hover {
+  color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  /* The built-ins are one row of three; the user's own are a row each. */
+  .user-templates {
+    flex-direction: column;
+  }
+
+  .user-templates .template-pick {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* Kept here, unlike the built-ins': it says which are yours. */
+  .user-templates .template-hint {
+    display: block;
+  }
+}

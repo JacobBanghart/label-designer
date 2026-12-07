@@ -25,7 +25,8 @@ export function showLength(px: number, unit: DisplayUnit, dpi: number): number {
 
 interface Props {
   label: string;
-  valuePx: number;
+  /** Null when a multi-selection mixes several values; the field reads "Mixed". */
+  valuePx: number | null;
   unit: DisplayUnit;
   dpi: number;
   /** Bounds in device pixels. */
@@ -44,7 +45,8 @@ export function LengthField({ label, valuePx, unit, dpi, minPx = 0, maxPx, onCha
         step={fineStep(unit)}
         min={showLength(minPx, unit, dpi)}
         max={maxPx === undefined ? undefined : showLength(maxPx, unit, dpi)}
-        value={showLength(valuePx, unit, dpi)}
+        value={valuePx === null ? null : showLength(valuePx, unit, dpi)}
+        placeholder={valuePx === null ? "Mixed" : undefined}
         onValueChange={(next) => {
           const px = unitToPx(next, unit, dpi);
           onChange(Math.min(maxPx ?? Infinity, Math.max(minPx, px)));

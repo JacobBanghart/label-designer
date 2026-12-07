@@ -16,6 +16,7 @@ import { pxToUnit, unitPrecision, unitStep, unitToPx, type DisplayUnit } from ".
 import type { EditorAction } from "../editor/store.ts";
 import { NumberInput } from "./NumberInput.tsx";
 import { proportionalSize } from "./aspectLock.ts";
+import { AlignToLabel } from "./AlignToLabel.tsx";
 
 interface Props {
   element: Element;
@@ -93,6 +94,7 @@ export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Pro
           return {};
         })}
       </div>
+      <AlignToLabel dispatch={dispatch} />
     </>
   );
 }

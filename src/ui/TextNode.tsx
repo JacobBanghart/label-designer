@@ -14,13 +14,18 @@ import { Shape } from "react-konva";
 import type { TextElement } from "../core/document.ts";
 import { drawTextLayout, layoutText, type TextLayout } from "../core/textLayout.ts";
 import { measureContext } from "./textMeasure.ts";
+import { useFontFamily, useFontsVersion } from "./useFonts.ts";
 
 /** The layout `element` prints with, or null where text cannot be measured. */
 export function useTextLayout(element: TextElement): TextLayout | null {
+  useFontFamily(element.fontFamily);
+  // Re-measure when a face finishes loading: until then it measured the fallback.
+  const fonts = useFontsVersion();
   return useMemo(() => {
+    void fonts;
     const ctx = measureContext();
     return ctx ? layoutText(ctx, element) : null;
-  }, [element]);
+  }, [element, fonts]);
 }
 
 export function TextNode({ element }: { element: TextElement }) {

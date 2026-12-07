@@ -29,6 +29,8 @@ interface Props {
   onOpen: (doc: LabelDocument) => void;
   onNew: () => void;
   onDuplicate: () => void;
+  /** Keep this design as a template for new labels. */
+  onSaveTemplate?: () => void;
   /** Show the full list in the sidebar. */
   onShowAll: () => void;
 }
@@ -55,6 +57,7 @@ export function labelSwitcherActions({
   onOpen,
   onNew,
   onDuplicate,
+  onSaveTemplate,
   onShowAll,
 }: Props): ExportAction[] {
   const entries = switcherEntries(library, live);
@@ -83,6 +86,16 @@ export function labelSwitcherActions({
       hint: `A copy of “${live.name || UNTITLED}”, with its data`,
       run: onDuplicate,
     },
+    ...(onSaveTemplate
+      ? [
+          {
+            id: "save-template",
+            label: "Save as template",
+            hint: "Offer this design, size and all, on every new label",
+            run: onSaveTemplate,
+          },
+        ]
+      : []),
     {
       id: "all",
       label: total > entries.length ? `Manage all ${total} labels…` : "Manage labels…",

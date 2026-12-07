@@ -21,6 +21,7 @@ import { boundingBox } from "../editor/snapping.ts";
 import { barcodeFailure, InvalidBarcode } from "./BarcodeNode.tsx";
 import { measureContext } from "./textMeasure.ts";
 import { useInkLossIds } from "./useImageInk.ts";
+import { useFontsVersion } from "./useFonts.ts";
 
 const WARN = "#b54708";
 
@@ -32,7 +33,9 @@ export interface ElementWarning {
 /** Every element on the label that will not print as it looks, in paint order. */
 export function useElementWarnings(elements: readonly Element[]): ElementWarning[] {
   const inkLoss = useInkLossIds(elements);
+  const fonts = useFontsVersion();
   return useMemo(() => {
+    void fonts;
     const ctx = measureContext();
     const warnings: ElementWarning[] = [];
     for (const el of elements) {
@@ -43,7 +46,7 @@ export function useElementWarnings(elements: readonly Element[]): ElementWarning
       }
     }
     return warnings;
-  }, [elements, inkLoss]);
+  }, [elements, inkLoss, fonts]);
 }
 
 /** Width of the tag text, measured in the font Konva draws it with. */

@@ -14,6 +14,7 @@ import { BindingField, type PreviewRecord } from "./BindingField.tsx";
 import { TextFit } from "./TextFit.tsx";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { textGestureTip } from "./pointerCopy.ts";
+import { FontPicker } from "./FontPicker.tsx";
 
 interface Props {
   element: TextElement;
@@ -26,7 +27,6 @@ interface Props {
   dispatch: (action: EditorAction) => void;
 }
 
-const FONTS = ["sans-serif", "serif", "monospace"];
 const ALIGNMENTS: { value: TextAlign; label: string }[] = [
   { value: "left", label: "Left" },
   { value: "center", label: "Center" },
@@ -92,19 +92,10 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
       {/* The scroll and Enter gestures have no other on-screen trace. */}
       <p className="hint">{textGestureTip(coarse)}</p>
 
-      <label className="field">
+      <div className="field">
         <span>Font</span>
-        <select
-          value={element.fontFamily}
-          onChange={(event) => update({ fontFamily: event.target.value })}
-        >
-          {FONTS.map((font) => (
-            <option key={font} value={font}>
-              {font}
-            </option>
-          ))}
-        </select>
-      </label>
+        <FontPicker value={element.fontFamily} onChange={(fontFamily) => update({ fontFamily })} />
+      </div>
 
       <div className="field">
         <span>Align</span>

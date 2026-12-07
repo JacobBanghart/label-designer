@@ -15,7 +15,8 @@
 import { useState, type InputHTMLAttributes } from "react";
 
 interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> {
-  value: number;
+  /** Null shows an empty field (with the placeholder), e.g. a mixed selection. */
+  value: number | null;
   onValueChange: (value: number) => void;
 }
 
@@ -33,7 +34,7 @@ export function NumberInput({ value, onValueChange, onBlur, ...rest }: Props) {
     <input
       {...rest}
       type="number"
-      value={draft ?? String(value)}
+      value={draft ?? (value === null ? "" : String(value))}
       onChange={(event) => {
         setDraft(event.target.value);
         const parsed = parseNumberDraft(event.target.value);
