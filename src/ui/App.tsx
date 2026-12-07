@@ -392,6 +392,31 @@ export function App() {
     );
   }, [createAndOpen, dataset, doc, flushAutosave]);
 
+  /**
+   * Replace the open label's data wholesale, with an Undo that puts back what
+   * was there -- on that label, even if another has been opened since.
+   */
+  const replaceDataset = useCallback(
+    (next: Dataset, message: string) => {
+      const docId = doc.id;
+      const previous = dataset;
+      const previousIndex = recordIndex;
+      setDataset(next);
+      toast.show({
+        message,
+        action: {
+          label: "Undo",
+          run: () => {
+            if (docRef.current.id !== docId) return saveDataset(docId, previous);
+            setDataset(previous);
+            setRecordIndex(previousIndex);
+          },
+        },
+      });
+    },
+    [dataset, doc.id, recordIndex, toast.show],
+  );
+
   /** Undo a delete: put the label back and, if it was open, reopen it. */
   const restoreDeleted = useCallback(
     (snapshot: LabelSnapshot, reopen: boolean, placeholderId: string | null) => {
@@ -899,6 +924,7 @@ export function App() {
                 doc={doc}
                 dataset={dataset}
                 onDatasetChange={setDataset}
+                onDatasetReplace={replaceDataset}
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
               />

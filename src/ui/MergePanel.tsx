@@ -32,6 +32,12 @@ interface Props {
   doc: LabelDocument;
   dataset: Dataset;
   onDatasetChange: (dataset: Dataset) => void;
+  /**
+   * For changes that throw data away -- clearing, replacing it from a file,
+   * removing a variable. The host makes them undoable; `message` says what
+   * happened, for the notice that offers the undo.
+   */
+  onDatasetReplace: (dataset: Dataset, message: string) => void;
   /** Index of the record being previewed. */
   recordIndex: number;
   onRecordIndexChange: (index: number) => void;
@@ -41,6 +47,7 @@ export function MergePanel({
   doc,
   dataset,
   onDatasetChange,
+  onDatasetReplace,
   recordIndex,
   onRecordIndexChange,
 }: Props) {
@@ -64,7 +71,16 @@ export function MergePanel({
           setError(result.error);
           return;
         }
-        onDatasetChange({ names: result.parsed.headers, records: result.parsed.rows });
+        const next = { names: result.parsed.headers, records: result.parsed.rows };
+        // Re-importing used to replace existing data without a word.
+        if (dataset.names.length > 0 || dataset.records.length > 0) {
+          onDatasetReplace(
+            next,
+            `Replaced ${plural(dataset.records.length, "row")} with ${plural(next.records.length, "row")} from ${file.name}.`,
+          );
+        } else {
+          onDatasetChange(next);
+        }
         onRecordIndexChange(0);
       })
       .catch(() => setError("Could not read that file"));
@@ -85,14 +101,17 @@ export function MergePanel({
   }
 
   function removeVariable(name: string) {
-    onDatasetChange({
-      names: dataset.names.filter((n) => n !== name),
-      records: dataset.records.map((record) => {
-        const next = { ...record };
-        delete next[name];
-        return next;
-      }),
-    });
+    onDatasetReplace(
+      {
+        names: dataset.names.filter((n) => n !== name),
+        records: dataset.records.map((record) => {
+          const next = { ...record };
+          delete next[name];
+          return next;
+        }),
+      },
+      `Removed variable “${name}” and its values.`,
+    );
   }
 
   function setValue(name: string, value: string) {
@@ -122,7 +141,10 @@ export function MergePanel({
           <button
             type="button"
             onClick={() => {
-              onDatasetChange({ names: [], records: [] });
+              onDatasetReplace(
+                { names: [], records: [] },
+                `Cleared ${plural(dataset.names.length, "variable")} and ${plural(dataset.records.length, "row")}.`,
+              );
               onRecordIndexChange(0);
             }}
           >
@@ -264,4 +286,8 @@ export function MergePanel({
       )}
     </div>
   );
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
