@@ -116,7 +116,13 @@ export function useBottomSheet(
     drag.current = null;
     setDragging(false);
     if (!element || !current.moved) return;
+    // The click a mouse sends right after its drag is not a tap. A finger's
+    // drag sends none, so the flag must not outlive this event, or it would
+    // swallow the next real press (Enter on the handle, say).
     suppressClick.current = true;
+    setTimeout(() => {
+      suppressClick.current = false;
+    }, 0);
     const heights = snapHeights(current.bodyHeight);
     const height = element.getBoundingClientRect().height;
     const first = current.samples[0];
