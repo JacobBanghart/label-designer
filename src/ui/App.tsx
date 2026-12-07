@@ -57,6 +57,9 @@ import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
+import { tablistKeyDown } from "./tabKeys.ts";
+
+const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
@@ -819,13 +822,18 @@ export function App() {
         </main>
 
         <aside className="sidebar">
-          <div className="sidebar-tabs" role="tablist">
+          <div
+            className="sidebar-tabs"
+            role="tablist"
+            onKeyDown={(event) => tablistKeyDown(event, SIDEBAR_TABS, sidebarTab, setSidebarTab)}
+          >
             <button
               type="button"
               role="tab"
               id="tab-design"
               aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "design"}
+              tabIndex={sidebarTab === "design" ? 0 : -1}
               className={sidebarTab === "design" ? "active" : ""}
               onClick={() => setSidebarTab("design")}
             >
@@ -837,6 +845,7 @@ export function App() {
               id="tab-data"
               aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "data"}
+              tabIndex={sidebarTab === "data" ? 0 : -1}
               className={sidebarTab === "data" ? "active" : ""}
               onClick={() => setSidebarTab("data")}
             >
@@ -848,6 +857,7 @@ export function App() {
               id="tab-printer"
               aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "printer"}
+              tabIndex={sidebarTab === "printer" ? 0 : -1}
               className={sidebarTab === "printer" ? "active" : ""}
               onClick={() => setSidebarTab("printer")}
             >

@@ -39,3 +39,17 @@ export function rovingIndex(
       return null;
   }
 }
+
+/**
+ * `ids` with `id` moved `delta` places (clamped to the list), or null when it
+ * cannot move. For keyboard reordering, the alternative to drag and drop.
+ */
+export function moveItem(ids: readonly string[], id: string, delta: number): string[] | null {
+  const from = ids.indexOf(id);
+  if (from === -1) return null;
+  const to = Math.max(0, Math.min(ids.length - 1, from + delta));
+  if (to === from) return null;
+  const next = [...ids];
+  next.splice(to, 0, next.splice(from, 1)[0]!);
+  return next;
+}

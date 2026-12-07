@@ -6,10 +6,11 @@
  * "save" button to forget to press.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import { sortedEntries, type Library } from "../storage/library.ts";
+import { moveItem } from "./rovingIndex.ts";
 
 interface Props {
   library: Library;
@@ -32,6 +33,32 @@ export function LibraryPanel({
 }: Props) {
   const entries = sortedEntries(library);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  /** The label just moved from the keyboard, whose button keeps focus. */
+  const movedId = useRef<string | null>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+
+  // Reordering moves the focused button in the DOM, which can drop focus.
+  useEffect(() => {
+    if (!movedId.current) return;
+    buttons.current.get(movedId.current)?.focus();
+    movedId.current = null;
+  });
+
+  /** Alt+Up / Alt+Down: the keyboard's way to reorder. */
+  function moveByKeyboard(doc: LabelDocument, delta: number) {
+    const next = moveItem(
+      entries.map((e) => e.doc.id),
+      doc.id,
+      delta,
+    );
+    if (!next) return;
+    movedId.current = doc.id;
+    onReorder(next);
+    setAnnouncement(
+      `${doc.name || "Untitled label"} moved to position ${next.indexOf(doc.id) + 1} of ${next.length}`,
+    );
+  }
 
   /** Move `draggingId` to sit where `targetId` currently is. */
   function dropOn(targetId: string) {
@@ -80,7 +107,25 @@ export function LibraryPanel({
                 setDraggingId(null);
               }}
             >
-              <button type="button" className="open" onClick={() => onOpen(doc)}>
+              <button
+                ref={(node) => {
+                  if (node) buttons.current.set(doc.id, node);
+                  else buttons.current.delete(doc.id);
+                }}
+                type="button"
+                className="open"
+                aria-current={doc.id === activeId ? "true" : undefined}
+                onClick={() => onOpen(doc)}
+                onKeyDown={(event) => {
+                  if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+                    return;
+                  }
+                  event.preventDefault();
+                  // Arrows would otherwise also nudge the selected element.
+                  event.stopPropagation();
+                  moveByKeyboard(doc, event.key === "ArrowUp" ? -1 : 1);
+                }}
+              >
                 <span className="name">{doc.name || "Untitled label"}</span>
                 <span className="meta">
                   {doc.sizeId} {doc.orientation === "landscape" ? "↔" : "↕"} &middot;{" "}
@@ -100,7 +145,10 @@ export function LibraryPanel({
           ))}
         </ul>
       )}
-      {entries.length > 1 && <p className="hint">Drag to reorder.</p>}
+      {entries.length > 1 && <p className="hint">Drag, or press Alt+↑ / Alt+↓, to reorder.</p>}
+      <div className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </div>
     </div>
   );
 }

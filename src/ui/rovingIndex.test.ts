@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { rovingIndex } from "./rovingIndex.ts";
+import { moveItem, rovingIndex } from "./rovingIndex.ts";
 
 describe("rovingIndex", () => {
   it("moves down and up a vertical list, wrapping at the ends", () => {
@@ -30,5 +30,18 @@ describe("rovingIndex", () => {
   it("leaves other keys, and empty lists, alone", () => {
     expect(rovingIndex(0, "Enter", 3, "vertical")).toBeNull();
     expect(rovingIndex(-1, "ArrowDown", 0, "vertical")).toBeNull();
+  });
+});
+
+describe("moveItem", () => {
+  it("moves an item up or down one place", () => {
+    expect(moveItem(["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b", "c"], "b", 1)).toEqual(["a", "c", "b"]);
+  });
+
+  it("returns null at the ends and for unknown ids", () => {
+    expect(moveItem(["a", "b"], "a", -1)).toBeNull();
+    expect(moveItem(["a", "b"], "b", 1)).toBeNull();
+    expect(moveItem(["a", "b"], "z", 1)).toBeNull();
   });
 });
