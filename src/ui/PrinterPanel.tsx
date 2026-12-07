@@ -12,11 +12,11 @@ import { useEffect, useState } from "react";
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
 import {
   getGrantedDevice,
-  isWebUsbSupported,
   loadTsplSettings,
   requestDevice,
   saveTsplSettings,
 } from "../transports/webusb/index.ts";
+import { directUsbNotice } from "./directUsbNotice.ts";
 
 interface Props {
   onConnectedChange: (connected: boolean) => void;
@@ -43,14 +43,12 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
     saveTsplSettings(next);
   };
 
-  if (!isWebUsbSupported()) {
+  const notice = directUsbNotice(typeof navigator === "undefined" ? undefined : navigator);
+  if (notice) {
     return (
       <div className="printer-panel">
         <h2>Direct USB</h2>
-        <p className="hint">
-          This browser has no WebUSB. Chrome and Edge support it; Firefox and Safari do not. Use
-          Print for the dialog route instead.
-        </p>
+        <p className="hint">{notice}</p>
       </div>
     );
   }
@@ -67,7 +65,15 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
       ) : (
         <p className="hint">
           Print without the system dialog. Needs the printer detached from the OS driver first
-          &mdash; see docs/direct-usb.md.
+          &mdash; see the{" "}
+          <a
+            href="https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            direct USB setup guide
+          </a>
+          .
         </p>
       )}
 
