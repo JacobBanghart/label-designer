@@ -15,7 +15,7 @@ import { rasterizeDocument } from "../raster/index.ts";
 import { buildPdf } from "../transports/pdf/index.ts";
 
 /** Filesystem-safe stem derived from the label's name. */
-function fileStem(doc: LabelDocument): string {
+export function fileStem(doc: LabelDocument): string {
   const cleaned = doc.name
     .replace(/[^\w\s-]/g, "")
     .trim()
@@ -24,7 +24,7 @@ function fileStem(doc: LabelDocument): string {
   return cleaned || "label";
 }
 
-function download(bytes: Uint8Array | string, filename: string, type: string): void {
+export function download(bytes: Uint8Array | string, filename: string, type: string): void {
   // Copy into a plain ArrayBuffer: a Uint8Array over a SharedArrayBuffer is not
   // a valid BlobPart, and TypeScript cannot rule that out from the type alone.
   const part: BlobPart = typeof bytes === "string" ? bytes : new Uint8Array(bytes).slice().buffer;

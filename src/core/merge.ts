@@ -13,8 +13,14 @@
  * tries to use it.
  */
 
-import { isBarcodeElement, isTextElement, type Element, type LabelDocument } from "./document.ts";
-import { validateBarcode } from "./barcode/index.ts";
+import {
+  isBarcodeElement,
+  isTextElement,
+  type BarcodeElement,
+  type Element,
+  type LabelDocument,
+} from "./document.ts";
+import { layoutBarcode } from "./barcode/index.ts";
 
 /** One row of merge data. Keys are variable names. */
 export type MergeRecord = Readonly<Record<string, string>>;
@@ -95,6 +101,22 @@ export interface RecordProblem {
 }
 
 /**
+ * Why `el` would print as nothing when it carries `value`, or null if it prints.
+ *
+ * Asks exactly what the rasterizer asks -- layoutBarcode at the element's box
+ * -- because the rasterizer silently draws nothing on any failure. Checking
+ * only that the value encodes missed a value that encodes but needs more
+ * modules than the box has pixels: valid here, absent on the label.
+ */
+export function barcodeError(el: BarcodeElement, value: string = el.value): string | null {
+  const result = layoutBarcode(
+    { symbology: el.symbology, value, ecc: el.ecc },
+    { widthPx: el.widthPx, heightPx: el.heightPx },
+  );
+  return result.ok ? null : result.error;
+}
+
+/**
  * Check every record against every barcode before printing any of them.
  *
  * This is the payoff for holding the whole dataset: a value that cannot be
@@ -109,7 +131,7 @@ export function validateDataset(doc: LabelDocument, dataset: Dataset): RecordPro
   dataset.records.forEach((record, row) => {
     for (const el of barcodes) {
       const value = el.binding ? (lookup(record, el.binding) ?? el.value) : el.value;
-      const error = validateBarcode({ symbology: el.symbology, value, ecc: el.ecc });
+      const error = barcodeError(el, value);
       if (error) problems.push({ row, elementId: el.id, message: error });
     }
   });

@@ -26,12 +26,19 @@ import {
   type Dataset,
   type MergeRecord,
 } from "../core/merge.ts";
-import { parseCsv } from "../editor/csv.ts";
+import { insertRecord, readCsvFile, removeRecord } from "../editor/mergeData.ts";
+import { NumberInput } from "./NumberInput.tsx";
 
 interface Props {
   doc: LabelDocument;
   dataset: Dataset;
   onDatasetChange: (dataset: Dataset) => void;
+  /**
+   * For changes that throw data away -- clearing, replacing it from a file,
+   * removing a variable. The host makes them undoable; `message` says what
+   * happened, for the notice that offers the undo.
+   */
+  onDatasetReplace: (dataset: Dataset, message: string) => void;
   /** Index of the record being previewed. */
   recordIndex: number;
   onRecordIndexChange: (index: number) => void;
@@ -41,12 +48,15 @@ export function MergePanel({
   doc,
   dataset,
   onDatasetChange,
+  onDatasetReplace,
   recordIndex,
   onRecordIndexChange,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** The last record deleted, kept so the deletion can be undone. */
+  const [deleted, setDeleted] = useState<{ record: MergeRecord; index: number } | null>(null);
 
   const bound = boundNames(doc);
   const missing = missingNames(doc, dataset);
@@ -56,18 +66,38 @@ export function MergePanel({
 
   function importCsv(file: File) {
     setError(null);
-    file
-      .text()
-      .then((text) => {
-        const result = parseCsv(text);
-        if (!result.ok) {
-          setError(result.error);
-          return;
-        }
-        onDatasetChange({ names: result.parsed.headers, records: result.parsed.rows });
-        onRecordIndexChange(0);
-      })
-      .catch(() => setError("Could not read that file"));
+    void readCsvFile(file).then((result) => {
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setDeleted(null);
+      // Re-importing used to replace existing data without a word.
+      if (dataset.names.length > 0 || dataset.records.length > 0) {
+        onDatasetReplace(
+          result.dataset,
+          `Replaced ${plural(dataset.records.length, "row")} with ${plural(result.dataset.records.length, "row")} from ${file.name}.`,
+        );
+      } else {
+        onDatasetChange(result.dataset);
+      }
+      onRecordIndexChange(0);
+    });
+  }
+
+  function deleteRecord(index: number) {
+    const record = dataset.records[index];
+    if (!record) return;
+    setDeleted({ record, index });
+    onDatasetChange(removeRecord(dataset, index));
+    onRecordIndexChange(Math.max(0, Math.min(index, dataset.records.length - 2)));
+  }
+
+  function undoDelete() {
+    if (!deleted) return;
+    onDatasetChange(insertRecord(dataset, deleted.index, deleted.record));
+    onRecordIndexChange(deleted.index);
+    setDeleted(null);
   }
 
   function addVariable() {
@@ -77,6 +107,7 @@ export function MergePanel({
     // dataset is empty. Without this, typing a name produces a variable that
     // can be bound but never given a value.
     const records = dataset.records.length > 0 ? dataset.records : [{}];
+    setDeleted(null);
     onDatasetChange({
       names: [...dataset.names, name],
       records: records.map((record) => ({ ...record, [name]: record[name] ?? "" })),
@@ -85,14 +116,18 @@ export function MergePanel({
   }
 
   function removeVariable(name: string) {
-    onDatasetChange({
-      names: dataset.names.filter((n) => n !== name),
-      records: dataset.records.map((record) => {
-        const next = { ...record };
-        delete next[name];
-        return next;
-      }),
-    });
+    setDeleted(null);
+    onDatasetReplace(
+      {
+        names: dataset.names.filter((n) => n !== name),
+        records: dataset.records.map((record) => {
+          const next = { ...record };
+          delete next[name];
+          return next;
+        }),
+      },
+      `Removed variable “${name}” and its values.`,
+    );
   }
 
   function setValue(name: string, value: string) {
@@ -110,6 +145,20 @@ export function MergePanel({
     onRecordIndexChange(dataset.records.length);
   }
 
+  // Below the record, so deleting never moves the controls just clicked.
+  const undoNote = deleted && (
+    <p className="record-undo" role="status">
+      Deleted record {deleted.index + 1}.{" "}
+      <button
+        type="button"
+        aria-label={`Undo deleting record ${deleted.index + 1}`}
+        onClick={undoDelete}
+      >
+        Undo
+      </button>
+    </p>
+  );
+
   return (
     <div className="merge-panel">
       <h2>Variables</h2>
@@ -122,7 +171,11 @@ export function MergePanel({
           <button
             type="button"
             onClick={() => {
-              onDatasetChange({ names: [], records: [] });
+              setDeleted(null);
+              onDatasetReplace(
+                { names: [], records: [] },
+                `Cleared ${plural(dataset.names.length, "variable")} and ${plural(dataset.records.length, "row")}.`,
+              );
               onRecordIndexChange(0);
             }}
           >
@@ -165,8 +218,8 @@ export function MergePanel({
 
       {dataset.names.length === 0 ? (
         <p className="hint">
-          Add a variable, or import a CSV to use its column headings. Then set any text or barcode
-          to read from it.
+          Add a variable, or import a CSV (or drop one on the label) to use its column headings.
+          Then set any text or barcode to read from it.
         </p>
       ) : (
         <ul className="variable-list">
@@ -196,6 +249,8 @@ export function MergePanel({
         </p>
       )}
 
+      {dataset.records.length === 0 && undoNote}
+
       {dataset.records.length > 0 && (
         <>
           <h2>Mail merge</h2>
@@ -210,7 +265,22 @@ export function MergePanel({
               ‹
             </button>
             <span>
-              {recordIndex + 1} of {dataset.records.length}
+              <NumberInput
+                aria-label="Go to record number"
+                min={1}
+                max={dataset.records.length}
+                step={1}
+                value={recordIndex + 1}
+                onValueChange={(value) => {
+                  if (Number.isInteger(value) && value >= 1 && value <= dataset.records.length) {
+                    onRecordIndexChange(value - 1);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+              />{" "}
+              of {dataset.records.length}
             </span>
             <button
               type="button"
@@ -221,9 +291,6 @@ export function MergePanel({
               aria-label="Next record"
             >
               ›
-            </button>
-            <button type="button" onClick={addRecord}>
-              Add row
             </button>
           </div>
 
@@ -239,8 +306,21 @@ export function MergePanel({
                   />
                 </label>
               ))}
+              <div className="record-actions">
+                <button type="button" onClick={addRecord}>
+                  Add row
+                </button>
+                <button
+                  type="button"
+                  className="record-delete"
+                  onClick={() => deleteRecord(recordIndex)}
+                >
+                  Delete record {recordIndex + 1}
+                </button>
+              </div>
             </div>
           )}
+          {undoNote}
 
           {problems.length > 0 && (
             <div className="warning">
@@ -264,4 +344,8 @@ export function MergePanel({
       )}
     </div>
   );
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

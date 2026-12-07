@@ -7,12 +7,7 @@ import {
   isTextElement,
   type LabelDocument,
 } from "../core/document.ts";
-import {
-  LABEL_SIZES,
-  resolveGeometry,
-  supportsOrientation,
-  type LabelSizeId,
-} from "../core/label.ts";
+import { LABEL_SIZES, resolveGeometry, type LabelSizeId } from "../core/label.ts";
 import { getTransport, printAll } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createDocument, nextId } from "../editor/operations.ts";
@@ -20,10 +15,11 @@ import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
-import { watchGrantedDevice } from "../transports/webusb/index.ts";
+import { getGrantedDevice, watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
-import { importJson } from "../storage/local.ts";
+import { parseLabelFile } from "../storage/local.ts";
+import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
 import { createPdfElement, isPdfFile, readPdfFile } from "../editor/importPdf.ts";
@@ -32,11 +28,16 @@ import {
   loadActive,
   loadLibrary,
   nextUntitledName,
+  planImport,
   removeFromLibrary,
   reorderLibrary,
+  restoreLabel,
   saveToLibrary,
   setActiveId,
+  snapshotLabel,
   type Library,
+  type LabelSnapshot,
+  uniqueName,
 } from "../storage/library.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { Inspector } from "./Inspector.tsx";
@@ -50,9 +51,23 @@ import { LibraryPanel } from "./LibraryPanel.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
+import { useMergeExport } from "./MergeExport.tsx";
+import { describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
+import { Toast, useToast } from "./Toast.tsx";
+import { PreflightWarning, usePreflight } from "./Preflight.tsx";
+import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
+import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
+import { useStatus } from "./status.ts";
+import { StatusBar } from "./StatusBar.tsx";
+import { usePersistentFlag } from "./usePersistentFlag.ts";
+import { useMonoView } from "./MonoOverlay.tsx";
+import { OrientationToggle } from "./OrientationToggle.tsx";
+import { DIALOG_SCALE_TIP, printButtonLabel, printedMessage } from "./printMessages.ts";
+import { placeAt, placeFree } from "../editor/placement.ts";
+import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -69,7 +84,7 @@ const TOOLS = [
 /** What each symbology is actually for, since the names alone do not say. */
 const BARCODE_HINTS: Record<Symbology, string> = {
   code128: "Any text or number. The general-purpose choice.",
-  ean13: "Retail UPC / EAN product codes. 12 or 13 digits.",
+  ean13: "Retail product codes: UPC-A (12 digits) or EAN-13 (13 digits).",
   qr: "Square 2D code. Scannable by any phone camera.",
 };
 
@@ -82,16 +97,8 @@ const TOOL_KEYS: Record<string, Tool> = {
   p: "freehand",
 };
 
-/** Keep zoom steps tidy so the readout does not show 63.7%. */
-function roundZoom(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 /** Used for the first paint, before the ResizeObserver has measured. */
 const FALLBACK_SCALE = 0.4;
-
-/** Never fit smaller than this, however small the panel. */
-const MIN_FIT_SCALE = 0.05;
 
 export function App() {
   /*
@@ -107,10 +114,11 @@ export function App() {
   const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
     useEditor(initialDoc);
   const [copies, setCopies] = useState(1);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, showStatus, clearStatus] = useStatus(doc.id);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = usePersistentFlag("label-designer:show-preview", true);
+  const [monoView, setMonoView] = usePersistentFlag("label-designer:mono-view", false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [stageRef, stageSize] = useElementSize<HTMLElement>();
   const imageRef = useRef<HTMLInputElement>(null);
@@ -122,7 +130,22 @@ export function App() {
   const [zoom, setZoom] = useState<number | "fit">("fit");
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  // A zoom chosen for one label is wrong for another, or for this one at a new
+  // size: a 4x6 opened at a 2x1's 270% overflows the view. Back to Fit.
+  const viewKey = `${doc.id}|${doc.sizeId}|${doc.orientation}`;
+  const viewKeyRef = useRef(viewKey);
+  useEffect(() => {
+    if (viewKeyRef.current === viewKey) return;
+    viewKeyRef.current = viewKey;
+    setZoom("fit");
+    setPan({ x: 0, y: 0 });
+  }, [viewKey]);
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  const toast = useToast();
+  const confirm = useConfirm();
+  /** The open document, for an Undo pressed seconds after the action it undoes. */
+  const docRef = useRef(doc);
+  docRef.current = doc;
   /** Touch: taps add to the selection instead of replacing it. */
   const [multiSelect, setMultiSelect] = useState(false);
   /** Phone toolbar: the row of settings and file actions behind "More" is open. */
@@ -163,7 +186,26 @@ export function App() {
    */
   const record = dataset.records[recordIndex];
   const resolvedDoc = useMemo(() => (record ? resolveDocument(doc, record) : doc), [doc, record]);
+  const preflight = usePreflight(resolvedDoc, clearStatus);
   const recordIndexSafe = Math.min(recordIndex, Math.max(0, dataset.records.length - 1));
+  const mergeExport = useMergeExport({
+    doc,
+    dataset,
+    onStatus: (message) => {
+      if (message === null) clearStatus();
+      else if (message.startsWith("Export failed")) showStatus("error", message);
+      else if (message === "Export cancelled.") showStatus("info", message);
+      else showStatus("success", message);
+    },
+    onJumpToRow: (row) => {
+      setRecordIndex(row);
+      setSidebarTab("data");
+    },
+  });
+  // What a bound field in the inspector shows: the previewed record's value.
+  const preview = record
+    ? { record, index: recordIndex, count: dataset.records.length }
+    : undefined;
 
   /*
    * Single-key tool switching, the way every drawing app works.
@@ -209,27 +251,93 @@ export function App() {
    * image labels is megabytes, which drops frames while typing. A pending save
    * is flushed when the page hides, so debouncing cannot cost the last edit.
    */
-  const persist = useCallback((next: LabelDocument) => {
-    // Quota exhaustion is realistic once a label carries images. Silently not
-    // saving would be the worst possible response, so this throws and the
-    // result handler surfaces it.
-    saveToLibrary(next);
-    setLibrary(loadLibrary());
-  }, []);
+  const saveStatus = useSaveStatus(doc, saveError);
+  const markSaved = saveStatus.markSaved;
+  const persist = useCallback(
+    (next: LabelDocument) => {
+      // Quota exhaustion is realistic once a label carries images. Silently not
+      // saving would be the worst possible response, so this throws and the
+      // result handler surfaces it.
+      saveToLibrary(next);
+      setLibrary(loadLibrary());
+      markSaved(next);
+    },
+    [markSaved],
+  );
 
   const onSaveResult = useCallback(({ error }: AutosaveResult) => setSaveError(error), []);
 
   const flushAutosave = useAutosave(doc, persist, onSaveResult);
+  useSaveShortcut(flushAutosave, saveStatus.flash);
+
+  /**
+   * Replace the open label's data wholesale, with an Undo that puts back what
+   * was there -- on that label, even if another has been opened since.
+   */
+  const replaceDataset = useCallback(
+    (next: Dataset, message: string) => {
+      const docId = doc.id;
+      const previous = dataset;
+      const previousIndex = recordIndex;
+      setDataset(next);
+      toast.show({
+        message,
+        action: {
+          label: "Undo",
+          run: () => {
+            if (docRef.current.id !== docId) return saveDataset(docId, previous);
+            setDataset(previous);
+            setRecordIndex(previousIndex);
+          },
+        },
+      });
+    },
+    [dataset, doc.id, recordIndex, toast.show],
+  );
+
+  /**
+   * Load a CSV as the open label's merge data. The one path for a CSV dropped
+   * or pasted on the canvas and for the toolbar's Import; the Data tab's own
+   * Import CSV reads files the same way (readCsvFile) and replaces the same
+   * way. Replacing data that was already there can be undone.
+   */
+  const importCsvData = useCallback(
+    async (file: File) => {
+      const result = await readCsvFile(file);
+      if (!result.ok) {
+        showStatus("error", `Could not import ${file.name}: ${result.error}`);
+        return;
+      }
+      const summary = describeImport(file.name, result.dataset);
+      if (dataset.names.length > 0 || dataset.records.length > 0) {
+        clearStatus();
+        replaceDataset(
+          result.dataset,
+          `${summary} It replaced the previous ${dataset.records.length} ${dataset.records.length === 1 ? "record" : "records"}.`,
+        );
+      } else {
+        setDataset(result.dataset);
+        showStatus("success", `${summary} Bind text or barcodes to them.`);
+      }
+      setRecordIndex(0);
+      setSidebarTab("data");
+    },
+    [dataset, replaceDataset, showStatus, clearStatus],
+  );
 
   /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
-    async (files: FileList | File[]) => {
+    async (files: FileList | File[], dropPoint?: { x: number; y: number }) => {
       for (const file of Array.from(files)) {
+        if (isCsvFile(file)) {
+          await importCsvData(file);
+          continue;
+        }
         if (isPdfFile(file)) {
-          setStatus(`Rendering ${file.name}...`);
+          showStatus("info", `Rendering ${file.name}...`, { sticky: true });
           const imported = await readPdfFile(file, doc).catch(() => null);
           if (!imported) {
-            setStatus(`Could not read ${file.name}, or its first page is blank.`);
+            showStatus("error", `Could not read ${file.name}, or its first page is blank.`);
             continue;
           }
           dispatch({ type: "addElement", element: createPdfElement(doc, imported) });
@@ -237,22 +345,27 @@ export function App() {
             imported.pageCount > 1 ? `imported page 1 of ${imported.pageCount}` : null,
             imported.rotated ? "turned 90° to fit the label" : null,
           ].filter(Boolean);
-          setStatus(notes.length ? `${file.name}: ${notes.join(", ")}.` : null);
+          if (notes.length) showStatus("info", `${file.name}: ${notes.join(", ")}.`);
+          else clearStatus();
           continue;
         }
         if (!file.type.startsWith("image/")) {
-          setStatus(`${file.name} is not an image or PDF.`);
+          showStatus("error", `${file.name} is not an image or PDF.`);
           continue;
         }
         const imported = await readImageFile(file);
         if (!imported) {
-          setStatus(`Could not read ${file.name}.`);
+          showStatus("error", `Could not read ${file.name}.`);
           continue;
         }
-        dispatch({ type: "addElement", element: createImageElement(doc, imported) });
+        const element = createImageElement(doc, imported);
+        dispatch({
+          type: "addElement",
+          element: dropPoint ? placeAt(doc, element, dropPoint) : placeFree(doc, element),
+        });
       }
     },
-    [dispatch, doc],
+    [dispatch, doc, importCsvData, showStatus, clearStatus],
   );
 
   /*
@@ -286,13 +399,16 @@ export function App() {
   const clippedIds = useMemo(() => outOfBoundsIds(doc), [doc]);
 
   /*
-   * Selecting an element pulls the sidebar back to Design.
+   * Selecting an element pulls the sidebar back to Design from the Data tab,
+   * where clicking something otherwise appears to do nothing.
    *
-   * Otherwise clicking something while the Printer tab is open appears to do
-   * nothing: the inspector is right there, just on a panel you cannot see.
+   * Not from Printer: someone tuning an image's threshold while watching the
+   * printer output chose that tab on purpose, and being thrown off it on every
+   * click made that impossible. The Printer tab says what is selected and
+   * offers the way back instead.
    */
   useEffect(() => {
-    if (selectedIds.length > 0) setSidebarTab("design");
+    if (selectedIds.length > 0) setSidebarTab((tab) => (tab === "printer" ? tab : "design"));
   }, [selectedIds]);
 
   // The text element being edited inline, if it still exists (undo can remove it).
@@ -307,20 +423,15 @@ export function App() {
    * no events at all, and any fixed padding is an arbitrary guess about how far
    * outside a gesture might go. The whole panel is the drawable area.
    */
-  const fitScale = Math.max(
-    // A panel narrower than the margin would otherwise give a zero or negative
-    // scale, which flips or collapses the whole canvas.
-    MIN_FIT_SCALE,
-    Math.min(
-      1,
-      stageSize.width > 0 ? (stageSize.width - FIT_MARGIN_PX) / geometry.widthPx : FALLBACK_SCALE,
-      stageSize.height > 0
-        ? (stageSize.height - FIT_MARGIN_PX) / geometry.heightPx
-        : FALLBACK_SCALE,
-    ),
+  const fitScale = fitScaleFor(
+    stageSize,
+    { width: geometry.widthPx, height: geometry.heightPx },
+    FIT_MARGIN_PX,
+    FALLBACK_SCALE,
   );
 
   const scale = zoom === "fit" ? fitScale : zoom;
+  const monoImage = useMonoView(resolvedDoc, monoView, scale);
 
   /*
    * The stage is always exactly the panel. Zooming in moves the view by panning
@@ -349,20 +460,20 @@ export function App() {
       if (!flushAutosave()) return;
       setActiveId(next.id);
       dispatch({ type: "load", doc: next });
-      setStatus(null);
     },
     [dispatch, doc.id, flushAutosave],
   );
 
-  /** Save a newly made label and open it, or report why it could not be. */
+  /** Save a newly made label (and its data) and open it, or report why it could not be. */
   const createAndOpen = useCallback(
-    (next: LabelDocument) => {
+    (next: LabelDocument, data?: Dataset) => {
       try {
         saveToLibrary(next);
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : "Could not save.");
         return;
       }
+      if (data) saveDataset(next.id, data);
       setLibrary(loadLibrary());
       dispatch({ type: "load", doc: next });
     },
@@ -380,67 +491,184 @@ export function App() {
   const handleDuplicate = useCallback(() => {
     if (!flushAutosave()) return;
     // New id and a distinct name, otherwise the copy overwrites the original
-    // on the next autosave.
-    createAndOpen({ ...doc, id: nextId("doc"), name: `${doc.name} copy` });
-  }, [createAndOpen, doc, flushAutosave]);
+    // on the next autosave. The data goes too: a copy that has lost its
+    // variables' values prints its placeholders instead.
+    createAndOpen(
+      { ...doc, id: nextId("doc"), name: uniqueName(loadLibrary(), `${doc.name} copy`) },
+      dataset,
+    );
+  }, [createAndOpen, dataset, doc, flushAutosave]);
+
+  /** Open a .json label design as a label of its own, never over an existing one. */
+  const importLabelFile = useCallback(
+    async (file: File) => {
+      const parsed = parseLabelFile(await file.text());
+      if (!parsed.ok) {
+        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
+        return;
+      }
+      if (!flushAutosave()) return;
+      // Never under an id already in use: see planImport.
+      const plan = planImport(loadLibrary(), parsed.doc);
+      if (plan.kind === "same") handleOpen(plan.doc);
+      else createAndOpen(plan.doc);
+      clearStatus();
+      toast.show({
+        message:
+          plan.kind === "same"
+            ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
+            : plan.kind === "copy"
+              ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
+              : `Imported “${plan.doc.name}”.`,
+      });
+    },
+    [createAndOpen, flushAutosave, handleOpen, toast.show, showStatus, clearStatus],
+  );
+
+  /** Undo a delete: put the label back and, if it was open, reopen it. */
+  const restoreDeleted = useCallback(
+    (snapshot: LabelSnapshot, reopen: boolean, placeholderId: string | null) => {
+      try {
+        restoreLabel(snapshot);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Could not save.");
+        return;
+      }
+      const current = docRef.current;
+      if (reopen && current.id !== snapshot.entry.doc.id) {
+        // The blank label that stood in for it is not anyone's work; leaving it
+        // behind would make Undo add a label rather than restore one.
+        if (current.id === placeholderId && current.elements.length === 0) {
+          removeFromLibrary(current.id);
+        } else if (!flushAutosave()) {
+          setLibrary(loadLibrary());
+          return;
+        }
+        setActiveId(snapshot.entry.doc.id);
+        dispatch({ type: "load", doc: snapshot.entry.doc });
+      }
+      setLibrary(loadLibrary());
+    },
+    [dispatch, flushAutosave],
+  );
 
   const handleDelete = useCallback(
     (id: string) => {
+      const wasOpen = id === doc.id;
+      const saved = snapshotLabel(id);
+      // The open label's newest edits can still be inside the autosave debounce.
+      const snapshot = saved && wasOpen ? { ...saved, entry: { ...saved.entry, doc } } : saved;
       const remaining = removeFromLibrary(id);
       setLibrary(remaining);
-      if (id !== doc.id) return;
 
-      // Deleting the open label has to leave something on screen.
-      const next = loadActive() ?? createDocument();
-      dispatch({ type: "load", doc: next });
+      let placeholderId: string | null = null;
+      if (wasOpen) {
+        // Deleting the open label has to leave something on screen.
+        const next = loadActive() ?? createDocument();
+        if (!remaining[next.id]) placeholderId = next.id;
+        dispatch({ type: "load", doc: next });
+      }
+
+      if (snapshot) {
+        toast.show({
+          message: `Deleted “${snapshot.entry.doc.name || "Untitled label"}”.`,
+          action: { label: "Undo", run: () => restoreDeleted(snapshot, wasOpen, placeholderId) },
+        });
+      }
     },
-    [dispatch, doc.id],
+    [dispatch, doc, restoreDeleted, toast.show],
   );
 
-  const handlePrint = useCallback(async () => {
-    // Prefer the direct connection when there is one: it skips the dialog, the
-    // OS driver, and every layer that has caused a printing bug here.
-    const transport = getTransport(usbConnected ? "webusb" : "pdf");
-    if (!transport) {
-      setStatus("No print transport registered.");
-      return;
-    }
-    /*
-     * A merge run prints every record; without one, just the label on screen.
-     *
-     * Records that cannot produce a valid barcode are refused up front rather
-     * than skipped quietly. Half a run of labels, with gaps nobody noticed, is
-     * worse than not starting.
-     */
-    const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
-    const problems = merging ? validateDataset(doc, dataset) : [];
-    if (problems.length > 0) {
-      const rows = new Set(problems.map((p) => p.row));
-      setStatus(
-        `Not printing: ${rows.size} of ${dataset.records.length} records have a barcode that will not encode. See the Data tab.`,
-      );
-      setSidebarTab("data");
-      return;
-    }
+  const handlePrint = useCallback(
+    async (only?: "current") => {
+      // Prefer the direct connection when there is one: it skips the dialog, the
+      // OS driver, and every layer that has caused a printing bug here.
+      const transport = getTransport(usbConnected ? "webusb" : "pdf");
+      if (!transport) {
+        showStatus("error", "No print transport registered.");
+        return;
+      }
+      /*
+       * A merge run prints every record; without one, just the label on screen.
+       *
+       * Records that cannot produce a valid barcode are refused up front rather
+       * than skipped quietly. Half a run of labels, with gaps nobody noticed, is
+       * worse than not starting.
+       */
+      const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
+      // "Print this record only" runs the merge for the previewed record alone.
+      const current = dataset.records[recordIndexSafe];
+      const records = !merging ? [] : only === "current" && current ? [current] : dataset.records;
+      // One label -- the screen's, or the previewed record's -- gets the
+      // preflight message, which can select the bad barcode.
+      if (records.length <= 1 && !preflight.check(resolvedDoc, "Not printed")) return;
+      const problems = merging ? validateDataset(doc, { ...dataset, records }) : [];
+      if (problems.length > 0) {
+        const rows = new Set(problems.map((p) => p.row));
+        showStatus(
+          "error",
+          records.length === 1
+            ? "Not printing: this record has a barcode that will not encode. See the Data tab."
+            : `Not printing: ${rows.size} of ${records.length} records have a barcode that will not encode. See the Data tab.`,
+        );
+        setSidebarTab("data");
+        return;
+      }
+      // A run cannot be taken back once it is on the roll: say how many first.
+      // "Print this record only" is one label, so it does not ask.
+      if (records.length > 1) {
+        const total = records.length * copies;
+        const ok = await confirm.ask({
+          title: `Print ${total} labels?`,
+          detail:
+            copies > 1
+              ? `${records.length} records, ${copies} copies of each.`
+              : `One for each of the ${records.length} records in the Data tab.`,
+          confirmLabel: `Print ${total}`,
+        });
+        if (!ok) return;
+      }
 
-    setStatus(merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...");
-    try {
-      const docs = merging ? dataset.records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
-      const rasters = [];
-      for (const each of docs) rasters.push(await rasterizeDocument(each));
-
-      const result = await printAll(transport, rasters, { copies });
-      setStatus(
-        result.ok
-          ? merging
-            ? `Sent ${rasters.length} labels.`
-            : "Sent to print dialog."
-          : `Print failed: ${result.message ?? "unknown"}`,
+      showStatus(
+        "info",
+        records.length > 1 ? `Rendering ${records.length} labels...` : "Rendering...",
+        {
+          sticky: true,
+        },
       );
-    } catch (err) {
-      setStatus(`Print failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }, [doc, resolvedDoc, dataset, copies, usbConnected]);
+      try {
+        const docs = records.length ? records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
+        const rasters = [];
+        for (const each of docs) rasters.push(await rasterizeDocument(each));
+
+        const result = await printAll(transport, rasters, { copies });
+        const printer = usbConnected ? (await getGrantedDevice())?.productName : null;
+        if (result.ok)
+          showStatus(
+            "success",
+            printedMessage({ usb: usbConnected, printerName: printer }, rasters.length, copies),
+          );
+        else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+      } catch (err) {
+        showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [
+      doc,
+      resolvedDoc,
+      dataset,
+      recordIndexSafe,
+      copies,
+      usbConnected,
+      showStatus,
+      preflight.check,
+      confirm.ask,
+    ],
+  );
+
+  // How many labels a click on Print produces.
+  const printCount =
+    dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
 
   return (
     <div className="app">
@@ -449,9 +677,17 @@ export function App() {
         <input
           className="doc-name"
           value={doc.name}
-          onChange={(event) => dispatch({ type: "rename", name: event.target.value })}
+          // One visit to the field is one undo step, not one per character.
+          onFocus={() => dispatch({ type: "beginGesture" })}
+          onChange={(event) =>
+            dispatch({ type: "rename", name: event.target.value, transient: true })
+          }
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+          }}
           aria-label="Label name"
         />
+        <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
 
         <div className="group history">
           <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!canUndo}>
@@ -492,20 +728,10 @@ export function App() {
             ))}
           </select>
 
-          {supportsOrientation(doc.sizeId) && (
-            <button
-              type="button"
-              onClick={() =>
-                dispatch({
-                  type: "setOrientation",
-                  orientation: doc.orientation === "portrait" ? "landscape" : "portrait",
-                })
-              }
-              title="Rotate the whole label, taking its contents with it"
-            >
-              Rotate canvas ({doc.orientation})
-            </button>
-          )}
+          <OrientationToggle
+            doc={doc}
+            onChange={(orientation) => dispatch({ type: "setOrientation", orientation })}
+          />
         </div>
 
         <div className="group tools">
@@ -554,7 +780,10 @@ export function App() {
               label: SYMBOLOGY_LABELS[symbology],
               hint: BARCODE_HINTS[symbology],
               run: () =>
-                dispatch({ type: "addElement", element: createBarcodeElement(doc, symbology) }),
+                dispatch({
+                  type: "addElement",
+                  element: placeFree(doc, createBarcodeElement(doc, symbology)),
+                }),
             }))}
           />
           {TOOLS.map(({ kind, label, hint }) => (
@@ -579,12 +808,16 @@ export function App() {
                 label: "PDF",
                 hint: "Print-ready, exact physical size",
                 run: async () => {
-                  setStatus("Exporting PDF...");
+                  if (!preflight.check(resolvedDoc, "Not exported")) return;
+                  showStatus("info", "Exporting PDF...", { sticky: true });
                   try {
                     await exportPdf(resolvedDoc);
-                    setStatus(null);
+                    showStatus("success", "PDF exported.");
                   } catch (err) {
-                    setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+                    showStatus(
+                      "error",
+                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
+                    );
                   }
                 },
               },
@@ -593,12 +826,16 @@ export function App() {
                 label: "PNG",
                 hint: "1-bit, native resolution",
                 run: async () => {
-                  setStatus("Exporting PNG...");
+                  if (!preflight.check(resolvedDoc, "Not exported")) return;
+                  showStatus("info", "Exporting PNG...", { sticky: true });
                   try {
                     await exportPng(resolvedDoc);
-                    setStatus(null);
+                    showStatus("success", "PNG exported.");
                   } catch (err) {
-                    setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+                    showStatus(
+                      "error",
+                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
+                    );
                   }
                 },
               },
@@ -609,31 +846,35 @@ export function App() {
                 // The design itself, bindings intact -- not the previewed record.
                 run: () => exportJson(doc),
               },
+              ...mergeExport.actions,
             ]}
           />
-          <button type="button" onClick={() => fileRef.current?.click()} title="Open a .json label">
+          {mergeExport.dialog}
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            title="Open a label (.json), add a PDF or image to this one, or load merge data (.csv)"
+          >
             Import
           </button>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json"
+            accept={IMPORT_ACCEPT}
             hidden
             onChange={async (event) => {
               const file = event.target.files?.[0];
-              if (!file) return;
-              const parsed = importJson(await file.text());
-              if (parsed) {
-                if (!flushAutosave()) {
-                  event.target.value = "";
-                  return;
-                }
-                dispatch({ type: "load", doc: parsed });
-                setStatus(null);
-              } else {
-                setStatus("That file is not a valid label design.");
-              }
               event.target.value = "";
+              if (!file) return;
+              const kind = importKind(file);
+              if (kind === "label") await importLabelFile(file);
+              else if (kind === "artwork") await importImages([file]);
+              else if (kind === "data") await importCsvData(file);
+              else
+                showStatus(
+                  "error",
+                  `Could not import ${file.name}. Import takes ${IMPORT_TYPES_TEXT}.`,
+                );
             }}
           />
 
@@ -646,18 +887,39 @@ export function App() {
             value={copies}
             onChange={(event) => setCopies(Math.max(1, Number(event.target.value) || 1))}
           />
+          {!usbConnected && (
+            <span className="print-tip" id="print-tip">
+              {DIALOG_SCALE_TIP}
+            </span>
+          )}
           <button
             type="button"
             className="primary"
-            onClick={handlePrint}
+            onClick={() => void handlePrint()}
+            aria-describedby={usbConnected ? undefined : "print-tip"}
             title={
               usbConnected
                 ? "Send straight to the connected printer, no dialog"
                 : "Open the system print dialog"
             }
           >
-            {usbConnected ? "Print (USB)" : "Print"}
+            {printButtonLabel(printCount)}
+            {usbConnected ? " (USB)" : ""}
           </button>
+          {printCount > 1 && (
+            <ExportMenu
+              label=""
+              ariaLabel="More print options"
+              actions={[
+                {
+                  id: "current",
+                  label: "Print this record only",
+                  hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed`,
+                  run: () => handlePrint("current"),
+                },
+              ]}
+            />
+          )}
           {/* Phone widths only: shows the settings and file actions it hides. */}
           <button
             type="button"
@@ -682,12 +944,21 @@ export function App() {
           onDrop={async (event) => {
             event.preventDefault();
             setDragOver(false);
-            if (event.dataTransfer.files.length) await importImages(event.dataTransfer.files);
+            if (!event.dataTransfer.files.length) return;
+            // Where on the label it was dropped, in label pixels.
+            const canvas = event.currentTarget.querySelector(".stage-canvas");
+            const rect = canvas?.getBoundingClientRect();
+            const point = rect && {
+              x: (event.clientX - rect.left) / scale - offsetX,
+              y: (event.clientY - rect.top) / scale - offsetY,
+            };
+            await importImages(event.dataTransfer.files, point);
           }}
         >
           <div className="stage-meta">
             {geometry.widthIn}&Prime; &times; {geometry.heightIn}&Prime; &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
+            {monoView && <> &middot; 1-bit view</>}
           </div>
           {/*
             Wrapper sized to the scaled label so the inline text editor can be
@@ -712,6 +983,7 @@ export function App() {
               tool={tool}
               onToolUsed={() => setTool(null)}
               dispatch={dispatch}
+              monoImage={monoImage}
               multiSelect={multiSelect}
               onViewChange={(nextZoom, nextPan) => {
                 setZoom(nextZoom);
@@ -740,39 +1012,46 @@ export function App() {
           <div className="zoom-controls">
             <button
               type="button"
+              className={monoView ? "mono-toggle active" : "mono-toggle"}
+              aria-pressed={monoView}
+              onClick={() => setMonoView((on) => !on)}
+              title="Show the label exactly as the printer will burn it: 1 bit, dithered, at the printer's resolution"
+            >
+              1-bit view
+            </button>
+            <button
+              type="button"
               // Functional update: clicking quickly otherwise reads the same
               // rendered scale each time and several clicks collapse into one.
-              onClick={() =>
-                setZoom((prev) =>
-                  Math.max(0.1, roundZoom((prev === "fit" ? fitScale : prev) / 1.25)),
-                )
-              }
+              onClick={() => setZoom((prev) => zoomOut(prev === "fit" ? fitScale : prev))}
               title="Zoom out"
               aria-label="Zoom out"
             >
               &minus;
             </button>
+            <output className="zoom-value" aria-label="Zoom level">
+              {zoomLabel(scale)}
+            </output>
             <button
               type="button"
-              className="zoom-value"
+              onClick={() => setZoom((prev) => zoomIn(prev === "fit" ? fitScale : prev))}
+              title="Zoom in"
+              aria-label="Zoom in"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={zoom === "fit" ? "zoom-fit active" : "zoom-fit"}
+              aria-pressed={zoom === "fit"}
               onClick={() => {
                 setZoom("fit");
                 // Fit doubles as "I have panned somewhere and lost the label".
                 setPan({ x: 0, y: 0 });
               }}
-              title="Fit the label, and recentre it"
+              title="Fit the label to the window, and recentre it"
             >
-              {zoom === "fit" ? "Fit" : `${Math.round(scale * 100)}%`}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setZoom((prev) => Math.min(8, roundZoom((prev === "fit" ? fitScale : prev) * 1.25)))
-              }
-              title="Zoom in"
-              aria-label="Zoom in"
-            >
-              +
+              Fit
             </button>
           </div>
 
@@ -810,8 +1089,21 @@ export function App() {
                 </button>
               </div>
             )}
-            {status && <p className="status">{status}</p>}
-            {saveError && <p className="error">{saveError}</p>}
+            {preflight.warning && (
+              <PreflightWarning
+                {...preflight.warning}
+                onSelect={(ids) => dispatch({ type: "selectMany", ids })}
+                onDismiss={preflight.dismiss}
+              />
+            )}
+            <StatusBar message={status} onDismiss={clearStatus} />
+            <StatusBar
+              message={
+                saveError ? { id: 0, severity: "error", text: saveError, autoClearMs: null } : null
+              }
+              onDismiss={() => setSaveError(null)}
+            />
+            <Toast toast={toast.toast} dismiss={toast.dismiss} />
           </div>
         </main>
 
@@ -858,6 +1150,7 @@ export function App() {
                 doc={doc}
                 dataset={dataset}
                 onDatasetChange={setDataset}
+                onDatasetReplace={replaceDataset}
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
               />
@@ -871,6 +1164,7 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     variables={dataset.names}
+                    preview={preview}
                     dispatch={dispatch}
                   />
                 ) : selected && isShapeElement(selected) ? (
@@ -893,6 +1187,7 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     variables={dataset.names}
+                    preview={preview}
                     dispatch={dispatch}
                   />
                 ) : (
@@ -921,6 +1216,16 @@ export function App() {
             toolbar: it answers "what will come out", which is a question you
             ask while adjusting the printer, not while drawing.
           */}
+                {selectedIds.length > 0 && (
+                  <p className="hint selection-note">
+                    {selectedIds.length === 1
+                      ? "An element is selected."
+                      : `${selectedIds.length} elements are selected.`}{" "}
+                    <button type="button" className="link" onClick={() => setSidebarTab("design")}>
+                      Edit in Design
+                    </button>
+                  </p>
+                )}
                 <div className="preview-panel">
                   <div className="panel-head">
                     <h2>Printer output</h2>
@@ -964,15 +1269,26 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      const element = createTestPatternElement(doc);
-                      if (element) dispatch({ type: "addElement", element });
+                      // On a label of its own: stamped onto the open one, it
+                      // covered the artwork being worked on.
+                      if (!flushAutosave()) return;
+                      const blank = {
+                        ...createDocument(doc.sizeId, doc.orientation),
+                        name: uniqueName(loadLibrary(), "Test pattern"),
+                      };
+                      const element = createTestPatternElement(blank);
+                      if (!element) return;
+                      createAndOpen({ ...blank, elements: [element] });
                       setSidebarTab("design");
+                      toast.show({
+                        message: `Opened “${blank.name}” as a new label. “${doc.name}” is unchanged.`,
+                      });
                     }}
                   >
-                    Add test pattern
+                    Open test pattern
                   </button>
                   <p className="hint">
-                    Drops a tonal ramp and step wedge onto the label, for checking which greys
+                    Opens a new label with a tonal ramp and step wedge, for checking which greys
                     survive 1-bit conversion at your darkness setting.
                   </p>
                 </div>
@@ -1012,6 +1328,7 @@ export function App() {
           </div>
         </div>
       )}
+      <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
     </div>
   );
 }

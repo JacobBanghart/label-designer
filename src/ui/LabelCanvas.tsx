@@ -26,6 +26,7 @@ import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../edito
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
+import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import {
@@ -101,6 +102,8 @@ interface Props {
   tool: Tool;
   onToolUsed: () => void;
   dispatch: (action: EditorAction) => void;
+  /** The printer's 1-bit raster, laid over the artwork in "1-bit view". */
+  monoImage?: HTMLCanvasElement | null;
   /** Taps and long-presses add to the selection instead of replacing it. */
   multiSelect?: boolean;
   /** A pinch sets zoom and pan together (pan in screen pixels, as App holds it). */
@@ -142,6 +145,7 @@ export function LabelCanvas({
   tool,
   onToolUsed,
   dispatch,
+  monoImage,
   multiSelect = false,
   onViewChange,
 }: Props) {
@@ -703,6 +707,13 @@ export function LabelCanvas({
                 onDragDone={onDragDone}
               />
             ))}
+            {monoImage && (
+              <MonoOverlay
+                image={monoImage}
+                widthPx={geometry.widthPx}
+                heightPx={geometry.heightPx}
+              />
+            )}
           </Group>
 
           {/* Live preview of the stroke being drawn. Not part of the document,
@@ -778,7 +789,15 @@ export function LabelCanvas({
             // the text, not a handle.
             padding={coarse ? TOUCH_HANDLE_SIZE_PX / 2 : 0}
             enabledAnchors={enabledAnchors}
-            rotateAnchorOffset={coarse ? TOUCH_ROTATE_HANDLE_OFFSET_PX : ROTATE_HANDLE_OFFSET_PX}
+            // Konva places the rotate handle `padding` closer to the box rather
+            // than further out, so with the touch padding it sat on top of the
+            // top-centre handle. Add the padding back twice: once to undo that,
+            // once to measure from the padded edge.
+            rotateAnchorOffset={
+              coarse
+                ? TOUCH_ROTATE_HANDLE_OFFSET_PX + TOUCH_HANDLE_SIZE_PX
+                : ROTATE_HANDLE_OFFSET_PX
+            }
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
             rotationSnapTolerance={ROTATION_SNAP_TOLERANCE}
             boundBoxFunc={(oldBox, newBox) =>

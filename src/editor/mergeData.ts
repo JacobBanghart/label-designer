@@ -1,0 +1,56 @@
+/**
+ * Editing a merge dataset: reading a CSV into one, and removing or restoring a
+ * single record.
+ *
+ * CSV reading is here rather than in the Data tab so that every way a CSV
+ * arrives -- the Import CSV button, a drop or a paste on the canvas -- goes
+ * through the same code and produces the same dataset.
+ */
+
+import type { Dataset, MergeRecord } from "../core/merge.ts";
+import { parseCsv } from "./csv.ts";
+
+/** A file that should be read as merge data rather than placed as an image. */
+export function isCsvFile(file: { name: string; type: string }): boolean {
+  return file.type === "text/csv" || /\.csv$/i.test(file.name);
+}
+
+export type CsvReadResult = { ok: true; dataset: Dataset } | { ok: false; error: string };
+
+/** Read and parse a CSV file into a dataset, its headings as the variables. */
+export async function readCsvFile(file: Blob): Promise<CsvReadResult> {
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return { ok: false, error: "Could not read that file" };
+  }
+  const result = parseCsv(text);
+  if (!result.ok) return { ok: false, error: result.error };
+  return { ok: true, dataset: { names: result.parsed.headers, records: result.parsed.rows } };
+}
+
+/** What a CSV import did, in a sentence. */
+export function describeImport(fileName: string, dataset: Dataset): string {
+  const rows = dataset.records.length;
+  const columns = dataset.names.length;
+  return (
+    `Imported ${fileName}: ${rows} ${rows === 1 ? "record" : "records"}, ` +
+    `${columns} ${columns === 1 ? "column" : "columns"} (${dataset.names.join(", ")}).`
+  );
+}
+
+/** A copy of `dataset` without the record at `index`. */
+export function removeRecord(dataset: Dataset, index: number): Dataset {
+  if (index < 0 || index >= dataset.records.length) return dataset;
+  return { ...dataset, records: dataset.records.filter((_, i) => i !== index) };
+}
+
+/** A copy of `dataset` with `record` put back at `index` (clamped). */
+export function insertRecord(dataset: Dataset, index: number, record: MergeRecord): Dataset {
+  const at = Math.max(0, Math.min(index, dataset.records.length));
+  return {
+    ...dataset,
+    records: [...dataset.records.slice(0, at), record, ...dataset.records.slice(at)],
+  };
+}
