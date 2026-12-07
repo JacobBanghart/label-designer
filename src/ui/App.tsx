@@ -498,7 +498,14 @@ export function App() {
         <input
           className="doc-name"
           value={doc.name}
-          onChange={(event) => dispatch({ type: "rename", name: event.target.value })}
+          // One visit to the field is one undo step, not one per character.
+          onFocus={() => dispatch({ type: "beginGesture" })}
+          onChange={(event) =>
+            dispatch({ type: "rename", name: event.target.value, transient: true })
+          }
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+          }}
           aria-label="Label name"
         />
 

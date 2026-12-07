@@ -58,7 +58,9 @@ export type EditorAction =
   | { type: "reorder"; id: string; direction: "forward" | "backward" }
   | { type: "setSize"; sizeId: LabelSizeId }
   | { type: "setOrientation"; orientation: Orientation }
-  | { type: "rename"; name: string }
+  // Transient like `update`: a rename burst (one per keystroke) is one undo
+  // step when the field opens it with beginGesture.
+  | { type: "rename"; name: string; transient?: boolean }
   | { type: "select"; id: string | null }
   | { type: "toggleSelect"; id: string }
   | { type: "selectMany"; ids: readonly string[] }
@@ -76,7 +78,7 @@ export type EditorAction =
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const next = reduce(state, action);
   const amendable =
-    action.type === "update" && action.transient
+    (action.type === "update" || action.type === "rename") && action.transient
       ? true
       : action.type === "beginGesture" || next.history !== state.history
         ? false
@@ -148,8 +150,16 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     case "setOrientation":
       return { ...state, history: push(state.history, setOrientation(doc, action.orientation)) };
 
-    case "rename":
-      return { ...state, history: push(state.history, renameDocument(doc, action.name)) };
+    case "rename": {
+      const next = renameDocument(doc, action.name);
+      return {
+        ...state,
+        history:
+          action.transient && state.amendable
+            ? amend(state.history, next)
+            : push(state.history, next),
+      };
+    }
 
     case "select":
       return { ...state, selectedIds: action.id === null ? [] : [action.id] };
