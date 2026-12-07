@@ -58,6 +58,7 @@ import { ExportMenu } from "./ExportMenu.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
+import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -166,6 +167,7 @@ export function App() {
    */
   const record = dataset.records[recordIndex];
   const resolvedDoc = useMemo(() => (record ? resolveDocument(doc, record) : doc), [doc, record]);
+  const preflight = usePreflight(resolvedDoc);
   const recordIndexSafe = Math.min(recordIndex, Math.max(0, dataset.records.length - 1));
 
   /*
@@ -496,6 +498,8 @@ export function App() {
       setSidebarTab("data");
       return;
     }
+    // A single label is checked the same way: a bad barcode prints as nothing.
+    if (!merging && !preflight.check(resolvedDoc, "Not printed")) return;
 
     setStatus(merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...");
     try {
@@ -514,7 +518,7 @@ export function App() {
     } catch (err) {
       setStatus(`Print failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [doc, resolvedDoc, dataset, copies, usbConnected]);
+  }, [doc, resolvedDoc, dataset, copies, usbConnected, preflight.check]);
 
   return (
     <div className="app">
@@ -651,6 +655,7 @@ export function App() {
                 label: "PDF",
                 hint: "Print-ready, exact physical size",
                 run: async () => {
+                  if (!preflight.check(resolvedDoc, "Not exported")) return;
                   setStatus("Exporting PDF...");
                   try {
                     await exportPdf(resolvedDoc);
@@ -665,6 +670,7 @@ export function App() {
                 label: "PNG",
                 hint: "1-bit, native resolution",
                 run: async () => {
+                  if (!preflight.check(resolvedDoc, "Not exported")) return;
                   setStatus("Exporting PNG...");
                   try {
                     await exportPng(resolvedDoc);
@@ -875,6 +881,13 @@ export function App() {
                   Move onto label
                 </button>
               </div>
+            )}
+            {preflight.warning && (
+              <PreflightWarning
+                {...preflight.warning}
+                onSelect={(ids) => dispatch({ type: "selectMany", ids })}
+                onDismiss={preflight.dismiss}
+              />
             )}
             {status && <p className="status">{status}</p>}
             {saveError && <p className="error">{saveError}</p>}
