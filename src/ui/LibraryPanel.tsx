@@ -17,6 +17,8 @@ import type { LabelDocument } from "../core/document.ts";
 import type { Library } from "../storage/library.ts";
 import type { TrashItem } from "../storage/trash.ts";
 import { moveItem } from "./rovingIndex.ts";
+import { LibraryThumb } from "./LibraryThumb.tsx";
+import { thumbKey } from "./thumbnails.ts";
 import {
   elementCount,
   FILTER_THRESHOLD,
@@ -201,10 +203,13 @@ export function LibraryPanel({
                   moveByKeyboard(doc, event.key === "ArrowUp" ? -1 : 1);
                 }}
               >
-                <span className="name">{doc.name || UNTITLED}</span>
-                <span className="meta">
-                  {sizeDescription(doc)} &middot; {elementCount(doc)}
-                  {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
+                <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />
+                <span className="open-text">
+                  <span className="name">{doc.name || UNTITLED}</span>
+                  <span className="meta">
+                    {sizeDescription(doc)} &middot; {elementCount(doc)}
+                    {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
+                  </span>
                 </span>
               </button>
               <button

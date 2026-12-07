@@ -1970,3 +1970,33 @@ dialog.modal:not([open]) {
   text-decoration: underline;
   flex: none;
 }
+
+/* Label thumbnails: a small 1-bit render beside each name. */
+.library-list .open {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.library-list .open-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.library-thumb {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.library-thumb img {
+  max-width: 36px;
+  max-height: 36px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
