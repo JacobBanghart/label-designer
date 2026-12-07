@@ -350,7 +350,7 @@ export function MergePanel({
               <div className="record-list-tools">
                 <input
                   type="search"
-                  placeholder="Filter records"
+                  placeholder="Filter rows"
                   aria-label="Filter records"
                   value={rowQuery}
                   onChange={(event) => setRowQuery(event.target.value)}

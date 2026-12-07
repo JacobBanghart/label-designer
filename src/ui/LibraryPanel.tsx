@@ -254,9 +254,11 @@ export function LibraryPanel({
                   className="remove"
                   aria-label={`Delete ${doc.name || UNTITLED}`}
                   title="Delete (kept in Recently deleted)"
-                  onClick={() => {
+                  onClick={(event) => {
                     const index = all.findIndex((e) => e.doc.id === doc.id);
-                    setDeleted({ id: doc.id, name: doc.name || UNTITLED, index });
+                    // The held row takes exactly this row's height.
+                    const height = event.currentTarget.parentElement?.offsetHeight;
+                    setDeleted({ id: doc.id, name: doc.name || UNTITLED, index, height });
                     onDelete(doc.id);
                   }}
                 >

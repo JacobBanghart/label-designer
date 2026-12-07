@@ -1916,14 +1916,15 @@ dialog.modal:not([open]) {
     display: flex;
     /* Basis at the minimum: a wrapping row breaks on the basis, not min-width. */
     flex: 1 1 72px;
-    max-width: 220px;
+    /* Grows no wider than the name (itself capped below), so nothing pads it. */
+    max-width: max-content;
     min-width: 72px;
   }
 
   .toolbar .doc-name {
     flex: 0 1 auto;
     min-width: 0;
-    max-width: 100%;
+    max-width: 220px;
     text-overflow: ellipsis;
   }
 
@@ -2883,7 +2884,8 @@ dialog.more-sheet::backdrop {
 /* A label just deleted holds its row, so the next x does not slide under the pointer. */
 .library-list li.library-deleted {
   align-items: center;
-  justify-content: space-between;
+  /* Undo next to the text, not where the x was: a second click is a no-op. */
+  justify-content: flex-start;
   gap: 8px;
   padding: 0 8px;
   border: 1px dashed var(--border);
@@ -2998,6 +3000,10 @@ dialog.more-sheet::backdrop {
 .record-list-tools input {
   flex: 1;
   min-width: 0;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 9px;
 }
 
 .record-list-tools button {
