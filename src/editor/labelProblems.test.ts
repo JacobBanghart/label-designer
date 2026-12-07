@@ -109,3 +109,21 @@ describe("labelProblems", () => {
     expect(labelProblems(doc, { measure }).map((p) => p.kind)).toEqual(["barcode", "overflow"]);
   });
 });
+
+describe("labelProblems, grouped", () => {
+  it("folds several texts that don't fit into one line with one fix for all", () => {
+    const long = { text: "x".repeat(60), widthPx: 100, heightPx: 20 };
+    const { doc, ids } = label(long, long, long, { ...long, shrinkToFit: true });
+    const problems = labelProblems(doc, { measure });
+    expect(problems).toEqual([
+      {
+        kind: "overflow",
+        ids: ids.slice(0, 3),
+        message: "3 texts don’t fit their boxes and will be cut off.",
+        blocking: false,
+        fix: { kind: "shrink", label: "Shrink to fit" },
+      },
+      expect.objectContaining({ ids: [ids[3]], fix: null }),
+    ]);
+  });
+});

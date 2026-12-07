@@ -54,11 +54,7 @@ export function LabelProblemsList({ problems, onFix, onSelect }: Props) {
       {soft.length > 0 && (
         <div className="fit-warning record-warnings">
           <p>
-            <strong>
-              {soft.length === 1
-                ? "Something on this label won’t print as it looks."
-                : `${soft.length} things on this label won’t print as they look.`}
-            </strong>
+            <strong>This label won’t print exactly as it looks.</strong>
           </p>
           <ul>
             {soft.map((problem) => (

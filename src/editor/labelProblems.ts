@@ -126,5 +126,40 @@ export function labelProblems(
     }
   }
 
-  return [...blocking, ...soft];
+  return [...blocking, ...grouped(soft)];
+}
+
+/**
+ * Several texts that don't fit, or several images that lose their ink, as one
+ * line each with one fix for all of them: six identical lines with six
+ * identical buttons buried the dialog's actions on a phone.
+ */
+function grouped(problems: LabelProblem[]): LabelProblem[] {
+  const out: LabelProblem[] = [];
+  const groups = new Map<string, LabelProblem[]>();
+  for (const problem of problems) {
+    if (problem.kind !== "overflow" && problem.kind !== "ink") {
+      out.push(problem);
+      continue;
+    }
+    const key = `${problem.kind}:${problem.fix?.kind ?? "none"}`;
+    groups.set(key, [...(groups.get(key) ?? []), problem]);
+  }
+  for (const members of groups.values()) {
+    const first = members[0]!;
+    if (members.length === 1) {
+      out.push(first);
+      continue;
+    }
+    const n = members.length;
+    out.push({
+      ...first,
+      ids: members.flatMap((p) => p.ids),
+      message:
+        first.kind === "overflow"
+          ? `${n} texts don’t fit their boxes and will be cut off.`
+          : `Most of ${n} images won’t print: their grays are lighter than the 1-bit cut-off.`,
+    });
+  }
+  return out;
 }
