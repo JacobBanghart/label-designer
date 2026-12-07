@@ -1805,6 +1805,11 @@ dialog.modal:not([open]) {
   background: #f2f1ff;
 }
 
+/* A tap leaves :hover behind on a touch screen; no border to linger. */
+.toolbar .phone-title:hover {
+  border-color: transparent;
+}
+
 @media (max-width: 720px) {
   /*
    * Undo and Redo as the usual arrows: their words took the room the label's
@@ -1963,5 +1968,47 @@ dialog.more-sheet::backdrop {
   dialog.more-sheet {
     max-width: 560px;
     margin: auto auto 0;
+  }
+}
+
+/*
+ * Editing a field on a phone: the keyboard takes half the screen, so the
+ * panel takes the toolbar's second row and the zoom strip for itself. What is
+ * left is the label, the field being typed in, and Print on the first row.
+ * The app is sized to what the keyboard leaves (useKeyboardViewport.ts).
+ */
+@media (max-width: 720px) and (pointer: coarse) {
+  .app {
+    height: var(--app-height, 100dvh);
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .toolbar-phone-tools,
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .zoom-controls,
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .sidebar-tabs {
+    display: none;
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .stage-area {
+    padding-bottom: 0;
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus) .sidebar {
+    flex-basis: 50%;
+    padding-top: 8px;
+  }
+}
+
+/*
+ * The phone's panel is short and scrolls; its tabs stay at the top of it, so
+ * a scrolled inspector never leaves them half cut off or out of reach.
+ */
+@media (max-width: 720px) {
+  .sidebar-tabs {
+    position: sticky;
+    top: -12px;
+    z-index: 2;
+    margin-top: -12px;
+    padding-top: 12px;
+    background: var(--panel);
   }
 }

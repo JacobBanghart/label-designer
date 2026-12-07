@@ -80,6 +80,7 @@ import { tablistKeyDown } from "./tabKeys.ts";
 import { ToolRow } from "./ToolRow.tsx";
 import { MoreSheet, PhoneTitle } from "./MoreSheet.tsx";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { useKeyboardViewport } from "./useKeyboardViewport.ts";
 import { enlargeHint, nothingSelectedHint } from "./pointerCopy.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
@@ -185,6 +186,7 @@ export function App() {
   useRevealInspector(sidebarRef, selectedIds);
   /** A finger, not a mouse: hints say "tap" rather than "click". */
   const coarse = useCoarsePointer();
+  useKeyboardViewport();
 
   /*
    * The merge dataset, loaded per label and held outside the document.

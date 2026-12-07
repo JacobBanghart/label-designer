@@ -84,7 +84,11 @@ export function MoreSheet({
             dispatch({ type: "rename", name: event.target.value, transient: true })
           }
           onKeyDown={(event) => {
-            if (event.key === "Enter") onClose();
+            if (event.key !== "Enter") return;
+            // Or the Enter goes on to click the title button that focus returns
+            // to, which opens the sheet again.
+            event.preventDefault();
+            onClose();
           }}
         />
       </label>
