@@ -2861,3 +2861,43 @@ dialog.more-sheet::backdrop {
     display: none;
   }
 }
+
+/* ==========================================================================
+ * Lane: print (round 3)
+ * ========================================================================== */
+
+/* ---- print confirmation: the label's problems, with their fixes ---- */
+
+.label-problem-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 2px;
+  vertical-align: baseline;
+}
+
+.run-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.run-problems .record-warnings {
+  margin: 0;
+}
+
+.run-problems .warning {
+  display: block;
+  text-align: left;
+}
+
+.run-problems .warning ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.run-problems .warning li + li {
+  margin-top: 4px;
+}

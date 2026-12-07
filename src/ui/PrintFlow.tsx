@@ -1,0 +1,276 @@
+/**
+ * Print: from the click to the labels leaving, kept out of App.
+ *
+ * Before anything prints it works out the plan (ui/printPlan.ts): a merge
+ * run's problems, from the same list the Data tab and the export dialog show,
+ * and the label's own (elements past the edge, text that doesn't fit, images
+ * that lose their ink, barcodes that won't encode). Whenever any exist it
+ * asks, in one dialog that lists them with their one-click fixes -- for a
+ * single label too, which used to print with no question at all. The dialog
+ * is live: a fix applied in it updates the list and the go-ahead button, and
+ * the print uses the document as it stands when the user says go.
+ *
+ * The once-a-session print checklist for the dialog route is the same dialog,
+ * so a print never stacks two questions.
+ */
+
+import { useCallback, useMemo, useRef, useState, type Dispatch } from "react";
+
+import type { LabelDocument } from "../core/document.ts";
+import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
+import { getTransport, printAll } from "../core/transport.ts";
+import { labelProblems, type LabelFix, type LabelProblem } from "../editor/labelProblems.ts";
+import { onlyRows, runProblems, skippedReport, type RunProblems } from "../editor/runProblems.ts";
+import type { EditorAction } from "../editor/store.ts";
+import { rasterizeDocument } from "../raster/index.ts";
+import { getGrantedDevice } from "../transports/webusb/index.ts";
+import { LabelProblemsList } from "./LabelProblemsList.tsx";
+import { Modal } from "./Modal.tsx";
+import { PrintChecklist } from "./PrintChecklist.tsx";
+import type { PrintChecklistInput } from "./printChecklist.ts";
+import { printedMessage, renderingMessage } from "./printMessages.ts";
+import { printPlan, type PrintPlan } from "./printPlan.ts";
+import type { PrintReminder } from "./PrintReminder.tsx";
+import { RunProblemsList } from "./RunProblemsList.tsx";
+import type { ShowStatus } from "./status.ts";
+import { measureContext } from "./textMeasure.ts";
+import { useInkLossIds } from "./useImageInk.ts";
+
+type Only = "current" | undefined;
+
+/** A print's plan, and the problems it was made from. */
+interface Checked {
+  plan: PrintPlan;
+  run: RunProblems | null;
+  label: LabelProblem[];
+}
+
+interface Pending {
+  only: Only;
+  /** Show the dialog-route checklist (the once-a-session reminder). */
+  checklist: boolean;
+  resolve: (checked: Checked | null) => void;
+}
+
+interface Options {
+  doc: LabelDocument;
+  /** `doc` resolved against the previewed record: what a single label prints. */
+  resolvedDoc: LabelDocument;
+  dataset: Dataset;
+  /** The previewed record, for "Print this record only". */
+  recordIndex: number;
+  copies: number;
+  directUsb: boolean;
+  printGuide: PrintChecklistInput;
+  reminder: PrintReminder;
+  dispatch: Dispatch<EditorAction>;
+  showStatus: ShowStatus;
+  /** Show a record in the Data tab. */
+  onJumpToRow: (row: number) => void;
+}
+
+export function usePrintFlow(options: Options): {
+  print: (only?: "current") => Promise<void>;
+  dialog: React.ReactNode;
+} {
+  const { doc, resolvedDoc, dataset, recordIndex, copies, dispatch } = options;
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [dontShow, setDontShow] = useState(false);
+  const inkLossIds = useInkLossIds(resolvedDoc.elements);
+
+  const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
+
+  /** The plan for a print of `only`, from the document as it is right now. */
+  const planFor = useCallback(
+    (only: Only): Checked => {
+      const measure = measureContext();
+      if (!merging) {
+        const label = labelProblems(resolvedDoc, { measure, inkLossIds });
+        return { plan: printPlan({ run: null, label, copies }), run: null, label };
+      }
+      const rows =
+        only === "current" && dataset.records[recordIndex]
+          ? [recordIndex]
+          : dataset.records.map((_, row) => row);
+      const run = onlyRows(runProblems(doc, dataset, measure), rows);
+      const label = labelProblems(doc, { measure, inkLossIds, merging: true });
+      return { plan: printPlan({ run, label, copies }), run, label };
+    },
+    [merging, doc, resolvedDoc, dataset, recordIndex, copies, inkLossIds],
+  );
+
+  // Everything the print needs once the user says go, as it is by then.
+  const latest = useRef(options);
+  latest.current = options;
+  const planRef = useRef(planFor);
+  planRef.current = planFor;
+
+  const print = useCallback(async (only?: "current") => {
+    const { directUsb, reminder, showStatus } = latest.current;
+    // Prefer the direct connection when there is one: it skips the dialog, the
+    // OS driver, and every layer that has caused a printing bug here.
+    const transport = getTransport(directUsb ? "webusb" : "pdf");
+    if (!transport) {
+      showStatus("error", "No print transport registered.");
+      return;
+    }
+
+    let checked = planRef.current(only);
+    const checklist = !directUsb && reminder.due();
+    if (checked.plan.ask || checklist) {
+      if (checklist) reminder.markShown();
+      setDontShow(false);
+      const answer = await new Promise<Checked | null>((resolve) => {
+        setPending((previous) => {
+          previous?.resolve(null);
+          return { only, checklist, resolve };
+        });
+      });
+      if (!answer) return;
+      checked = answer;
+    }
+    const { plan, run } = checked;
+
+    const now = latest.current;
+    showStatus("info", renderingMessage(plan.run), { sticky: true });
+    try {
+      const docs =
+        plan.rows === null
+          ? [now.resolvedDoc]
+          : plan.rows.map((row) => resolveDocument(now.doc, now.dataset.records[row]!));
+      const rasters = [];
+      for (const each of docs) rasters.push(await rasterizeDocument(each));
+
+      const result = await printAll(transport, rasters, { copies: now.copies });
+      const printer = directUsb ? (await getGrantedDevice())?.productName : null;
+      if (result.ok) {
+        showStatus(
+          "success",
+          printedMessage({ usb: directUsb, printerName: printer }, plan.run) +
+            (run ? skippedReport(run) : ""),
+        );
+      } else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+    } catch (err) {
+      showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, []);
+
+  const current = useMemo(() => (pending ? planFor(pending.only) : null), [pending, planFor]);
+
+  function answer(checked: Checked | null) {
+    if (checked && dontShow) options.reminder.setEnabled(false);
+    pending?.resolve(checked);
+    setPending(null);
+  }
+
+  function fix(problem: LabelProblem, labelFix: LabelFix) {
+    if (labelFix.kind === "clamp") dispatch({ type: "clampIntoBounds", ids: problem.ids });
+    else
+      for (const id of problem.ids) {
+        dispatch({
+          type: "update",
+          id,
+          patch: labelFix.kind === "shrink" ? { shrinkToFit: true } : { halftone: "dither" },
+        });
+      }
+  }
+
+  const dialog = pending && current && (
+    <Modal
+      className="confirm-dialog print-reminder print-check"
+      labelledBy="print-check-title"
+      onClose={() => answer(null)}
+    >
+      <PrintCheckBody
+        plan={current.plan}
+        run={current.run}
+        label={current.label}
+        checklist={pending.checklist ? { ...options.printGuide, route: "dialog" } : null}
+        dontShow={dontShow}
+        onDontShowChange={setDontShow}
+        onCancel={() => answer(null)}
+        onGo={() => answer(current)}
+        onFix={fix}
+        onSelect={(ids) => {
+          answer(null);
+          dispatch({ type: "selectMany", ids });
+        }}
+        onJumpToRow={(row) => {
+          answer(null);
+          options.onJumpToRow(row);
+        }}
+      />
+    </Modal>
+  );
+
+  return { print, dialog };
+}
+
+function PrintCheckBody({
+  plan,
+  run,
+  label,
+  checklist,
+  dontShow,
+  onDontShowChange,
+  onCancel,
+  onGo,
+  onFix,
+  onSelect,
+  onJumpToRow,
+}: {
+  plan: PrintPlan;
+  run: RunProblems | null;
+  label: readonly LabelProblem[];
+  checklist: PrintChecklistInput | null;
+  dontShow: boolean;
+  onDontShowChange: (on: boolean) => void;
+  onCancel: () => void;
+  onGo: () => void;
+  onFix: (problem: LabelProblem, fix: LabelFix) => void;
+  onSelect: (ids: readonly string[]) => void;
+  onJumpToRow: (row: number) => void;
+}) {
+  const firstBlocked = run?.blockedRows[0];
+  // The checklist alone, for a print nothing is wrong with (any more).
+  const checklistOnly = !plan.ask && checklist !== null;
+  const title = checklistOnly ? "Before the print dialog opens" : plan.title;
+  const go = checklistOnly ? "Open print dialog" : plan.go;
+  return (
+    <div className="confirm-dialog-inner">
+      <h2 id="print-check-title">{title}</h2>
+      {plan.detail && <p>{plan.detail}</p>}
+      {run && <RunProblemsList problems={run} onJumpToRow={onJumpToRow} />}
+      <LabelProblemsList problems={label} onFix={onFix} onSelect={onSelect} />
+      {plan.note && <p className="hint">{plan.note}</p>}
+      {checklist && go && (
+        <>
+          <PrintChecklist {...checklist} />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={dontShow}
+              onChange={(event) => onDontShowChange(event.target.checked)}
+            />
+            Don&rsquo;t show this again
+          </label>
+        </>
+      )}
+      <div className="confirm-dialog-actions">
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        {firstBlocked !== undefined && (
+          <button type="button" onClick={() => onJumpToRow(firstBlocked)}>
+            Go to row {firstBlocked + 1}
+          </button>
+        )}
+        {go && (
+          <button type="button" className="primary" onClick={onGo}>
+            {go}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

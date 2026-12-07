@@ -86,12 +86,12 @@ export function rowList(rows: readonly number[], shown = 4): string {
 
 const labels = (n: number) => (n === 1 ? "1 label" : `${n} labels`);
 
-/** Headline for the blocking rows, e.g. "2 of 10 records won't print: their barcode won't encode." */
+/** Headline for the blocking rows, e.g. "2 of 10 records won’t print: their barcode won’t encode." */
 export function blockingSummary(problems: RunProblems): string | null {
   const rows = problems.blockedRows.length;
   if (rows === 0) return null;
-  if (problems.total === 1) return "This record won't print: its barcode won't encode.";
-  return `${rows} of ${problems.total} records won't print: ${rows === 1 ? "its" : "their"} barcode won't encode.`;
+  if (problems.total === 1) return "This record won’t print: its barcode won’t encode.";
+  return `${rows} of ${problems.total} records won’t print: ${rows === 1 ? "its" : "their"} barcode won’t encode.`;
 }
 
 /** Headline for the soft problems, e.g. "3 of 10 records may not print as intended." */
@@ -133,5 +133,23 @@ export function skippedNote(problems: RunProblems): string | null {
 export function skippedReport(problems: RunProblems): string {
   if (problems.blockedRows.length === 0) return "";
   const rows = rowList(problems.blockedRows);
-  return ` Skipped ${rows} (barcode won't encode).`;
+  return ` Skipped ${rows} (barcode won’t encode).`;
+}
+
+/**
+ * The part of `problems` that concerns `rows` -- a run of fewer records than
+ * the dataset, like "Print this record only" -- keeping each problem's
+ * dataset row, so the list still says "Row 7" and its link still lands there.
+ */
+export function onlyRows(problems: RunProblems, rows: readonly number[]): RunProblems {
+  const keep = new Set(rows);
+  const blocking = problems.blocking.filter((p) => keep.has(p.row));
+  const blocked = new Set(blocking.map((p) => p.row));
+  return {
+    total: rows.length,
+    blocking,
+    soft: problems.soft.filter((p) => keep.has(p.row)),
+    blockedRows: problems.blockedRows.filter((row) => keep.has(row)),
+    validRows: rows.filter((row) => !blocked.has(row)),
+  };
 }

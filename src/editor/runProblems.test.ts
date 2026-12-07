@@ -10,6 +10,7 @@ import {
 import {
   blockingSummary,
   hasProblems,
+  onlyRows,
   rowList,
   runGoLabel,
   runProblems,
@@ -47,7 +48,7 @@ describe("runProblems", () => {
     expect(p.blockedRows).toEqual([2, 3]);
     expect(p.validRows).toEqual([0, 1]);
     expect(hasProblems(p)).toBe(true);
-    expect(blockingSummary(p)).toBe("2 of 4 records won't print: their barcode won't encode.");
+    expect(blockingSummary(p)).toBe("2 of 4 records won’t print: their barcode won’t encode.");
     expect(softSummary(p)).toBe("2 of 4 records may not print as intended.");
   });
 
@@ -56,7 +57,7 @@ describe("runProblems", () => {
     expect(runGoLabel(p, "Export")).toBe("Export the 2 valid labels");
     expect(runGoLabel(p, "Print")).toBe("Print the 2 valid labels");
     expect(skippedNote(p)).toBe("Skips rows 3 and 4, so 2 labels instead of 4.");
-    expect(skippedReport(p)).toBe(" Skipped rows 3 and 4 (barcode won't encode).");
+    expect(skippedReport(p)).toBe(" Skipped rows 3 and 4 (barcode won’t encode).");
     expect(validRecords(data, p).records).toEqual([data.records[0], data.records[1]]);
   });
 
@@ -64,7 +65,7 @@ describe("runProblems", () => {
     const p = runProblems(doc(), { ...data, records: [data.records[2]!] });
     expect(runGoLabel(p, "Print")).toBeNull();
     expect(skippedNote(p)).toBeNull();
-    expect(blockingSummary(p)).toBe("This record won't print: its barcode won't encode.");
+    expect(blockingSummary(p)).toBe("This record won’t print: its barcode won’t encode.");
   });
 
   it("asks 'anyway' for soft problems only, and plainly for none", () => {
@@ -88,5 +89,21 @@ describe("rowList", () => {
     expect(rowList([2, 6])).toBe("rows 3 and 7");
     expect(rowList([0, 1, 2, 3, 4])).toBe("rows 1, 2, 3, 4 and 5");
     expect(rowList([0, 1, 2, 3, 4, 5, 6])).toBe("rows 1, 2, 3, 4 and 3 more");
+  });
+});
+
+describe("onlyRows", () => {
+  it("keeps the problems of the rows in the run, by their dataset rows", () => {
+    const p = onlyRows(runProblems(doc(), data), [3]);
+    expect(p.total).toBe(1);
+    expect(p.blocking.map((x) => x.row)).toEqual([3]);
+    expect(p.soft.map((x) => x.row)).toEqual([3]);
+    expect(p.blockedRows).toEqual([3]);
+    expect(p.validRows).toEqual([]);
+    expect(blockingSummary(p)).toBe("This record won’t print: its barcode won’t encode.");
+
+    const fine = onlyRows(runProblems(doc(), data), [0, 1]);
+    expect(fine.validRows).toEqual([0, 1]);
+    expect(fine.blocking).toEqual([]);
   });
 });

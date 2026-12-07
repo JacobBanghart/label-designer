@@ -8,18 +8,14 @@ import {
   type LabelDocument,
 } from "../core/document.ts";
 import { documentGeometry, formatDimensions } from "../core/label.ts";
-import { getTransport, printAll } from "../core/transport.ts";
+import { getTransport } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createBlankLike, nextId } from "../editor/operations.ts";
 import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
-import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
+import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
-import {
-  getGrantedDevice,
-  isWebUsbSupported,
-  watchGrantedDevice,
-} from "../transports/webusb/index.ts";
+import { isWebUsbSupported, watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { parseLabelFile } from "../storage/local.ts";
@@ -68,7 +64,6 @@ import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
-import { RecordWarnings, recordWarnings } from "./RecordWarnings.tsx";
 import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
@@ -77,14 +72,7 @@ import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
 import { SizePicker } from "./SizePicker.tsx";
-import {
-  needsPrintConfirm,
-  printButtonLabel,
-  printConfirm,
-  printedMessage,
-  printTotal,
-  renderingMessage,
-} from "./printMessages.ts";
+import { printButtonLabel } from "./printMessages.ts";
 import { placeAt, placeFree, placeFreeShrinking } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
@@ -108,6 +96,7 @@ import { enlargeHint, nothingSelectedHint } from "./pointerCopy.ts";
 import { PrintTips } from "./PrintTips.tsx";
 import { PrintGuide } from "./PrintGuide.tsx";
 import { usePrintReminder } from "./PrintReminder.tsx";
+import { usePrintFlow } from "./PrintFlow.tsx";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
@@ -710,119 +699,24 @@ export function App() {
     [dispatch, doc, restoreDeleted, showLibrary, toast.show],
   );
 
-  const handlePrint = useCallback(
-    async (only?: "current") => {
-      // Prefer the direct connection when there is one: it skips the dialog, the
-      // OS driver, and every layer that has caused a printing bug here.
-      const transport = getTransport(directUsb ? "webusb" : "pdf");
-      if (!transport) {
-        showStatus("error", "No print transport registered.");
-        return;
-      }
-      /*
-       * A merge run prints every record; without one, just the label on screen.
-       *
-       * Records that cannot produce a valid barcode are refused up front rather
-       * than skipped quietly. Half a run of labels, with gaps nobody noticed, is
-       * worse than not starting.
-       */
-      const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
-      // "Print this record only" runs the merge for the previewed record alone.
-      const current = dataset.records[recordIndexSafe];
-      const records = !merging ? [] : only === "current" && current ? [current] : dataset.records;
-      // One label -- the screen's, or the previewed record's -- gets the
-      // preflight message, which can select the bad barcode.
-      if (records.length <= 1 && !preflight.check(resolvedDoc, "Not printed")) return;
-      const problems = merging ? validateDataset(doc, { ...dataset, records }) : [];
-      if (problems.length > 0) {
-        const rows = new Set(problems.map((p) => p.row));
-        showStatus(
-          "error",
-          records.length === 1
-            ? "Not printing: this record has a barcode that will not encode. See the Data tab."
-            : `Not printing: ${rows.size} of ${records.length} records have a barcode that will not encode. See the Data tab.`,
-        );
-        setSidebarTab("data");
-        return;
-      }
-      // Blank or cut-off bound text prints, but is asked about first -- in
-      // whichever dialog this print shows, even a run too small to confirm.
-      const warnings = merging ? recordWarnings(doc, { ...dataset, records }) : [];
-      let closeQuestion = () => confirm.answer(false);
-      const warningList = warnings.length > 0 && (
-        <RecordWarnings
-          problems={warnings}
-          total={records.length}
-          onJumpToRow={(row) => {
-            closeQuestion();
-            setRecordIndex(only === "current" ? recordIndexSafe : row);
-            setSidebarTab("data");
-          }}
-        />
-      );
-      // A big run cannot be taken back once it is on the roll: say how many
-      // first. Small ones do not ask -- the button has already said the count.
-      const run = { records: Math.max(1, records.length), copies };
-      const asking = needsPrintConfirm(run) || Boolean(warningList);
-      const question = !asking
-        ? null
-        : printTotal(run) > 1
-          ? printConfirm(run)
-          : { title: "Print this record?", detail: undefined, confirm: "Print" };
-      const confirmLabel = (label: string) => (warningList ? `${label} anyway` : label);
-      if (!directUsb && printReminder.due()) {
-        // The dialog's settings, before the dialog: once, doubling as the confirm.
-        closeQuestion = printReminder.cancel;
-        const ok = await printReminder.ask({
-          title: question?.title ?? "Before the print dialog opens",
-          detail: question?.detail,
-          body: warningList || undefined,
-          confirmLabel: question ? confirmLabel(question.confirm) : "Open print dialog",
-          checklist: { ...printGuide, route: "dialog" },
-        });
-        if (!ok) return;
-      } else if (question) {
-        const ok = await confirm.ask({
-          title: question.title,
-          detail: question.detail,
-          body: warningList || undefined,
-          confirmLabel: confirmLabel(question.confirm),
-        });
-        if (!ok) return;
-      }
-
-      showStatus("info", renderingMessage(run), { sticky: true });
-      try {
-        const docs = records.length ? records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
-        const rasters = [];
-        for (const each of docs) rasters.push(await rasterizeDocument(each));
-
-        const result = await printAll(transport, rasters, { copies });
-        const printer = directUsb ? (await getGrantedDevice())?.productName : null;
-        if (result.ok)
-          showStatus("success", printedMessage({ usb: directUsb, printerName: printer }, run));
-        else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
-      } catch (err) {
-        showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
-      }
+  // Print, with its confirmation: the run's and the label's problems, and the checklist.
+  const printFlow = usePrintFlow({
+    doc,
+    resolvedDoc,
+    dataset,
+    recordIndex: recordIndexSafe,
+    copies,
+    directUsb,
+    printGuide,
+    reminder: printReminder,
+    dispatch,
+    showStatus,
+    onJumpToRow: (row) => {
+      setRecordIndex(row);
+      setSidebarTab("data");
     },
-    [
-      doc,
-      resolvedDoc,
-      dataset,
-      recordIndexSafe,
-      copies,
-      directUsb,
-      printGuide,
-      showStatus,
-      preflight.check,
-      confirm.ask,
-      confirm.answer,
-      printReminder.ask,
-      printReminder.due,
-      printReminder.cancel,
-    ],
-  );
+  });
+  const handlePrint = printFlow.print;
 
   /** Export formats: the toolbar's Export menu, and the phone's More sheet. */
   const exportActions: ExportAction[] = [
@@ -1581,7 +1475,7 @@ export function App() {
       )}
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
-      {printReminder.dialog}
+      {printFlow.dialog}
       {pdfPicker.dialog}
     </div>
   );
