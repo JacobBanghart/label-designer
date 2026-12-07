@@ -293,42 +293,57 @@ export function reorderElement(
  * Change label size, scaling the design uniformly to fit and centring it.
  *
  * Without rescaling, switching a 4x6 design to 2x1 would leave every element
- * off-canvas. The scale is the SAME on both axes -- the largest that fits the
- * old label inside the new one -- because stretching each axis to its own
- * ratio turned circles into ovals, squashed logos, and shrank text boxes more
- * than their type, so names that fitted were suddenly cut off. Whatever room
- * is left over on the other axis is shared equally either side.
+ * off-canvas. See scaleElementsToFit for how.
  */
 export function setLabelSize(doc: LabelDocument, sizeId: LabelSizeId): LabelDocument {
   if (sizeId === doc.sizeId) return doc;
   const from = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   const to = resolveGeometry(sizeId, doc.orientation, doc.dpi);
+  return { ...doc, sizeId, elements: scaleElementsToFit(doc.elements, from, to) };
+}
+
+interface Extent {
+  widthPx: number;
+  heightPx: number;
+}
+
+/**
+ * Elements laid out on a label of size `from`, scaled to fit one of size `to`.
+ *
+ * The scale is the SAME on both axes -- the largest that fits the old label
+ * inside the new one -- because stretching each axis by its own ratio turned
+ * circles into ovals, squashed logos, and shrank text boxes more than their
+ * type, so names that fitted were suddenly cut off. The room left over on the
+ * other axis is shared equally either side, centring the design. Works in
+ * device pixels only, so a change of DPI is just another scale.
+ */
+export function scaleElementsToFit(
+  elements: readonly Element[],
+  from: Extent,
+  to: Extent,
+): Element[] {
   const scale = Math.min(to.widthPx / from.widthPx, to.heightPx / from.heightPx);
   const offsetX = (to.widthPx - from.widthPx * scale) / 2;
   const offsetY = (to.heightPx - from.heightPx * scale) / 2;
 
-  return {
-    ...doc,
-    sizeId,
-    elements: doc.elements.map((el) => {
-      const scaled = {
-        ...el,
-        x: Math.round(el.x * scale + offsetX),
-        y: Math.round(el.y * scale + offsetY),
-        widthPx: Math.round(el.widthPx * scale),
-        heightPx: Math.round(el.heightPx * scale),
-      };
-      // Font size and stroke width are thicknesses, not extents. Floor them
-      // so they survive 1-bit thresholding after a big downscale.
-      if (el.kind === "text") {
-        return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scale)) };
-      }
-      if (isShapeElement(el)) {
-        return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scale)) };
-      }
-      return scaled;
-    }),
-  };
+  return elements.map((el) => {
+    const scaled = {
+      ...el,
+      x: Math.round(el.x * scale + offsetX),
+      y: Math.round(el.y * scale + offsetY),
+      widthPx: Math.round(el.widthPx * scale),
+      heightPx: Math.round(el.heightPx * scale),
+    };
+    // Font size and stroke width are thicknesses, not extents. Floor them so
+    // they survive 1-bit thresholding after a big downscale.
+    if (el.kind === "text") {
+      return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scale)) };
+    }
+    if (isShapeElement(el)) {
+      return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scale)) };
+    }
+    return scaled;
+  });
 }
 
 /**
