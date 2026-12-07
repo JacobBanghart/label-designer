@@ -54,6 +54,7 @@ import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
+import { Modal } from "./Modal.tsx";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
@@ -955,34 +956,31 @@ export function App() {
       </div>
 
       {previewExpanded && (
-        <div
-          className="preview-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Printer output, full size"
-          onClick={() => setPreviewExpanded(false)}
+        <Modal
+          title={
+            <>
+              Printer output &mdash; {geometry.widthPx} &times; {geometry.heightPx} px @ {doc.dpi}{" "}
+              DPI
+            </>
+          }
+          onClose={() => setPreviewExpanded(false)}
         >
-          <div className="preview-modal-inner" onClick={(event) => event.stopPropagation()}>
-            <header>
-              <h2>
-                Printer output &mdash; {geometry.widthPx} &times; {geometry.heightPx} px @ {doc.dpi}{" "}
-                DPI
-              </h2>
-              <button type="button" onClick={() => setPreviewExpanded(false)}>
-                Close
-              </button>
-            </header>
-            <p className="hint">
-              Exactly the pixels that get burned. Set the print dialog to &ldquo;Actual size&rdquo;
-              or output will be rescaled.
-            </p>
-            {/* Rendered at 1:1 device pixels, which is the only honest way to
-                judge 1-bit output; the container scrolls rather than scaling. */}
-            <div className="preview-modal-scroll">
-              <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
-            </div>
+          <p className="hint">
+            Exactly the pixels that get burned. Set the print dialog to &ldquo;Actual size&rdquo; or
+            output will be rescaled.
+          </p>
+          {/* Rendered at 1:1 device pixels, which is the only honest way to
+              judge 1-bit output; the container scrolls rather than scaling.
+              Focusable so it can be scrolled from the keyboard. */}
+          <div
+            className="preview-modal-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Full-size printer output"
+          >
+            <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

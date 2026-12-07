@@ -880,3 +880,20 @@ input[type="number"] {
 .badge {
   font-size: 13px;
 }
+
+/* ---- dialogs ---- */
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.preview-modal-inner {
+  overflow: auto;
+}
+
+.preview-modal-inner:focus {
+  outline: none;
+}
