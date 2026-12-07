@@ -122,8 +122,7 @@ docker compose -f deploy/docker-compose.yml up -d
 ### Kubernetes
 
 `deploy/kubernetes/label-designer.yaml` has a Namespace, Deployment,
-Service, Traefik `IngressRoute`, and cert-manager `Certificate`, modeled on
-a working deployment. Point `image:` at wherever you publish the
+Service, Traefik `IngressRoute`, and cert-manager `Certificate`. Point `image:` at wherever you publish the
 image built from the repo-root `Dockerfile`, and adjust the hostname/issuer
 to your own ingress setup.
 

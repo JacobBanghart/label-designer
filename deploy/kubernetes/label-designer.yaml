@@ -1,7 +1,6 @@
-#
-# Label Designer is stateless (client-side only, no PVC, no secrets) --
-# same shape as excalidraw: Namespace, Deployment, Service, IngressRoute,
-# cert-manager Certificate.
+# Label Designer is stateless (client-side only, no PVC, no secrets):
+# Namespace, Deployment, Service, Traefik IngressRoute, cert-manager
+# Certificate.
 #
 # Update `image:` below to wherever you publish the image built from the
 # repo root Dockerfile (e.g. a GHCR tag); this file does not build it.
@@ -70,8 +69,8 @@ metadata:
   name: label-designer
   namespace: label-designer
   annotations:
-    # See excalidraw.yaml for why this is excluded from external-dns: public
-    # DNS cutover is a single router-level event, not per-app.
+    # Excluded from external-dns; drop this if you want it to publish the
+    # record for you.
     external-dns.alpha.kubernetes.io/exclude: "true"
 spec:
   entryPoints:
