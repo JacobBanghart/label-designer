@@ -51,12 +51,12 @@ no accounts. Full plan lives in the Obsidian vault at
 Kept as a map of where things live. The strict ownership below mattered when
 several agents worked at once; it is now guidance, not a fence.
 
-| Module              | Directory                                              |
-| ------------------- | ------------------------------------------------------ |
-| Rasterizer          | `src/raster/**`                                        |
-| PDF transport       | `src/transports/pdf/**`                                |
-| Editor, UI, storage | `src/editor/**`, `src/ui/**`, `src/storage/**` (trunk) |
-| Deploy              | `Dockerfile`, `deploy/**`, `README.md`                 |
+| Module              | Directory                                                                   |
+| ------------------- | --------------------------------------------------------------------------- |
+| Rasterizer          | `src/raster/**`                                                             |
+| PDF transport       | `src/transports/pdf/**`                                                     |
+| Editor, UI, storage | `src/editor/**`, `src/ui/**`, `src/storage/**` (trunk)                      |
+| Deploy              | `Dockerfile`, `deploy/**`, `wrangler.jsonc`, `public/_headers`, `README.md` |
 
 Dependencies still need a deliberate decision: this ships as a single
 self-hosted bundle, so prefer implementing a bounded, well-specified thing in

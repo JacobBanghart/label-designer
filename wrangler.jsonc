@@ -1,0 +1,18 @@
+// Hosting on Cloudflare Workers static assets: the app is a static bundle,
+// so there is no Worker script, only the Vite build in ./dist.
+// Headers (CSP, caching) live in public/_headers, which Vite copies into dist.
+// Deployed by .github/workflows/publish.yml on every push to main.
+{
+  "name": "label-designer",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Any path that isn't a real file serves index.html, so page refreshes and
+    // deep links keep working.
+    "not_found_handling": "single-page-application",
+  },
+  "routes": [{ "pattern": "labels.jacobbanghart.com", "custom_domain": true }],
+  // Served only on the custom domain: no second public URL on workers.dev.
+  "workers_dev": false,
+  "preview_urls": false,
+}

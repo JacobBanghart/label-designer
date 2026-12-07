@@ -101,6 +101,27 @@ accumulates rounding drift.
 
 ## Self-hosting
 
+The build is a static bundle, so anything that serves files works. Whatever
+you use, carry over the security headers (including the CSP), serve `.mjs` as
+JavaScript (pdf.js loads its worker as a module), cache `/assets/` forever and
+revalidate `index.html`. Both setups below already do.
+
+### Cloudflare Workers
+
+The public instance runs on Cloudflare Workers static assets. `wrangler.jsonc`
+serves `dist/` with a single-page-app fallback, and `public/_headers` (copied
+into `dist/` by the build) sets the headers. To run your own copy, change the
+custom-domain route in `wrangler.jsonc` to your hostname (or remove `routes` and
+set `workers_dev` to `true`), then:
+
+```sh
+vp build
+npx wrangler deploy
+```
+
+CI does the same on every push to `main`, with a `CLOUDFLARE_API_TOKEN` that
+may edit Workers scripts and Workers routes, plus `CLOUDFLARE_ACCOUNT_ID`.
+
 ### Docker
 
 ```sh

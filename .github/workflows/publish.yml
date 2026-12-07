@@ -1,8 +1,10 @@
-name: Publish container image
+name: Test, deploy, and publish
 
-# Built here rather than pushed from a workstation so the image is reproducible
-# and traceable to a commit -- which matters for something other people are
-# invited to self-host.
+# Every push to main is checked and tested, then deployed to Cloudflare Workers
+# (the hosted copy) and published as a container image (for self-hosting).
+# The image is built here rather than pushed from a workstation so it is
+# reproducible and traceable to a commit -- which matters for something other
+# people are invited to self-host.
 on:
   push:
     branches: [main]
@@ -35,6 +37,39 @@ jobs:
 
       - name: Run tests
         run: node node_modules/vite-plus/bin/vp test --run
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Never run two deploys at once; a newer push supersedes a queued one.
+    concurrency:
+      group: deploy-cloudflare
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: bun install --frozen-lockfile --ignore-scripts
+
+      - run: node node_modules/vite-plus/bin/vp build
+
+      # Static assets only, configured in wrangler.jsonc. Wrangler is pinned
+      # here rather than added as a dependency: it is a deploy tool, not part
+      # of the app. The token can deploy Workers and manage Workers routes on
+      # the app's zone, nothing else.
+      - name: Deploy to Cloudflare Workers
+        run: bunx wrangler@4.168.0 deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   publish:
     needs: test
