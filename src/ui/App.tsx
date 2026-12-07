@@ -56,7 +56,7 @@ import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
-import { describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
+import { addVariables, describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
@@ -90,6 +90,7 @@ import { tablistKeyDown } from "./tabKeys.ts";
 import { PrintTips } from "./PrintTips.tsx";
 import { PrintGuide } from "./PrintGuide.tsx";
 import { usePrintReminder } from "./PrintReminder.tsx";
+import { useDatasetUndo } from "./useDatasetUndo.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -316,30 +317,15 @@ export function App() {
   const flushAutosave = useAutosave(doc, persist, onSaveResult);
   useSaveShortcut(flushAutosave, saveStatus.flash);
 
-  /**
-   * Replace the open label's data wholesale, with an Undo that puts back what
-   * was there -- on that label, even if another has been opened since.
-   */
-  const replaceDataset = useCallback(
-    (next: Dataset, message: string) => {
-      const docId = doc.id;
-      const previous = dataset;
-      const previousIndex = recordIndex;
-      setDataset(next);
-      toast.show({
-        message,
-        action: {
-          label: "Undo",
-          run: () => {
-            if (docRef.current.id !== docId) return saveDataset(docId, previous);
-            setDataset(previous);
-            setRecordIndex(previousIndex);
-          },
-        },
-      });
-    },
-    [dataset, doc.id, recordIndex, toast.show],
-  );
+  /** Replace the open label's data, with an Undo in the notice. */
+  const replaceDataset = useDatasetUndo({
+    docId: doc.id,
+    dataset,
+    recordIndex,
+    setDataset,
+    setRecordIndex,
+    toast,
+  });
 
   /**
    * Load a CSV as the open label's merge data. The one path for a CSV dropped
@@ -359,7 +345,9 @@ export function App() {
         clearStatus();
         replaceDataset(
           result.dataset,
-          `${summary} It replaced the previous ${dataset.records.length} ${dataset.records.length === 1 ? "record" : "records"}.`,
+          dataset.records.length > 0
+            ? `${summary} It replaced the previous ${dataset.records.length} ${dataset.records.length === 1 ? "record" : "records"}.`
+            : summary,
         );
       } else {
         setDataset(result.dataset);
@@ -1098,8 +1086,8 @@ export function App() {
             <EmptyState
               doc={doc}
               dispatch={dispatch}
-              onVariables={(names) =>
-                setDataset((prev) => ({ ...prev, names: [...new Set([...prev.names, ...names])] }))
+              onVariables={(names, sample) =>
+                setDataset((prev) => addVariables(prev, names, sample))
               }
               onImportFiles={importImages}
             />
@@ -1256,6 +1244,7 @@ export function App() {
                 onDatasetReplace={replaceDataset}
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
+                onShowDesign={() => setSidebarTab("design")}
               />
             ) : sidebarTab === "design" ? (
               <>

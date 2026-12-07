@@ -1034,17 +1034,6 @@ input[type="number"] {
   border-color: #e5c9c6;
 }
 
-.record-undo {
-  margin: 0.4rem 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.record-undo button {
-  padding: 2px 10px;
-  font-size: 12px;
-}
-
 /* ==========================================================================
  * Lane: status, preview and fidelity
  * ========================================================================== */
@@ -1877,4 +1866,30 @@ label.check {
   margin-bottom: 4px;
   font-size: 12px;
   color: var(--muted);
+}
+
+/* ---- Data tab ---- */
+
+.bind-hint button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
+
+.record-empty {
+  margin-top: 12px;
+}
+
+.record-empty .hint {
+  margin: 0 0 6px;
+}
+
+/* "Data (20)" wrapped onto two lines; the tab strip stays one row. */
+.sidebar-tabs button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
