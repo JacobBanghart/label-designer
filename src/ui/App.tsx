@@ -57,6 +57,7 @@ import { useStatus } from "./status.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
+import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
@@ -85,16 +86,8 @@ const TOOL_KEYS: Record<string, Tool> = {
   p: "freehand",
 };
 
-/** Keep zoom steps tidy so the readout does not show 63.7%. */
-function roundZoom(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
 /** Used for the first paint, before the ResizeObserver has measured. */
 const FALLBACK_SCALE = 0.4;
-
-/** Never fit smaller than this, however small the panel. */
-const MIN_FIT_SCALE = 0.05;
 
 export function App() {
   /*
@@ -126,6 +119,16 @@ export function App() {
   const [zoom, setZoom] = useState<number | "fit">("fit");
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  // A zoom chosen for one label is wrong for another, or for this one at a new
+  // size: a 4x6 opened at a 2x1's 270% overflows the view. Back to Fit.
+  const viewKey = `${doc.id}|${doc.sizeId}|${doc.orientation}`;
+  const viewKeyRef = useRef(viewKey);
+  useEffect(() => {
+    if (viewKeyRef.current === viewKey) return;
+    viewKeyRef.current = viewKey;
+    setZoom("fit");
+    setPan({ x: 0, y: 0 });
+  }, [viewKey]);
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
 
   /*
@@ -310,17 +313,11 @@ export function App() {
    * no events at all, and any fixed padding is an arbitrary guess about how far
    * outside a gesture might go. The whole panel is the drawable area.
    */
-  const fitScale = Math.max(
-    // A panel narrower than the margin would otherwise give a zero or negative
-    // scale, which flips or collapses the whole canvas.
-    MIN_FIT_SCALE,
-    Math.min(
-      1,
-      stageSize.width > 0 ? (stageSize.width - FIT_MARGIN_PX) / geometry.widthPx : FALLBACK_SCALE,
-      stageSize.height > 0
-        ? (stageSize.height - FIT_MARGIN_PX) / geometry.heightPx
-        : FALLBACK_SCALE,
-    ),
+  const fitScale = fitScaleFor(
+    stageSize,
+    { width: geometry.widthPx, height: geometry.heightPx },
+    FIT_MARGIN_PX,
+    FALLBACK_SCALE,
   );
 
   const scale = zoom === "fit" ? fitScale : zoom;
@@ -737,37 +734,35 @@ export function App() {
               type="button"
               // Functional update: clicking quickly otherwise reads the same
               // rendered scale each time and several clicks collapse into one.
-              onClick={() =>
-                setZoom((prev) =>
-                  Math.max(0.1, roundZoom((prev === "fit" ? fitScale : prev) / 1.25)),
-                )
-              }
+              onClick={() => setZoom((prev) => zoomOut(prev === "fit" ? fitScale : prev))}
               title="Zoom out"
               aria-label="Zoom out"
             >
               &minus;
             </button>
+            <output className="zoom-value" aria-label="Zoom level">
+              {zoomLabel(scale)}
+            </output>
             <button
               type="button"
-              className="zoom-value"
+              onClick={() => setZoom((prev) => zoomIn(prev === "fit" ? fitScale : prev))}
+              title="Zoom in"
+              aria-label="Zoom in"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={zoom === "fit" ? "zoom-fit active" : "zoom-fit"}
+              aria-pressed={zoom === "fit"}
               onClick={() => {
                 setZoom("fit");
                 // Fit doubles as "I have panned somewhere and lost the label".
                 setPan({ x: 0, y: 0 });
               }}
-              title="Fit the label, and recentre it"
+              title="Fit the label to the window, and recentre it"
             >
-              {zoom === "fit" ? "Fit" : `${Math.round(scale * 100)}%`}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setZoom((prev) => Math.min(8, roundZoom((prev === "fit" ? fitScale : prev) * 1.25)))
-              }
-              title="Zoom in"
-              aria-label="Zoom in"
-            >
-              +
+              Fit
             </button>
           </div>
 

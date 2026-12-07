@@ -958,3 +958,24 @@ input[type="number"] {
 .zoom-controls .mono-toggle.active:hover {
   background: #4338ca;
 }
+
+/* ---- zoom readout and Fit ---- */
+
+.zoom-controls output.zoom-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-controls .zoom-fit {
+  margin-left: 3px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 5px 5px 0;
+}
+
+.zoom-controls .zoom-fit.active {
+  color: var(--accent);
+  font-weight: 600;
+}
