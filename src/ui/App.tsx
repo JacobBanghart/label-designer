@@ -915,6 +915,7 @@ export function App() {
             )}
             {status && <p className="status">{status}</p>}
             {saveError && <p className="error">{saveError}</p>}
+            <Toast toast={toast.toast} dismiss={toast.dismiss} />
           </div>
         </main>
 
@@ -1127,7 +1128,6 @@ export function App() {
           </div>
         </div>
       )}
-      <Toast toast={toast.toast} dismiss={toast.dismiss} />
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
     </div>
   );

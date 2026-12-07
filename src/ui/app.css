@@ -844,19 +844,12 @@ input[type="number"] {
  * -------------------------------------------------------------------------- */
 
 /*
- * The undo notice. Fixed to the viewport rather than the stage so it reads as
- * app-wide and stays put whichever panel triggered it. The region itself is
- * empty and click-through; only the notice takes pointer events.
+ * The undo notice. The region is placed by its host: the app puts it at the
+ * foot of the stage's message column, so it stacks with the other messages
+ * there instead of covering them.
  */
 .toast-region {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 50;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  pointer-events: none;
+  max-width: 100%;
 }
 
 .toast {
@@ -952,4 +945,20 @@ input[type="number"] {
 .save-indicator.flash {
   color: var(--accent);
   font-weight: 600;
+}
+
+/*
+ * On a phone the stage is narrow enough that the centred message column
+ * (left: 50%, so only half the stage to grow into) squeezed the undo notice to
+ * a couple of words per line, on top of the zoom controls. Span the stage
+ * instead, and sit above the controls.
+ */
+@media (max-width: 720px) {
+  .stage-messages {
+    left: 12px;
+    right: 12px;
+    bottom: 56px;
+    transform: none;
+    max-width: none;
+  }
 }

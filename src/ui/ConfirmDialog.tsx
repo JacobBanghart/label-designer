@@ -6,7 +6,9 @@
  * printer.
  *
  * Built on <dialog> with showModal(), which gives focus containment, Escape to
- * cancel and an inert background for free.
+ * cancel and an inert background for free. Focus starts on Cancel, the first
+ * button: these questions guard against an accidental go, so a stray Enter
+ * should not be the thing that answers yes.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -87,7 +89,7 @@ export function ConfirmDialog({ pending, answer }: Pick<ConfirmController, "pend
             <button type="button" onClick={() => answer(false)}>
               {pending.cancelLabel ?? "Cancel"}
             </button>
-            <button type="button" className="primary" autoFocus onClick={() => answer(true)}>
+            <button type="button" className="primary" onClick={() => answer(true)}>
               {pending.confirmLabel}
             </button>
           </div>

@@ -73,7 +73,7 @@ export function PreflightWarning({
       <button type="button" onClick={() => onSelect(problems.map((p) => p.elementId))}>
         {many ? "Select them" : "Select it"}
       </button>
-      <button type="button" aria-label="Dismiss" onClick={onDismiss}>
+      <button type="button" aria-label="Dismiss barcode warning" onClick={onDismiss}>
         ×
       </button>
     </div>
