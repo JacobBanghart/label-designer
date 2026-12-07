@@ -3138,3 +3138,21 @@ dialog.more-sheet::backdrop {
     scroll-padding-top: 96px;
   }
 }
+
+/*
+ * A label row with Move up / Move down: in the narrow tablet sidebar the
+ * three buttons left the label's name a sliver, so they wrap under it there,
+ * kept to the right. A phone's full-width sheet keeps them on the row.
+ */
+.library-list li:has(> .move-buttons) {
+  flex-wrap: wrap;
+}
+
+.library-list li:has(> .move-buttons) > .open {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.library-list li > .move-buttons {
+  margin-left: auto;
+}
