@@ -177,7 +177,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
       <button
         type="button"
         className="danger"
-        onClick={() => dispatch({ type: "remove", id: element.id })}
+        onClick={() => dispatch({ type: "remove", ids: [element.id] })}
       >
         Delete element
       </button>

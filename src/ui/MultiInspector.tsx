@@ -81,9 +81,7 @@ export function MultiInspector({ elements, dispatch }: Props) {
       <div className="field-row">
         <button
           type="button"
-          onClick={() => {
-            for (const element of elements) dispatch({ type: "duplicate", id: element.id });
-          }}
+          onClick={() => dispatch({ type: "duplicate", ids: elements.map((el) => el.id) })}
         >
           Duplicate all
         </button>
@@ -92,9 +90,7 @@ export function MultiInspector({ elements, dispatch }: Props) {
       <button
         type="button"
         className="danger"
-        onClick={() => {
-          for (const element of elements) dispatch({ type: "remove", id: element.id });
-        }}
+        onClick={() => dispatch({ type: "remove", ids: elements.map((el) => el.id) })}
       >
         Delete {elements.length} elements
       </button>

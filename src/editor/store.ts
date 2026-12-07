@@ -48,7 +48,7 @@ export type EditorAction =
   | { type: "addShape"; kind: ShapeKind }
   | { type: "addElement"; element: Element }
   | { type: "update"; id: string; patch: Partial<Element>; transient?: boolean }
-  | { type: "remove"; id: string }
+  | { type: "remove"; ids: readonly string[] }
   | { type: "reorder"; id: string; direction: "forward" | "backward" }
   | { type: "setSize"; sizeId: LabelSizeId }
   | { type: "setOrientation"; orientation: Orientation }
@@ -59,13 +59,15 @@ export type EditorAction =
   | { type: "align"; edge: AlignEdge }
   | { type: "distribute"; axis: DistributeAxis }
   | { type: "clampIntoBounds"; ids: readonly string[] }
-  | { type: "duplicate"; id: string }
-  | { type: "nudge"; id: string; dx: number; dy: number }
+  // Selection-wide edits take every id at once so they are ONE undo step, not
+  // one per element.
+  | { type: "duplicate"; ids: readonly string[] }
+  | { type: "nudge"; ids: readonly string[]; dx: number; dy: number }
   | { type: "beginGesture" }
   | { type: "undo" }
   | { type: "redo" };
 
-function reducer(state: EditorState, action: EditorAction): EditorState {
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
   const doc = state.history.present;
 
   switch (action.type) {
@@ -105,11 +107,14 @@ function reducer(state: EditorState, action: EditorAction): EditorState {
       };
     }
 
-    case "remove":
+    case "remove": {
+      if (action.ids.length === 0) return state;
+      const next = action.ids.reduce(removeElement, doc);
       return {
-        history: push(state.history, removeElement(doc, action.id)),
-        selectedIds: state.selectedIds.filter((id) => id !== action.id),
+        history: push(state.history, next),
+        selectedIds: state.selectedIds.filter((id) => !action.ids.includes(id)),
       };
+    }
 
     case "reorder":
       return {
@@ -161,20 +166,33 @@ function reducer(state: EditorState, action: EditorAction): EditorState {
       };
 
     case "duplicate": {
-      const source = doc.elements.find((el) => el.id === action.id);
-      if (!source) return state;
-      // Offset slightly so the copy is visibly distinct from its original.
-      const copy = { ...source, id: nextId(source.kind), x: source.x + 16, y: source.y + 16 };
-      return { history: push(state.history, addElement(doc, copy)), selectedIds: [copy.id] };
+      // In paint order, so the copies stack the way the originals do.
+      const sources = doc.elements.filter((el) => action.ids.includes(el.id));
+      if (sources.length === 0) return state;
+      // Offset slightly so each copy is visibly distinct from its original.
+      const copies = sources.map((source) => ({
+        ...source,
+        id: nextId(source.kind),
+        x: source.x + 16,
+        y: source.y + 16,
+      }));
+      // The copies become the selection, so Ctrl+D then drag moves all of them.
+      return {
+        history: push(state.history, copies.reduce(addElement, doc)),
+        selectedIds: copies.map((copy) => copy.id),
+      };
     }
 
     case "nudge": {
-      const element = doc.elements.find((el) => el.id === action.id);
-      if (!element) return state;
-      const next = updateElement(doc, action.id, {
-        x: element.x + action.dx,
-        y: element.y + action.dy,
-      });
+      let next = doc;
+      for (const element of doc.elements) {
+        if (!action.ids.includes(element.id)) continue;
+        next = updateElement(next, element.id, {
+          x: element.x + action.dx,
+          y: element.y + action.dy,
+        });
+      }
+      if (next === doc) return state;
       return { ...state, history: push(state.history, next) };
     }
 
@@ -201,7 +219,7 @@ function stillPresent(doc: LabelDocument, ids: readonly string[]): readonly stri
 }
 
 export function useEditor(initial?: LabelDocument) {
-  const [state, dispatch] = useReducer(reducer, undefined, () => ({
+  const [state, dispatch] = useReducer(editorReducer, undefined, () => ({
     history: createHistory(initial ?? createDocument()),
     selectedIds: [],
   }));
@@ -246,7 +264,7 @@ export function useEditor(initial?: LabelDocument) {
           dispatch({ type: "selectMany", ids: doc.elements.map((el) => el.id) });
         } else if (key === "d" && selectedIds.length > 0) {
           event.preventDefault();
-          for (const id of selectedIds) dispatch({ type: "duplicate", id });
+          dispatch({ type: "duplicate", ids: selectedIds });
         }
         return;
       }
@@ -260,7 +278,7 @@ export function useEditor(initial?: LabelDocument) {
 
       if (key === "delete" || key === "backspace") {
         event.preventDefault();
-        for (const id of selectedIds) dispatch({ type: "remove", id });
+        dispatch({ type: "remove", ids: selectedIds });
         return;
       }
 
@@ -275,7 +293,7 @@ export function useEditor(initial?: LabelDocument) {
       const delta = deltas[key];
       if (delta) {
         event.preventDefault();
-        for (const id of selectedIds) dispatch({ type: "nudge", id, dx: delta[0], dy: delta[1] });
+        dispatch({ type: "nudge", ids: selectedIds, dx: delta[0], dy: delta[1] });
       }
     }
 
