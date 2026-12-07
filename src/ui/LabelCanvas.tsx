@@ -36,6 +36,10 @@ const SNAP_SCREEN_PX = 7;
  */
 export const FIT_MARGIN_PX = 48;
 
+/** Transformer handle size and rotate-handle distance, in screen pixels. */
+const HANDLE_SIZE_PX = 12;
+const ROTATE_HANDLE_OFFSET_PX = 28;
+
 /**
  * Angles the rotate handle snaps to.
  *
@@ -497,12 +501,14 @@ export function LabelCanvas({
             ref={transformerRef}
             rotateEnabled
             keepRatio={false}
-            // Handles are drawn in stage space, so counter-scale them to stay a
-            // usable size no matter how far the label is zoomed out.
-            anchorSize={10 / scale}
-            borderStrokeWidth={1 / scale}
-            anchorStrokeWidth={1 / scale}
-            rotateAnchorOffset={24 / scale}
+            // Konva draws the transformer in screen space -- it measures its
+            // nodes' absolute rects and ignores the parent's scale -- so these
+            // are screen pixels already. Dividing by the zoom here made handles
+            // 50 px slabs zoomed out and 1 px specks zoomed in.
+            anchorSize={HANDLE_SIZE_PX}
+            borderStrokeWidth={1}
+            anchorStrokeWidth={1}
+            rotateAnchorOffset={ROTATE_HANDLE_OFFSET_PX}
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
             rotationSnapTolerance={ROTATION_SNAP_TOLERANCE}
             boundBoxFunc={(oldBox, newBox) =>
