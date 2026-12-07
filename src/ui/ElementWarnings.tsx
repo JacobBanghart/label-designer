@@ -2,7 +2,10 @@
  * On-canvas flags for elements that will not print the way they look:
  *
  *   - text that does not fit its box (the cut-off part prints cut off too);
- *   - an image whose 1-bit result loses most of what the canvas shows.
+ *   - an image whose 1-bit result loses most of what the canvas shows;
+ *   - with the 1-bit view on, a barcode that won't encode: its own red hatch
+ *     is drawn by BarcodeNode beneath the 1-bit overlay, which hides it, so
+ *     it is drawn again here, above.
  *
  * Drawn above the artwork, like the out-of-bounds outline, with a short tag so
  * the problem is named where it is. The inspector says the same and offers
@@ -12,9 +15,10 @@
 import { useMemo } from "react";
 import { Group, Rect, Text } from "react-konva";
 
-import { isTextElement, type Element } from "../core/document.ts";
+import { isBarcodeElement, isTextElement, type Element } from "../core/document.ts";
 import { layoutText } from "../core/textLayout.ts";
 import { boundingBox } from "../editor/snapping.ts";
+import { barcodeFailure, InvalidBarcode } from "./BarcodeNode.tsx";
 import { measureContext } from "./textMeasure.ts";
 import { useInkLossIds } from "./useImageInk.ts";
 
@@ -54,9 +58,11 @@ interface Props {
   elements: readonly Element[];
   /** Screen pixels per label pixel, so outlines and tags stay a constant size. */
   scale: number;
+  /** Draw invalid barcodes' marking too: on when the 1-bit overlay hides it. */
+  invalidBarcodes?: boolean;
 }
 
-export function ElementWarnings({ elements, scale }: Props) {
+export function ElementWarnings({ elements, scale, invalidBarcodes = false }: Props) {
   const warnings = useElementWarnings(elements);
   const byId = new Map(elements.map((el) => [el.id, el]));
   const fontSize = 12 / scale;
@@ -64,6 +70,25 @@ export function ElementWarnings({ elements, scale }: Props) {
 
   return (
     <>
+      {invalidBarcodes &&
+        elements.filter(isBarcodeElement).map((el) => {
+          const reason = barcodeFailure(el);
+          if (!reason) return null;
+          // Placed exactly as ElementNode places the element: rotated about its centre.
+          return (
+            <Group
+              key={`barcode-${el.id}`}
+              x={el.x + el.widthPx / 2}
+              y={el.y + el.heightPx / 2}
+              offsetX={el.widthPx / 2}
+              offsetY={el.heightPx / 2}
+              rotation={el.rotation}
+              listening={false}
+            >
+              <InvalidBarcode widthPx={el.widthPx} heightPx={el.heightPx} reason={reason} />
+            </Group>
+          );
+        })}
       {warnings.map(({ id, message }) => {
         const el = byId.get(id);
         if (!el) return null;

@@ -26,6 +26,12 @@ interface Props {
   element: BarcodeElement;
 }
 
+/** Why `element` will print as nothing, or null when it lays out. */
+export function barcodeFailure(element: BarcodeElement): string | null {
+  const result = placeBarcode(element);
+  return result.ok ? null : result.error;
+}
+
 export function BarcodeNode({ element }: Props) {
   const { widthPx, heightPx } = element;
 
@@ -88,9 +94,10 @@ export function BarcodeNode({ element }: Props) {
  * This used to be a dashed outline over a 4% tint, which vanished over any
  * dark artwork behind it. The tag is opaque and the hatch is drawn at full
  * strength, so it reads over anything -- the user needs to know this box will
- * print blank before they run a batch.
+ * print blank before they run a batch. With the 1-bit view on, the overlay
+ * covers this, so ElementWarnings draws it again above the overlay.
  */
-function InvalidBarcode({
+export function InvalidBarcode({
   widthPx,
   heightPx,
   reason,

@@ -870,7 +870,11 @@ export function LabelCanvas({
               );
             })}
 
-          <ElementWarnings elements={doc.elements} scale={scale} />
+          <ElementWarnings
+            elements={doc.elements}
+            scale={scale}
+            invalidBarcodes={Boolean(monoImage)}
+          />
 
           {marquee && (
             <Rect
