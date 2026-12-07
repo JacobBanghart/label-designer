@@ -18,7 +18,9 @@ import type { LabelDocument } from "../core/document.ts";
 import type { MergeRecord } from "../core/merge.ts";
 import { sampleRecord } from "../editor/mergeData.ts";
 import type { EditorAction } from "../editor/store.ts";
-import { applyTemplate, TEMPLATES } from "../editor/templates.ts";
+import { applyTemplate, TEMPLATES, type LabelTemplate } from "../editor/templates.ts";
+import { asLabelTemplate, type UserTemplate } from "../storage/userTemplates.ts";
+import { elementCount, sizeDescription } from "./libraryModel.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -30,13 +32,31 @@ interface Props {
    */
   onVariables: (names: readonly string[], sample: MergeRecord) => void;
   onImportFiles: (files: FileList) => void | Promise<void>;
+  /** Templates the user saved (Labels menu → Save as template), listed first. */
+  userTemplates?: readonly UserTemplate[];
+  onDeleteTemplate?: (id: string) => void;
 }
 
-export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props) {
+export function EmptyState({
+  doc,
+  dispatch,
+  onVariables,
+  onImportFiles,
+  userTemplates = [],
+  onDeleteTemplate,
+}: Props) {
   const pdfRef = useRef<HTMLInputElement>(null);
   /** The label it was closed on; a different label shows it again. */
   const [closedFor, setClosedFor] = useState<string | null>(null);
   if (closedFor === doc.id) return null;
+
+  function use(template: LabelTemplate) {
+    const applied = applyTemplate(doc, template);
+    dispatch({ type: "replace", doc: applied });
+    if (template.variables.length) {
+      onVariables(template.variables, sampleRecord(applied, template.variables));
+    }
+  }
 
   return (
     <section className="empty-state" aria-labelledby="empty-state-title">
@@ -60,19 +80,38 @@ export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props)
       </ul>
 
       <h3>Start from a template</h3>
+      {userTemplates.length > 0 && (
+        <ul className="template-list user-templates" aria-label="Your templates">
+          {userTemplates.map((saved) => {
+            const template = asLabelTemplate(
+              saved,
+              `${sizeDescription(saved.doc)} · ${elementCount(saved.doc)}`,
+            );
+            return (
+              <li key={saved.id}>
+                <button type="button" className="template-pick" onClick={() => use(template)}>
+                  <span className="template-name">{template.name}</span>
+                  <span className="template-hint">Yours · {template.description}</span>
+                </button>
+                {onDeleteTemplate && (
+                  <button
+                    type="button"
+                    className="template-delete"
+                    aria-label={`Delete template “${template.name}”`}
+                    title="Delete template"
+                    onClick={() => onDeleteTemplate(saved.id)}
+                  >
+                    &times;
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="template-list">
         {TEMPLATES.map((template) => (
-          <button
-            key={template.id}
-            type="button"
-            onClick={() => {
-              const applied = applyTemplate(doc, template);
-              dispatch({ type: "replace", doc: applied });
-              if (template.variables.length) {
-                onVariables(template.variables, sampleRecord(applied, template.variables));
-              }
-            }}
-          >
+          <button key={template.id} type="button" onClick={() => use(template)}>
             <span className="template-name">{template.name}</span>
             <span className="template-hint">{template.description}</span>
           </button>

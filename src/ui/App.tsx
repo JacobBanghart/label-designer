@@ -93,6 +93,7 @@ import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { EmptyState } from "./EmptyState.tsx";
+import { useUserTemplates } from "./useUserTemplates.ts";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
@@ -209,6 +210,7 @@ export function App() {
     onEditStart: startEditing,
   });
   const toast = useToast();
+  const userTemplates = useUserTemplates(toast.show);
   const confirm = useConfirm();
   /** The open document, for an Undo pressed seconds after the action it undoes. */
   const docRef = useRef(doc);
@@ -881,6 +883,7 @@ export function App() {
           onOpen={handleOpen}
           onNew={handleNew}
           onDuplicate={handleDuplicate}
+          onSaveTemplate={() => userTemplates.save(doc)}
           onShowAll={() => showLibrary("list")}
         />
         <DocNameField name={doc.name} dispatch={dispatch} />
@@ -1186,6 +1189,8 @@ export function App() {
                 setDataset((prev) => addVariables(prev, names, sample))
               }
               onImportFiles={importImages}
+              userTemplates={userTemplates.templates}
+              onDeleteTemplate={userTemplates.remove}
             />
           )}
 
@@ -1576,6 +1581,7 @@ export function App() {
             onOpen: handleOpen,
             onNew: handleNew,
             onDuplicate: handleDuplicate,
+            onSaveTemplate: () => userTemplates.save(doc),
             onShowAll: () => showLibrary("list"),
           })}
           onImport={() => fileRef.current?.click()}

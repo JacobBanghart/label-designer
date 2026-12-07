@@ -2929,3 +2929,51 @@ dialog.more-sheet::backdrop {
   color: var(--muted);
   font-style: italic;
 }
+
+/* ---- the user's own templates, above the built-ins in the empty state ---- */
+.user-templates {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.user-templates li {
+  display: flex;
+  gap: 4px;
+}
+
+.template-list .template-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.template-list .template-delete {
+  flex: 0 0 auto;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.template-list .template-delete:hover {
+  color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  /* The built-ins are one row of three; the user's own are a row each. */
+  .user-templates {
+    flex-direction: column;
+  }
+
+  .user-templates .template-pick {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* Kept here, unlike the built-ins': it says which are yours. */
+  .user-templates .template-hint {
+    display: block;
+  }
+}
