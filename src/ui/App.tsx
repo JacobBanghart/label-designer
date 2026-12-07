@@ -79,6 +79,7 @@ import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 import { useViewKeys } from "./useViewKeys.ts";
 import { useStageDock } from "./useStageDock.ts";
+import { ToolIcon } from "./ToolIcon.tsx";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -736,16 +737,30 @@ export function App() {
         <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
 
         <div className="group history">
-          <button type="button" onClick={() => dispatch({ type: "undo" })} disabled={!canUndo}>
-            Undo
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "undo" })}
+            disabled={!canUndo}
+            title="Undo (Ctrl/Cmd+Z)"
+          >
+            <ToolIcon name="undo" />
+            <span className="tool-label">Undo</span>
           </button>
-          <button type="button" onClick={() => dispatch({ type: "redo" })} disabled={!canRedo}>
-            Redo
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "redo" })}
+            disabled={!canRedo}
+            title="Redo (Ctrl/Cmd+Shift+Z)"
+          >
+            <ToolIcon name="redo" />
+            <span className="tool-label">Redo</span>
           </button>
         </div>
 
         <div className="group settings">
-          <label htmlFor="size">Size</label>
+          <label htmlFor="size" className="toolbar-label">
+            Size
+          </label>
           <select
             id="size"
             value={doc.sizeId}
@@ -760,7 +775,9 @@ export function App() {
             ))}
           </select>
 
-          <label htmlFor="unit">Units</label>
+          <label htmlFor="unit" className="toolbar-label">
+            Units
+          </label>
           <select
             id="unit"
             value={unit}
@@ -788,7 +805,8 @@ export function App() {
             onClick={() => setTool(null)}
             title="Select and move (V)"
           >
-            Select
+            <ToolIcon name="select" />
+            <span className="tool-label">Select</span>
           </button>
           <button
             type="button"
@@ -800,14 +818,16 @@ export function App() {
             Multi-select
           </button>
           <button type="button" onClick={() => dispatch({ type: "addText" })} title="Add text (T)">
-            Text
+            <ToolIcon name="text" />
+            <span className="tool-label">Text</span>
           </button>
           <button
             type="button"
             onClick={() => imageRef.current?.click()}
             title="Add an image or PDF (or drop or paste one on the label)"
           >
-            Image
+            <ToolIcon name="image" />
+            <span className="tool-label">Image</span>
           </button>
           <input
             ref={imageRef}
@@ -822,6 +842,7 @@ export function App() {
           />
           <ExportMenu
             label="Barcode"
+            icon={<ToolIcon name="barcode" />}
             actions={SYMBOLOGIES.map((symbology) => ({
               id: symbology,
               label: SYMBOLOGY_LABELS[symbology],
@@ -842,7 +863,8 @@ export function App() {
               onClick={() => setTool(tool === kind ? null : kind)}
               title={hint}
             >
-              {label}
+              <ToolIcon name={kind} />
+              <span className="tool-label">{label}</span>
             </button>
           ))}
         </div>

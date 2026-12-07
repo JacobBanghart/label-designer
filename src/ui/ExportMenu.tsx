@@ -19,6 +19,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 
 import { placeMenu } from "./menuPlacement.ts";
@@ -35,10 +36,15 @@ interface Props {
   label: string;
   /** Accessible name, for a trigger whose visible label is just the arrow. */
   ariaLabel?: string;
+  /**
+   * An icon before the label. With one, the label is wrapped as a .tool-label
+   * so the toolbar can show the icon alone where space is short.
+   */
+  icon?: ReactNode;
   actions: readonly ExportAction[];
 }
 
-export function ExportMenu({ label, ariaLabel, actions }: Props) {
+export function ExportMenu({ label, ariaLabel, icon, actions }: Props) {
   /** Index of the item to focus once open; null while closed. */
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const open = focusIndex !== null;
@@ -152,10 +158,13 @@ export function ExportMenu({ label, ariaLabel, actions }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={ariaLabel}
+        title={icon ? label : undefined}
         onClick={() => (open ? setFocusIndex(null) : setFocusIndex(0))}
         onKeyDown={onButtonKeyDown}
       >
-        {label ? `${label} ` : ""}
+        {icon}
+        {icon && label ? <span className="tool-label">{`${label} `}</span> : null}
+        {!icon && label ? `${label} ` : ""}
         <span aria-hidden="true">▾</span>
       </button>
 
