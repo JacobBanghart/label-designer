@@ -151,3 +151,112 @@ export function distributeElements(
     }),
   };
 }
+
+/*
+ * ---------------------------------------------------------------------------
+ * Align to the label.
+ * ---------------------------------------------------------------------------
+ */
+
+/**
+ * Clear space kept between an edge snap and the die-cut: 1/16 in, about 1.6 mm.
+ *
+ * Label stock wanders sideways in the printer by around a millimetre, and
+ * most heads cannot reach the very edge, so ink placed flush against it is
+ * the ink that goes missing. The centre buttons are unaffected.
+ */
+export const SAFE_MARGIN_IN = 1 / 16;
+
+export interface SafeArea {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The rectangle edge snaps aim for, in device pixels.
+ *
+ * The label inset by SAFE_MARGIN_IN, and further where the stock's shape
+ * removes the corners: on round stock the largest centred square inside the
+ * circle (as clampIntoBounds uses), on rounded-corner stock the point where
+ * each corner arc meets its diagonal, so a box pushed into a corner stays on
+ * the label.
+ */
+export function labelSafeArea(doc: LabelDocument): SafeArea {
+  const geometry = documentGeometry(doc);
+  const margin = Math.round(SAFE_MARGIN_IN * geometry.dpi);
+  let insetX = 0;
+  let insetY = 0;
+  if (geometry.shape === "round") {
+    insetX = (geometry.widthPx * (1 - 1 / Math.SQRT2)) / 2;
+    insetY = (geometry.heightPx * (1 - 1 / Math.SQRT2)) / 2;
+  } else if (geometry.cornerRadiusPx > 0) {
+    insetX = insetY = geometry.cornerRadiusPx * (1 - 1 / Math.SQRT2);
+  }
+  return {
+    left: Math.ceil(insetX + margin),
+    top: Math.ceil(insetY + margin),
+    right: Math.floor(geometry.widthPx - insetX - margin),
+    bottom: Math.floor(geometry.heightPx - insetY - margin),
+  };
+}
+
+/**
+ * Move the selection, as one group, onto the label: centred on it, or against
+ * one edge of its safe area. One element or many -- several keep their
+ * arrangement and move together, which is what "centre this on the label"
+ * means for a block of text and its barcode. Returns `doc` itself when nothing
+ * would move.
+ */
+export function alignToLabel(
+  doc: LabelDocument,
+  ids: readonly string[],
+  edge: AlignEdge,
+): LabelDocument {
+  const selected = doc.elements.filter((el) => ids.includes(el.id));
+  if (selected.length === 0) return doc;
+
+  const boxes = selected.map(boundingBox);
+  const group = {
+    left: Math.min(...boxes.map((b) => b.left)),
+    right: Math.max(...boxes.map((b) => b.right)),
+    top: Math.min(...boxes.map((b) => b.top)),
+    bottom: Math.max(...boxes.map((b) => b.bottom)),
+  };
+  const geometry = documentGeometry(doc);
+  const safe = labelSafeArea(doc);
+
+  let dx = 0;
+  let dy = 0;
+  switch (edge) {
+    case "left":
+      dx = safe.left - group.left;
+      break;
+    case "right":
+      dx = safe.right - group.right;
+      break;
+    case "centreX":
+      dx = geometry.widthPx / 2 - (group.left + group.right) / 2;
+      break;
+    case "top":
+      dy = safe.top - group.top;
+      break;
+    case "bottom":
+      dy = safe.bottom - group.bottom;
+      break;
+    case "centreY":
+      dy = geometry.heightPx / 2 - (group.top + group.bottom) / 2;
+      break;
+  }
+  dx = Math.round(dx);
+  dy = Math.round(dy);
+  if (dx === 0 && dy === 0) return doc;
+
+  return {
+    ...doc,
+    elements: doc.elements.map((element) =>
+      ids.includes(element.id) ? moveBy(element, dx, dy) : element,
+    ),
+  };
+}

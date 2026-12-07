@@ -1389,7 +1389,12 @@ export function App() {
                   dispatch={dispatch}
                 />
                 {selectedElements.length > 1 ? (
-                  <MultiInspector elements={selectedElements} dispatch={dispatch} />
+                  <MultiInspector
+                    elements={selectedElements}
+                    unit={unit}
+                    dpi={doc.dpi}
+                    dispatch={dispatch}
+                  />
                 ) : selected && isTextElement(selected) ? (
                   <Inspector
                     element={selected}

@@ -252,3 +252,50 @@ describe("renaming", () => {
     expect(name(run(renamed, { type: "undo" }))).toBe("A");
   });
 });
+
+describe("patchSelection", () => {
+  it("sets rotation on every selected element as one undo step", () => {
+    const start = threeSelected();
+    const rotated = run(start, { type: "patchSelection", patch: { rotation: 90 } });
+    expect(rotated.history.present.elements.map((el) => el.rotation)).toEqual([90, 90, 90]);
+    expect(run(rotated, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+
+  it("applies a key only to the elements that have it", () => {
+    const start = threeSelected();
+    const patched = run(start, { type: "patchSelection", patch: { strokeWidthPx: 7 } });
+    const [text, rect, ellipse] = patched.history.present.elements;
+    expect("strokeWidthPx" in text!).toBe(false);
+    expect(rect).toMatchObject({ strokeWidthPx: 7 });
+    expect(ellipse).toMatchObject({ strokeWidthPx: 7 });
+  });
+
+  it("collapses a burst of transient edits in one focus into one step", () => {
+    const start = threeSelected();
+    const typed = run(
+      start,
+      { type: "beginGesture" },
+      { type: "patchSelection", patch: { rotation: 1 }, transient: true },
+      { type: "patchSelection", patch: { rotation: 15 }, transient: true },
+    );
+    expect(typed.history.present.elements[0]!.rotation).toBe(15);
+    expect(run(typed, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+
+  it("adds no undo step when nothing changes", () => {
+    const start = threeSelected();
+    const same = run(start, { type: "patchSelection", patch: { rotation: 0 } });
+    expect(same.history).toBe(start.history);
+  });
+});
+
+describe("alignToLabel", () => {
+  it("centres a single selected element as one undo step", () => {
+    let doc = createDocument();
+    doc = addElement(doc, { ...createTextElement(doc), x: 3 });
+    const start: EditorState = { history: createHistory(doc), selectedIds: [doc.elements[0]!.id] };
+    const centred = run(start, { type: "alignToLabel", edge: "centreX" });
+    expect(centred.history.present).not.toBe(doc);
+    expect(run(centred, { type: "undo" }).history.present).toBe(doc);
+  });
+});

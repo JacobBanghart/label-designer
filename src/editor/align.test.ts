@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LabelDocument, TextElement } from "../core/document.ts";
 import { resolveGeometry } from "../core/label.ts";
-import { alignElements, distributeElements } from "./align.ts";
+import { alignElements, alignToLabel, distributeElements, labelSafeArea } from "./align.ts";
 import { createDocument } from "./operations.ts";
 import { boundingBox } from "./snapping.ts";
 
@@ -143,5 +143,77 @@ describe("distributeElements", () => {
     distributeElements(doc, ["a", "b", "c"], "horizontal");
 
     expect(JSON.stringify(doc)).toBe(before);
+  });
+});
+
+describe("labelSafeArea", () => {
+  it("insets a square-cornered label by 1/16 in at its DPI", () => {
+    const doc = docWith();
+    expect(labelSafeArea(doc)).toEqual({ left: 13, top: 13, right: 799, bottom: 1205 });
+    const at300 = { ...doc, dpi: 300 };
+    const g300 = resolveGeometry("4x6", "portrait", 300);
+    expect(labelSafeArea(at300)).toEqual({
+      left: 19,
+      top: 19,
+      right: g300.widthPx - 19,
+      bottom: g300.heightPx - 19,
+    });
+  });
+
+  it("keeps edge snaps inside the circle on round stock", () => {
+    const round = { ...createDocument("4x6", "portrait"), sizeId: "custom" as const };
+    const doc: LabelDocument = {
+      ...round,
+      customSize: { widthIn: 2, heightIn: 2, shape: "round" },
+      elements: [],
+    };
+    const safe = labelSafeArea(doc);
+    const r = 203; // 2 in at 203 DPI = 406 px across
+    // A box filling the safe area keeps its corners inside the circle.
+    const corner = Math.hypot(safe.left - r, safe.top - r);
+    expect(corner).toBeLessThanOrEqual(r);
+    expect(safe.left).toBeGreaterThan(13);
+  });
+});
+
+describe("alignToLabel", () => {
+  it("centres a single element on the label", () => {
+    const doc = docWith(text("a", 10, 20, 100, 50));
+    const result = alignToLabel(doc, ["a"], "centreX");
+    expect(boxOf(result, "a").centreX).toBe(geometry.widthPx / 2);
+    expect(boxOf(result, "a").top).toBe(20);
+    const both = alignToLabel(result, ["a"], "centreY");
+    expect(boxOf(both, "a").centreY).toBe(geometry.heightPx / 2);
+  });
+
+  it("snaps to the safe area's edges, not the die-cut", () => {
+    const doc = docWith(text("a", 300, 300, 100, 50));
+    const safe = labelSafeArea(doc);
+    expect(boxOf(alignToLabel(doc, ["a"], "left"), "a").left).toBe(safe.left);
+    expect(boxOf(alignToLabel(doc, ["a"], "right"), "a").right).toBe(safe.right);
+    expect(boxOf(alignToLabel(doc, ["a"], "top"), "a").top).toBe(safe.top);
+    expect(boxOf(alignToLabel(doc, ["a"], "bottom"), "a").bottom).toBe(safe.bottom);
+  });
+
+  it("moves a multi-selection as a group, keeping its arrangement", () => {
+    const doc = docWith(text("a", 100, 100), text("b", 300, 200), text("other", 0, 0));
+    const result = alignToLabel(doc, ["a", "b"], "centreX");
+    const a = boxOf(result, "a");
+    const b = boxOf(result, "b");
+    expect(b.left - a.left).toBe(200);
+    expect((a.left + b.right) / 2).toBe(geometry.widthPx / 2);
+    expect(boxOf(result, "other").left).toBe(0);
+  });
+
+  it("uses the visible box of a rotated element", () => {
+    const doc = docWith({ ...text("a", 300, 300, 200, 40), rotation: 90 });
+    const result = alignToLabel(doc, ["a"], "left");
+    expect(boxOf(result, "a").left).toBeCloseTo(labelSafeArea(doc).left, 6);
+  });
+
+  it("returns the same document when nothing would move, so no empty undo step", () => {
+    const doc = docWith(text("a", 13, 13));
+    expect(alignToLabel(doc, ["a"], "left")).toBe(doc);
+    expect(alignToLabel(doc, [], "left")).toBe(doc);
   });
 });

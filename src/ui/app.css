@@ -2901,3 +2901,31 @@ dialog.more-sheet::backdrop {
   content: " ✓";
   font-family: system-ui, sans-serif;
 }
+
+/* ---- align to label: six icon buttons ---- */
+.align-to-label button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+}
+
+/* ---- multi-selection: what is selected, and "mixed" values ---- */
+.multi-summary {
+  margin: -6px 0 12px;
+}
+
+.mixed-note {
+  font-style: italic;
+}
+
+/* A toggle on for some of the selection and off for the rest. */
+.segmented button.mixed {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.field input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
