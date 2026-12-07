@@ -3069,3 +3069,72 @@ dialog.more-sheet::backdrop {
     background: none;
   }
 }
+
+/*
+ * Typing in the panel on a phone (EditingBar.tsx). The keyboard rules above
+ * drop the tool row, the zoom controls and the tabs; the editing bar takes
+ * the tabs' place, saying what is being edited, with Done to put the
+ * keyboard away. The grab handle steps aside too: the sheet's height is the
+ * keyboard's to set while it is up.
+ */
+.editing-bar {
+  display: none;
+}
+
+@media (max-width: 720px) and (pointer: coarse) {
+  .app:has(#sidebar-panel :is(input, textarea, select):focus, .editing-bar:focus-within)
+    .editing-bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -12px 8px;
+    padding: 4px 8px 4px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus, .editing-bar:focus-within) .sidebar {
+    padding-top: 0;
+    overflow-y: auto;
+    scroll-padding-top: 60px;
+  }
+
+  .app:has(#sidebar-panel :is(input, textarea, select):focus, .editing-bar:focus-within)
+    :is(.sheet-handle, .sidebar-tabs, .toolbar-phone-tools, .zoom-controls) {
+    display: none;
+  }
+
+  .editing-bar-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .editing-bar-kicker {
+    color: var(--muted);
+  }
+
+  .editing-bar-what {
+    font-weight: 600;
+  }
+
+  .editing-bar button {
+    flex: none;
+    border-color: transparent;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+}
+
+/* The sheet's sticky handle and tabs never cover a field scrolled into view. */
+@media (max-width: 720px) {
+  .sidebar {
+    scroll-padding-top: 96px;
+  }
+}

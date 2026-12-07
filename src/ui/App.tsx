@@ -91,6 +91,7 @@ import { useRevealInspector } from "./useRevealInspector.ts";
 import { useTabScrollReset } from "./useTabScrollReset.ts";
 import { useBottomSheet } from "./useBottomSheet.ts";
 import { SheetHandle } from "./SheetHandle.tsx";
+import { EditingBar } from "./EditingBar.tsx";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
@@ -1312,6 +1313,7 @@ export function App() {
           data-sheet={sheet.snap}
         >
           <SheetHandle sheet={sheet} />
+          <EditingBar doc={doc} selectedIds={selectedIds} tab={sidebarTab} />
           <div
             className="sidebar-tabs"
             role="tablist"

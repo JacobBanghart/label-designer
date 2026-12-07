@@ -92,8 +92,19 @@ export function useBottomSheet(
         dispatch({ type: "tab" });
       }
     };
+    // Tabbing into a peeking sheet's panel raises it, so the focused control
+    // is not left below the sheet's edge.
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.closest("#sidebar-panel")) {
+        dispatch({ type: "tab" });
+      }
+    };
     element.addEventListener("click", onClick);
-    return () => element.removeEventListener("click", onClick);
+    element.addEventListener("focusin", onFocusIn);
+    return () => {
+      element.removeEventListener("click", onClick);
+      element.removeEventListener("focusin", onFocusIn);
+    };
   }, [sheet]);
 
   const setSnap = useCallback((snap: SheetSnap) => dispatch({ type: "set", snap }), []);
