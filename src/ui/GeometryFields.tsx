@@ -49,17 +49,17 @@ export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Pro
   return (
     <>
       <div className="field-row">
-        {field("X", element.x, (x) => {
+        {field(`X (${unit})`, element.x, (x) => {
           update({ x });
           return {};
         })}
-        {field("Y", element.y, (y) => {
+        {field(`Y (${unit})`, element.y, (y) => {
           update({ y });
           return {};
         })}
       </div>
       <div className="field-row">
-        {field("Width", element.widthPx, (widthPx) => {
+        {field(`Width (${unit})`, element.widthPx, (widthPx) => {
           // A zero-size box is unselectable and invisible; keep at least a dot.
           update(
             aspectLock?.locked
@@ -84,7 +84,7 @@ export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Pro
             <LockIcon locked={aspectLock.locked} />
           </button>
         )}
-        {field("Height", element.heightPx, (heightPx) => {
+        {field(`Height (${unit})`, element.heightPx, (heightPx) => {
           update(
             aspectLock?.locked
               ? proportionalSize(element, { heightPx })

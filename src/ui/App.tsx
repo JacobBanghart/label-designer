@@ -1155,7 +1155,7 @@ export function App() {
                 // Fit doubles as "I have panned somewhere and lost the label".
                 setPan({ x: 0, y: 0 });
               }}
-              title="Fit the label to the window, and recentre it"
+              title="Fit the label to the window, and recenter it (Ctrl/Cmd+0)"
             >
               Fit
             </button>
@@ -1293,6 +1293,8 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     dispatch={dispatch}
+                    monoView={monoView}
+                    onShowMonoView={() => setMonoView(true)}
                   />
                 ) : selected && isBarcodeElement(selected) ? (
                   <BarcodeInspector
@@ -1341,7 +1343,7 @@ export function App() {
                 )}
                 <div className="preview-panel">
                   <div className="panel-head">
-                    <h2>Printer output</h2>
+                    <h2>1-bit view</h2>
                     <button type="button" onClick={() => setShowPreview((value) => !value)}>
                       {showPreview ? "Hide" : "Show"}
                     </button>
@@ -1349,7 +1351,7 @@ export function App() {
                   {showPreview ? (
                     <>
                       <p className="hint">
-                        Exactly what gets burned &mdash; 1 bit, no grey. Click to enlarge.
+                        Exactly what gets burned &mdash; 1 bit, no gray. Click to enlarge.
                       </p>
                       <MonoPreview
                         doc={resolvedDoc}
@@ -1401,7 +1403,7 @@ export function App() {
                     Open test pattern
                   </button>
                   <p className="hint">
-                    Opens a new label with a tonal ramp and step wedge, for checking which greys
+                    Opens a new label with a tonal ramp and step wedge, for checking which grays
                     survive 1-bit conversion at your darkness setting.
                   </p>
                 </div>
@@ -1415,8 +1417,7 @@ export function App() {
         <Modal
           title={
             <>
-              Printer output &mdash; {geometry.widthPx} &times; {geometry.heightPx} px @ {doc.dpi}{" "}
-              DPI
+              1-bit view &mdash; {geometry.widthPx} &times; {geometry.heightPx} px @ {doc.dpi} DPI
             </>
           }
           onClose={() => setPreviewExpanded(false)}
@@ -1432,7 +1433,7 @@ export function App() {
             className="preview-modal-scroll"
             tabIndex={0}
             role="region"
-            aria-label="Full-size printer output"
+            aria-label="Full-size 1-bit view"
           >
             <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
           </div>

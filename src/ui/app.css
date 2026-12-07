@@ -1912,3 +1912,14 @@ dialog.modal:not([open]) {
     width: 92px;
   }
 }
+
+/* ---- inline link-style button in a hint ---- */
+
+.hint button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}

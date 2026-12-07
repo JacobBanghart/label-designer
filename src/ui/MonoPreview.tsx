@@ -52,7 +52,7 @@ export function MonoPreview({ doc, displayWidth, onExpand }: Props) {
       className="mono-preview-button"
       onClick={onExpand}
       title="Enlarge"
-      aria-label="Enlarge the printer output preview"
+      aria-label="Enlarge the 1-bit view"
     >
       {canvas}
     </button>

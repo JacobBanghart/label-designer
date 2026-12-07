@@ -17,14 +17,24 @@ interface Props {
   unit: DisplayUnit;
   dpi: number;
   dispatch: (action: EditorAction) => void;
+  /** Whether the canvas is showing the 1-bit view, which this panel points to. */
+  monoView?: boolean;
+  onShowMonoView?: () => void;
 }
 
 const MODES: { mode: HalftoneMode; label: string; hint: string }[] = [
   { mode: "threshold", label: "Line art", hint: "Hard black and white. Best for logos and text." },
-  { mode: "dither", label: "Photo", hint: "Dithered grey simulation. Best for photographs." },
+  { mode: "dither", label: "Photo", hint: "Dithered gray simulation. Best for photographs." },
 ];
 
-export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
+export function ImageInspector({
+  element,
+  unit,
+  dpi,
+  dispatch,
+  monoView = false,
+  onShowMonoView,
+}: Props) {
   const update = (patch: Partial<ImageElement>) =>
     dispatch({ type: "update", id: element.id, patch });
 
@@ -106,10 +116,20 @@ export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
         />
       </label>
 
-      <p className="hint">
-        Turn on the 1-bit preview to see what actually prints &mdash; the canvas shows the original
-        image, not the halftoned result.
-      </p>
+      {/* Pointless once the 1-bit view is on: the canvas already shows the result. */}
+      {!monoView && (
+        <p className="hint">
+          The canvas shows the original image, not the halftoned result.{" "}
+          {onShowMonoView ? (
+            <button type="button" className="link" onClick={onShowMonoView}>
+              Turn on 1-bit view
+            </button>
+          ) : (
+            "Turn on 1-bit view"
+          )}{" "}
+          to see what actually prints.
+        </p>
+      )}
 
       <div className="field-row">
         <button

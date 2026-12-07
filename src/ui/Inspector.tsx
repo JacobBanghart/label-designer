@@ -24,7 +24,11 @@ interface Props {
 }
 
 const FONTS = ["sans-serif", "serif", "monospace"];
-const ALIGNMENTS: TextAlign[] = ["left", "center", "right"];
+const ALIGNMENTS: { value: TextAlign; label: string }[] = [
+  { value: "left", label: "Left" },
+  { value: "center", label: "Center" },
+  { value: "right", label: "Right" },
+];
 const VERTICAL: { value: VerticalAlign; label: string }[] = [
   { value: "top", label: "Top" },
   { value: "middle", label: "Middle" },
@@ -102,15 +106,15 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
       <div className="field">
         <span>Align</span>
         <div className="segmented">
-          {ALIGNMENTS.map((align) => (
+          {ALIGNMENTS.map(({ value, label }) => (
             <button
-              key={align}
+              key={value}
               type="button"
-              aria-pressed={element.align === align}
-              className={element.align === align ? "active" : ""}
-              onClick={() => update({ align })}
+              aria-pressed={element.align === value}
+              className={element.align === value ? "active" : ""}
+              onClick={() => update({ align: value })}
             >
-              {align}
+              {label}
             </button>
           ))}
         </div>

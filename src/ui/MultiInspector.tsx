@@ -17,7 +17,7 @@ interface Props {
 
 const HORIZONTAL: { edge: AlignEdge; label: string }[] = [
   { edge: "left", label: "Left" },
-  { edge: "centreX", label: "Centre" },
+  { edge: "centreX", label: "Center" },
   { edge: "right", label: "Right" },
 ];
 

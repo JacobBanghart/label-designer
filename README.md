@@ -2,7 +2,7 @@
 
 A browser-based, label-size-aware canvas editor for thermal printers.
 
-![Label Designer editing a 4x6 shipping label, with the 1-bit printer preview
+![Label Designer editing a 4x6 shipping label, with the 1-bit view
 in the sidebar](docs/screenshot.jpg)
 
 ## Why
@@ -32,17 +32,17 @@ Currently supported:
 - Drawing tools: rectangle, ellipse, line, arrow, and a freehand pen, all
   drag-to-draw with a live preview. Outline or solid fill, adjustable stroke
   width, corner radius, and arrowhead size
-- Snapping with alignment guides — to label edges and centre lines, and to
-  other elements' edges and centres. Hold `Alt` while dragging to suspend it
+- Snapping with alignment guides — to label edges and center lines, and to
+  other elements' edges and centers. Hold `Alt` while dragging to suspend it
 - Multi-select by shift-click or rubber-band drag, with align and distribute
 - Undo/redo, with drag gestures collapsed into a single history step
 - Zoom and pan the way design tools do: `Ctrl/Cmd`+scroll or a trackpad pinch
   zooms at the pointer; scrolling, a two-finger drag or `Space`+drag pans. A
   scroll that starts on the selected text resizes its type instead, and keeps
   doing so until the wheel rests, so a pan never turns into a resize halfway
-- A live 1-bit preview showing exactly what the printer will burn
+- A live 1-bit view showing exactly what the printer will burn
 - A built-in **Test pattern** — a tonal ramp plus an 11-step wedge, for checking
-  how greys survive 1-bit conversion at your printer's darkness setting
+  how grays survive 1-bit conversion at your printer's darkness setting
 - Image import — drop a file on the label, paste one (`Ctrl+V`, e.g. a
   screenshot), or use the Image button. Choose hard-threshold rendering for
   logos and line art, or Floyd-Steinberg dithering for photographs, with an
