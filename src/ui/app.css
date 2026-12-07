@@ -901,3 +901,38 @@ input[type="number"] {
   outline: 2px solid #c7d2fe;
   outline-offset: 1px;
 }
+
+.confirm-dialog {
+  border: none;
+  border-radius: 10px;
+  padding: 0;
+  max-width: min(92vw, 360px);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.confirm-dialog-inner {
+  padding: 18px 18px 14px;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

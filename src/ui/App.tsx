@@ -59,6 +59,7 @@ import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
+import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -130,6 +131,7 @@ export function App() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
   const toast = useToast();
+  const confirm = useConfirm();
   /** The open document, for an Undo pressed seconds after the action it undoes. */
   const docRef = useRef(doc);
   docRef.current = doc;
@@ -500,6 +502,19 @@ export function App() {
     }
     // A single label is checked the same way: a bad barcode prints as nothing.
     if (!merging && !preflight.check(resolvedDoc, "Not printed")) return;
+    // A run cannot be taken back once it is on the roll: say how many first.
+    if (merging && dataset.records.length > 1) {
+      const total = dataset.records.length * copies;
+      const ok = await confirm.ask({
+        title: `Print ${total} labels?`,
+        detail:
+          copies > 1
+            ? `${dataset.records.length} records, ${copies} copies of each.`
+            : `One for each of the ${dataset.records.length} records in the Data tab.`,
+        confirmLabel: `Print ${total}`,
+      });
+      if (!ok) return;
+    }
 
     setStatus(merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...");
     try {
@@ -518,7 +533,7 @@ export function App() {
     } catch (err) {
       setStatus(`Print failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [doc, resolvedDoc, dataset, copies, usbConnected, preflight.check]);
+  }, [doc, resolvedDoc, dataset, copies, usbConnected, preflight.check, confirm.ask]);
 
   return (
     <div className="app">
@@ -1093,6 +1108,7 @@ export function App() {
         </div>
       )}
       <Toast toast={toast.toast} dismiss={toast.dismiss} />
+      <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
     </div>
   );
 }
