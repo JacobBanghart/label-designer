@@ -1,0 +1,67 @@
+/**
+ * A row's Move up / Move down pair, for touch (see reorderMoves.ts).
+ *
+ * Out of the tab order: a keyboard has Alt+Up / Alt+Down on the row itself,
+ * and the list keeps its single tab stop. Screen readers on a phone move by
+ * swiping, which reaches them. After a move the button keeps focus, or hands
+ * it to its partner when the row reached an end, so the next tap or swipe
+ * carries on from where it was.
+ */
+
+import { useEffect, useRef } from "react";
+
+import type { Moves } from "./reorderMoves.ts";
+
+interface Props {
+  /** The row's name, for the buttons' accessible names. */
+  name: string;
+  moves: Moves;
+  onMove: (direction: "up" | "down") => void;
+}
+
+export function MoveButtons({ name, moves, onMove }: Props) {
+  const up = useRef<HTMLButtonElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+  /** The button just pressed, which should still have focus after the move. */
+  const pressed = useRef<"up" | "down" | null>(null);
+
+  useEffect(() => {
+    const which = pressed.current;
+    if (!which) return;
+    pressed.current = null;
+    const own = which === "up" ? up.current : down.current;
+    const other = which === "up" ? down.current : up.current;
+    const target = own && !own.disabled ? own : other;
+    if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+  });
+
+  const press = (direction: "up" | "down") => {
+    pressed.current = direction;
+    onMove(direction);
+  };
+
+  return (
+    <span className="move-buttons">
+      <button
+        ref={up}
+        type="button"
+        tabIndex={-1}
+        aria-label={`Move ${name} up`}
+        disabled={!moves.up}
+        onClick={() => press("up")}
+      >
+        <span aria-hidden="true">↑</span>
+      </button>
+      <button
+        ref={down}
+        type="button"
+        tabIndex={-1}
+        aria-label={`Move ${name} down`}
+        disabled={!moves.down}
+        onClick={() => press("down")}
+      >
+        <span aria-hidden="true">↓</span>
+      </button>
+    </span>
+  );
+}

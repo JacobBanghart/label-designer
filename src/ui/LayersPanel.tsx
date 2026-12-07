@@ -18,6 +18,9 @@ import type { EditorAction } from "../editor/store.ts";
 import { dropIndex, layerRows, reorderTargets, type LayerIcon } from "./layers.ts";
 import { rovingIndex } from "./rovingIndex.ts";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { MoveButtons } from "./MoveButtons.tsx";
+import { reorderHint, rowMoves } from "./reorderMoves.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -50,6 +53,9 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   /** A row just moved from the keyboard, whose button keeps focus. */
   const movedId = useRef<string | null>(null);
+  /** Touch: Move up / Move down buttons, since drag and Alt+arrows need a mouse and keyboard. */
+  const coarse = useCoarsePointer();
+  const order = rows.map((row) => row.id);
 
   const tabStop =
     rows.find((row) => row.id === focusId)?.id ??
@@ -81,11 +87,11 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
     dispatch(additive ? { type: "toggleSelect", id } : { type: "select", id });
   }
 
-  function reorder(id: string, direction: "forward" | "backward") {
+  function reorder(id: string, direction: "forward" | "backward", refocusRow = true) {
     const ids = reorderTargets(id, selectedIds);
     const before = doc.elements;
     dispatch({ type: "reorderMany", ids, direction });
-    movedId.current = id;
+    if (refocusRow) movedId.current = id;
     // Position as the list shows it: 1 is the top of the stack.
     const index = before.findIndex((el) => el.id === id);
     const step = direction === "forward" ? 1 : -1;
@@ -195,13 +201,20 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
                     <span className="layer-label">{row.label}</span>
                     {row.clipped && <span className="layer-flag">off label</span>}
                   </button>
+                  {coarse && (
+                    <MoveButtons
+                      name={row.label}
+                      moves={rowMoves(order, row.id)}
+                      onMove={(direction) =>
+                        reorder(row.id, direction === "up" ? "forward" : "backward", false)
+                      }
+                    />
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          {rows.length > 1 && (
-            <p className="hint">Shift-click to add to the selection. Drag or Alt+↑/↓ to reorder.</p>
-          )}
+          {rows.length > 1 && <p className="hint">{reorderHint(coarse, "layers")}</p>}
         </div>
       )}
       <div className="visually-hidden" role="status" aria-live="polite">

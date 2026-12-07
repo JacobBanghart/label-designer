@@ -2989,3 +2989,56 @@ dialog.more-sheet::backdrop {
     display: none;
   }
 }
+
+/*
+ * Move up / Move down beside each Layers and Labels row, on touch only
+ * (MoveButtons.tsx): finger-sized, quiet until pressed.
+ */
+.move-buttons {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.layer-list li:has(> .move-buttons) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.layer-list li:has(> .move-buttons) > button {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.layer-list .move-buttons button,
+.library-list .move-buttons button {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.library-list .move-buttons button {
+  height: auto;
+}
+
+.layer-list li.selected .move-buttons button {
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.move-buttons button:disabled {
+  color: #9aa1ab;
+  border-color: #e6e8eb;
+}
