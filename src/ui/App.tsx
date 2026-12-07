@@ -89,6 +89,9 @@ function roundZoom(value: number): number {
 /** Used for the first paint, before the ResizeObserver has measured. */
 const FALLBACK_SCALE = 0.4;
 
+/** Never fit smaller than this, however small the panel. */
+const MIN_FIT_SCALE = 0.05;
+
 export function App() {
   /*
    * Seed the editor from storage at initialisation rather than restoring in an
@@ -297,10 +300,17 @@ export function App() {
    * no events at all, and any fixed padding is an arbitrary guess about how far
    * outside a gesture might go. The whole panel is the drawable area.
    */
-  const fitScale = Math.min(
-    1,
-    stageSize.width > 0 ? (stageSize.width - FIT_MARGIN_PX) / geometry.widthPx : FALLBACK_SCALE,
-    stageSize.height > 0 ? (stageSize.height - FIT_MARGIN_PX) / geometry.heightPx : FALLBACK_SCALE,
+  const fitScale = Math.max(
+    // A panel narrower than the margin would otherwise give a zero or negative
+    // scale, which flips or collapses the whole canvas.
+    MIN_FIT_SCALE,
+    Math.min(
+      1,
+      stageSize.width > 0 ? (stageSize.width - FIT_MARGIN_PX) / geometry.widthPx : FALLBACK_SCALE,
+      stageSize.height > 0
+        ? (stageSize.height - FIT_MARGIN_PX) / geometry.heightPx
+        : FALLBACK_SCALE,
+    ),
   );
 
   const scale = zoom === "fit" ? fitScale : zoom;
