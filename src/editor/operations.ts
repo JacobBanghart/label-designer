@@ -54,7 +54,7 @@ export function createTextElement(doc: LabelDocument, text = "Text"): TextElemen
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   // Roughly 60% of the label width, and tall enough for a couple of lines.
   const widthPx = Math.round(geometry.widthPx * 0.6);
-  const fontSizePx = Math.max(16, Math.round(geometry.heightPx * 0.06));
+  const fontSizePx = defaultFontSize(geometry);
   const heightPx = Math.round(fontSizePx * 1.2 * 2);
 
   return {
@@ -73,6 +73,19 @@ export function createTextElement(doc: LabelDocument, text = "Text"): TextElemen
     align: "left",
     verticalAlign: "top",
   };
+}
+
+/**
+ * A starting type size that reads well on the label it is made for.
+ *
+ * Taken from the label's SHORT side, not its height: a wide 2x1 is only 203
+ * dots tall, and the old 6%-of-height rule gave it 16 px, 5.7 pt -- too small
+ * to read on screen or to survive thermal printing cleanly. This gives about
+ * 11 pt on 2x1 and the round stocks and 25 pt on a 4x6.
+ */
+function defaultFontSize(geometry: { widthPx: number; heightPx: number }): number {
+  const short = Math.min(geometry.widthPx, geometry.heightPx);
+  return Math.min(72, Math.max(24, Math.round(short * 0.16)));
 }
 
 /** Default outline thickness, scaled so it stays visible on a small label. */
@@ -131,8 +144,13 @@ export function createBarcodeElement(
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   const square = symbology === "qr";
 
-  const widthPx = Math.round(geometry.widthPx * (square ? 0.45 : 0.8));
-  const heightPx = square ? widthPx : Math.round(geometry.heightPx * 0.15);
+  // Sized from the short side as well as the long one, so a QR code fits on a
+  // wide 2x1 and a linear barcode is tall enough to scan on any stock.
+  const short = Math.min(geometry.widthPx, geometry.heightPx);
+  const widthPx = square ? Math.round(short * 0.45) : Math.round(geometry.widthPx * 0.8);
+  const heightPx = square
+    ? widthPx
+    : Math.round(Math.min(geometry.heightPx * 0.3, geometry.widthPx * 0.25));
   const x = Math.round((geometry.widthPx - widthPx) / 2);
   const y = Math.round((geometry.heightPx - heightPx) / 2);
 

@@ -24,14 +24,23 @@ export interface Preflight {
   dismiss: () => void;
 }
 
-export function usePreflight(doc: LabelDocument): Preflight {
+/**
+ * `onBlocked` runs whenever a check fails -- the app clears its status line,
+ * so an earlier "Sent to the printer" is not left standing beside "Not
+ * printed".
+ */
+export function usePreflight(doc: LabelDocument, onBlocked?: () => void): Preflight {
   const [verb, setVerb] = useState<string | null>(null);
 
-  const check = useCallback((target: LabelDocument, nextVerb: string) => {
-    const ok = barcodeProblems(target).length === 0;
-    setVerb(ok ? null : nextVerb);
-    return ok;
-  }, []);
+  const check = useCallback(
+    (target: LabelDocument, nextVerb: string) => {
+      const ok = barcodeProblems(target).length === 0;
+      setVerb(ok ? null : nextVerb);
+      if (!ok) onBlocked?.();
+      return ok;
+    },
+    [onBlocked],
+  );
 
   // Only worked out while something is blocked; encoding every barcode on
   // every edit would be wasted otherwise.
@@ -60,15 +69,16 @@ export function PreflightWarning({
 }) {
   const first = problems[0]!;
   const many = problems.length > 1;
-  const value = first.value === "" ? "an empty barcode" : `“${shorten(first.value)}”`;
+  const empty = first.value === "";
+  const quoted = `“${shorten(first.value)}”`;
 
   return (
     <div className="warning" role="alert">
       <span>
         <strong>{verb}:</strong>{" "}
         {many
-          ? `${problems.length} barcodes would come out blank. The first, ${value}: ${first.message}.`
-          : `the barcode ${value} would come out blank. ${first.message}.`}
+          ? `${problems.length} barcodes would come out blank. The first${empty ? " is empty" : `, ${quoted}`}: ${first.message}.`
+          : `${empty ? "an empty barcode" : `the barcode ${quoted}`} would come out blank. ${first.message}.`}
       </span>
       <button type="button" onClick={() => onSelect(problems.map((p) => p.elementId))}>
         {many ? "Select them" : "Select it"}

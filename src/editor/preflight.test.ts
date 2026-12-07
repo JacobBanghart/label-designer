@@ -26,7 +26,7 @@ describe("barcodeProblems", () => {
   it("finds a value that will not encode", () => {
     const { doc, id } = withBarcode({ value: "12" });
     expect(barcodeProblems(doc)).toEqual([
-      { elementId: id, value: "12", message: expect.stringContaining("12 or 13") },
+      { elementId: id, value: "12", message: expect.stringContaining("got 2") },
     ]);
   });
 

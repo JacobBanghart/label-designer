@@ -25,6 +25,7 @@ import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../edito
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
+import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
 
 /** Magnetic pull radius, in SCREEN pixels; divided by scale at use. */
@@ -80,6 +81,8 @@ interface Props {
   tool: Tool;
   onToolUsed: () => void;
   dispatch: (action: EditorAction) => void;
+  /** The printer's 1-bit raster, laid over the artwork in "1-bit view". */
+  monoImage?: HTMLCanvasElement | null;
 }
 
 export function LabelCanvas({
@@ -97,6 +100,7 @@ export function LabelCanvas({
   tool,
   onToolUsed,
   dispatch,
+  monoImage,
 }: Props) {
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   const transformerRef = useRef<Konva.Transformer>(null);
@@ -442,6 +446,13 @@ export function LabelCanvas({
                 onDragDone={onDragDone}
               />
             ))}
+            {monoImage && (
+              <MonoOverlay
+                image={monoImage}
+                widthPx={geometry.widthPx}
+                heightPx={geometry.heightPx}
+              />
+            )}
           </Group>
 
           {/* Live preview of the stroke being drawn. Not part of the document,

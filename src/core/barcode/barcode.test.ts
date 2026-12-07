@@ -45,10 +45,26 @@ describe("EAN-13", () => {
     expect(ean13CheckDigit("978030640615")).toBe(7);
   });
 
-  it("accepts a 12-digit UPC and completes it", () => {
-    const check = checkEan13("978030640615");
+  it("reads 12 digits as a UPC-A and pads it, keeping its own check digit", () => {
+    // 0 12345 67890 5 is the textbook UPC-A. Treating it as 12 EAN data digits
+    // and appending a check digit encoded 0123456789050 -- a different product.
+    const check = checkEan13("012345678905");
     expect(check.ok).toBe(true);
-    expect(check.digits).toBe("9780306406157");
+    expect(check.digits).toBe("0012345678905");
+    expect(checkEan13("036000291452").digits).toBe("0036000291452");
+  });
+
+  it("rejects a 12-digit UPC-A with a wrong check digit, suggesting the EAN-13", () => {
+    // An EAN-13 typed without its check digit lands here too; the message
+    // names the full 13 digits so it can be fixed without a calculator.
+    const check = checkEan13("978030640615");
+    expect(check.ok).toBe(false);
+    expect(check.error).toContain("check digit should be");
+    expect(check.error).toContain("9780306406157");
+  });
+
+  it("encodes a UPC-A to the same bars as its zero-padded EAN-13", () => {
+    expect(encodeEan13("012345678905")).toEqual(encodeEan13("0012345678905"));
   });
 
   it("rejects a wrong check digit instead of printing it", () => {
@@ -167,7 +183,9 @@ describe("layout", () => {
 
 describe("validation", () => {
   it("reports why a value cannot be used", () => {
-    expect(validateBarcode({ symbology: "ean13", value: "12", ecc: "M" })).toContain("12 or 13");
+    expect(validateBarcode({ symbology: "ean13", value: "12", ecc: "M" })).toContain(
+      "needs 12 digits",
+    );
     expect(validateBarcode({ symbology: "code128", value: "", ecc: "M" })).toBe("No value");
     expect(validateBarcode({ symbology: "code128", value: "OK", ecc: "M" })).toBeNull();
   });

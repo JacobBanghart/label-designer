@@ -38,30 +38,63 @@ export async function buildPdf(raster: MonoRaster, options?: PrintOptions): Prom
     throw new Error(`buildPdf: invalid copies count: ${copies}`);
   }
 
-  const widthPt = inToPt(raster.widthPx / raster.dpi);
-  const heightPt = inToPt(raster.heightPx / raster.dpi);
+  const pdfDoc = await createPdfDocument();
+  const embeddedImage = await pdfDoc.embedPng(await encodeMonoRasterAsPng(raster));
+  for (let i = 0; i < copies; i++) addRasterPage(pdfDoc, embeddedImage, raster);
 
+  return pdfDoc.save();
+}
+
+type PdfDocument = Awaited<ReturnType<typeof createPdfDocument>>;
+type PdfImage = Awaited<ReturnType<PdfDocument["embedPng"]>>;
+
+async function createPdfDocument() {
   /*
    * Loaded on demand. pdf-lib (with its pako dependency) is about 40% of the
    * app's JavaScript, and only PDF export needs it -- printing goes through
    * HTML (see printRasterViaHtml), so first paint should not pay for it.
    */
   const { PDFDocument } = await import("pdf-lib");
-  const pdfDoc = await PDFDocument.create();
-  const pngBytes = await encodeMonoRasterAsPng(raster);
-  const embeddedImage = await pdfDoc.embedPng(pngBytes);
+  return PDFDocument.create();
+}
 
-  for (let i = 0; i < copies; i++) {
-    const page = pdfDoc.addPage([widthPt, heightPt]);
-    page.drawImage(embeddedImage, {
-      x: 0,
-      y: 0,
-      width: widthPt,
-      height: heightPt,
-    });
-  }
+/** One page at the raster's exact physical size, the image filling it 1:1. */
+function addRasterPage(pdfDoc: PdfDocument, image: PdfImage, raster: MonoRaster): void {
+  const widthPt = inToPt(raster.widthPx / raster.dpi);
+  const heightPt = inToPt(raster.heightPx / raster.dpi);
+  const page = pdfDoc.addPage([widthPt, heightPt]);
+  page.drawImage(image, { x: 0, y: 0, width: widthPt, height: heightPt });
+}
 
-  return pdfDoc.save();
+/** A PDF assembled one page at a time; see createPdfPages. */
+export interface PdfPageBuilder {
+  /** Append one page sized to `raster`'s exact physical dimensions. */
+  addPage(raster: MonoRaster): Promise<void>;
+  readonly pageCount: number;
+  save(): Promise<Uint8Array>;
+}
+
+/**
+ * A multi-page PDF, one page per raster, for exporting a merge run.
+ *
+ * Incremental rather than taking every raster at once, so a caller rendering a
+ * long run can add each page as it is rendered, report progress, and stop
+ * early, without holding the whole run in memory first. Each page follows the
+ * same rules as buildPdf: exact physical size, image 1:1, no resampling.
+ */
+export async function createPdfPages(): Promise<PdfPageBuilder> {
+  const pdfDoc = await createPdfDocument();
+  return {
+    async addPage(raster) {
+      assertValidRaster(raster);
+      const image = await pdfDoc.embedPng(await encodeMonoRasterAsPng(raster));
+      addRasterPage(pdfDoc, image, raster);
+    },
+    get pageCount() {
+      return pdfDoc.getPageCount();
+    },
+    save: () => pdfDoc.save(),
+  };
 }
 
 /** Open `bytes` (a PDF) in a hidden iframe and trigger the browser print dialog. */

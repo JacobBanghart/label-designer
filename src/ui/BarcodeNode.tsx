@@ -11,7 +11,9 @@
  * approximation, matching the rasterizer's refusal to draw anything.
  */
 
-import { Group, Rect, Text } from "react-konva";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Group, Label, Line, Rect, Tag, Text } from "react-konva";
+import type Konva from "konva";
 
 import { layoutBarcode } from "../core/barcode/index.ts";
 import type { BarcodeElement } from "../core/document.ts";
@@ -32,32 +34,7 @@ export function BarcodeNode({ element }: Props) {
   );
 
   if (!result.ok) {
-    // A dashed outline plus the reason. Deliberately unmistakable: the user
-    // needs to know this box will print blank before they run a batch.
-    const fontSize = Math.max(10, Math.min(widthPx / 22, heightPx / 3));
-    return (
-      <Group>
-        <Rect
-          width={widthPx}
-          height={heightPx}
-          stroke={WARN}
-          strokeWidth={2}
-          dash={[8, 6]}
-          fill="rgba(180, 35, 24, 0.04)"
-        />
-        <Text
-          width={widthPx}
-          height={heightPx}
-          padding={6}
-          text={result.error}
-          fontSize={fontSize}
-          fill={WARN}
-          align="center"
-          verticalAlign="middle"
-          listening={false}
-        />
-      </Group>
-    );
+    return <InvalidBarcode widthPx={widthPx} heightPx={heightPx} reason={result.error} />;
   }
 
   const { layout } = result;
@@ -105,6 +82,72 @@ export function BarcodeNode({ element }: Props) {
       )}
       {/* Whole-box hit area, so thin bars are still easy to grab. */}
       <Rect width={widthPx} height={heightPx} fill="transparent" />
+    </Group>
+  );
+}
+
+/**
+ * What an unencodable barcode looks like on the canvas: the box it will leave
+ * blank, hatched in red, with the reason on a solid tag.
+ *
+ * This used to be a dashed outline over a 4% tint, which vanished over any
+ * dark artwork behind it. The tag is opaque and the hatch is drawn at full
+ * strength, so it reads over anything -- the user needs to know this box will
+ * print blank before they run a batch.
+ */
+function InvalidBarcode({
+  widthPx,
+  heightPx,
+  reason,
+}: {
+  widthPx: number;
+  heightPx: number;
+  reason: string;
+}) {
+  const spacing = Math.max(8, Math.round(Math.min(widthPx, heightPx) / 6));
+  const hatch: number[][] = [];
+  for (let offset = -heightPx; offset < widthPx; offset += spacing) {
+    hatch.push([offset, heightPx, offset + heightPx, 0]);
+  }
+  const fontSize = Math.max(10, Math.min(widthPx / 22, heightPx / 3.5));
+  const textWidth = Math.max(40, Math.min(widthPx - 8, fontSize * 24));
+
+  // The wrapped text's height is only known once Konva has laid it out.
+  const textRef = useRef<Konva.Text>(null);
+  const [textHeight, setTextHeight] = useState(fontSize * 1.6);
+  useLayoutEffect(() => {
+    if (textRef.current) setTextHeight(textRef.current.height());
+  }, [reason, fontSize, textWidth]);
+
+  return (
+    <Group>
+      <Rect width={widthPx} height={heightPx} fill="rgba(255, 255, 255, 0.55)" />
+      <Group clipX={0} clipY={0} clipWidth={widthPx} clipHeight={heightPx} listening={false}>
+        {hatch.map((points, i) => (
+          <Line key={i} points={points} stroke={WARN} strokeWidth={1.5} opacity={0.7} />
+        ))}
+      </Group>
+      <Rect width={widthPx} height={heightPx} stroke={WARN} strokeWidth={3} dash={[10, 6]} />
+      <Label x={(widthPx - textWidth) / 2} y={(heightPx - textHeight) / 2} listening={false}>
+        <Tag
+          fill="#ffffff"
+          stroke={WARN}
+          strokeWidth={1}
+          cornerRadius={3}
+          pointerDirection="none"
+        />
+        <Text
+          ref={textRef}
+          text={`Will not print: ${reason}`}
+          fontSize={fontSize}
+          fontStyle="bold"
+          fill={WARN}
+          padding={Math.round(fontSize * 0.35)}
+          width={textWidth}
+          align="center"
+          wrap="word"
+        />
+      </Label>
     </Group>
   );
 }

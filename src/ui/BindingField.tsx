@@ -10,6 +10,36 @@
  * as literal `{{name}}` on a printed label because of a typo.
  */
 
+import { useId } from "react";
+
+import { lookup, type MergeRecord } from "../core/merge.ts";
+
+/** The record the canvas is previewing, and where it sits in the data. */
+export interface PreviewRecord {
+  record: MergeRecord;
+  index: number;
+  count: number;
+}
+
+/**
+ * What a bound field prints for the previewed record.
+ *
+ * The element's own value is only the fallback for a record that lacks the
+ * column. Showing it in the inspector while the canvas shows the record's value
+ * ("Fallback" beside a label reading "Widget") made the two disagree about
+ * what will print.
+ */
+export function boundValue(
+  binding: string,
+  fallback: string,
+  preview: PreviewRecord | undefined,
+): { text: string; fromData: boolean } {
+  const found = preview ? lookup(preview.record, binding) : undefined;
+  return found === undefined
+    ? { text: fallback, fromData: false }
+    : { text: found, fromData: true };
+}
+
 interface Props {
   /** Variable names available to bind to. */
   variables: readonly string[];
@@ -21,6 +51,8 @@ interface Props {
   onValueChange: (value: string) => void;
   /** Render the literal input as a textarea, for multi-line text. */
   multiline?: boolean;
+  /** The record being previewed, whose value a bound field shows. */
+  preview?: PreviewRecord;
 }
 
 const LITERAL = "";
@@ -33,11 +65,14 @@ export function BindingField({
   value,
   onValueChange,
   multiline = false,
+  preview,
 }: Props) {
+  const hintId = useId();
   const bound = binding !== undefined && binding !== "";
   // A binding can outlive the dataset it came from -- the design is saved, the
   // CSV is not. Say so rather than silently showing it as fine.
   const orphaned = bound && !variables.includes(binding);
+  const shown = bound ? boundValue(binding, value, preview) : { text: value, fromData: false };
 
   return (
     <>
@@ -62,27 +97,31 @@ export function BindingField({
       )}
 
       <label className="field">
-        <span>{bound ? `${valueLabel} (from ${binding})` : valueLabel}</span>
+        <span>{bound ? `${valueLabel} (from ${binding}, read-only)` : valueLabel}</span>
         {multiline ? (
           <textarea
             rows={3}
-            value={value}
+            value={shown.text}
             readOnly={bound}
+            aria-describedby={bound ? hintId : undefined}
             onChange={(event) => onValueChange(event.target.value)}
           />
         ) : (
           <input
             type="text"
-            value={value}
+            value={shown.text}
             readOnly={bound}
+            aria-describedby={bound ? hintId : undefined}
             onChange={(event) => onValueChange(event.target.value)}
           />
         )}
         {bound && (
-          <small>
+          <small id={hintId}>
             {orphaned
-              ? `No column named "${binding}" in the loaded data. Showing the last value.`
-              : "From the previewed record. Step through records to check others."}
+              ? `No column named "${binding}" in the loaded data. Prints the fallback value shown.`
+              : shown.fromData && preview
+                ? `From the data: record ${preview.index + 1} of ${preview.count}. Edit it in the Data tab.`
+                : `No record has a value for "${binding}" yet. Prints the fallback value shown.`}
           </small>
         )}
       </label>
