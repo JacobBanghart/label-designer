@@ -153,36 +153,74 @@ export function selectionOnPress(
 /** Every Transformer anchor, in Konva's names. */
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
 
+/** A fingertip's target, in screen pixels (WCAG 2.5.5, Apple HIG). */
+export const TOUCH_HIT_PX = 44;
+
+/**
+ * How long a selection's side must be on screen for the handle midway along
+ * it: three fingertips, so the middle handle's target and the two corners'
+ * never overlap, and a short line of text is not boxed in by handles.
+ */
+export const MID_HANDLE_ROOM_PX = 3 * TOUCH_HIT_PX;
+
 /**
  * Which resize handles to show for a selection on a touch screen.
  *
- * Finger-sized handles crowd a small box: on a line of text the side handles
- * overlap the corners and bury the content. A handle between two corners is
- * only shown when there is room for it -- a fingertip's width clear of each
- * corner. Corners always stay, so every resize is still possible.
+ * Handles crowd a small box: on a line of text the side handles sat on top of
+ * the corners and buried the content. A handle between two corners is only
+ * shown when that side is MID_HANDLE_ROOM_PX long on screen. Corners always
+ * stay, so every resize is still possible.
  */
-export function touchAnchors(widthPx: number, heightPx: number, anchorPx: number): string[] {
-  const room = anchorPx * 3.5;
+export function touchAnchors(widthPx: number, heightPx: number): string[] {
   const anchors: string[] = [...CORNERS];
-  if (widthPx >= room) anchors.push("top-center", "bottom-center");
-  if (heightPx >= room) anchors.push("middle-left", "middle-right");
+  if (widthPx >= MID_HANDLE_ROOM_PX) anchors.push("top-center", "bottom-center");
+  if (heightPx >= MID_HANDLE_ROOM_PX) anchors.push("middle-left", "middle-right");
   return anchors;
 }
 
-/** Finger-sized handle bounds, in screen pixels. */
-export const TOUCH_HANDLE_MAX_PX = 24;
-export const TOUCH_HANDLE_MIN_PX = 16;
+/** The drawn size of a touch handle, in screen pixels. Its target is TOUCH_HIT_PX. */
+export const TOUCH_HANDLE_MAX_PX = 16;
+export const TOUCH_HANDLE_MIN_PX = 12;
 
 /**
- * How big the touch resize handles are, given the label's shorter side as it
+ * How big the touch handles are drawn, given the label's shorter side as it
  * appears on screen.
  *
- * A 2x1 label fitted to a phone is under 150px tall, and 24px handles padded
- * outside the selection covered a third of it. The handles scale with the label
- * on screen -- a tenth of its shorter side -- between a fingertip-ish 16px
- * and the full 24px, so zooming in brings the big handles back.
+ * Drawn fingertip-sized (24px), four of them covered a third of a 2x1 label on
+ * a phone. They are drawn small now -- a twelfth of the label's shorter side,
+ * 12 to 16px -- while what a finger can hit stays TOUCH_HIT_PX (touchHitRect).
  */
 export function touchHandleSize(labelShortSidePx: number): number {
-  const size = Math.round(labelShortSidePx / 10);
+  const size = Math.round(labelShortSidePx / 12);
   return Math.min(TOUCH_HANDLE_MAX_PX, Math.max(TOUCH_HANDLE_MIN_PX, size));
+}
+
+/**
+ * How far outside the selection the touch handles sit, in screen pixels, so
+ * their targets reach only a little way into the content: a tap or double-tap
+ * on a short line of text hits the text, not a handle.
+ */
+export const TOUCH_HANDLE_PADDING_PX = 10;
+
+/**
+ * The rotate handle's distance for Konva's rotateAnchorOffset on touch. Konva
+ * measures it from the unpadded edge and then moves the knob `padding` back
+ * in, while the top-centre handle sits `padding` out: the knobs end up
+ * offset - 2 * padding apart. That is one full target, so the two targets
+ * meet without overlapping.
+ */
+export const TOUCH_ROTATE_OFFSET_PX = TOUCH_HIT_PX + 2 * TOUCH_HANDLE_PADDING_PX;
+
+/**
+ * A touch handle's hit area, in the handle's own coordinates (its drawn square
+ * runs from 0 to `size`): a TOUCH_HIT_PX square centred on it.
+ */
+export function touchHitRect(size: number): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  const offset = (size - TOUCH_HIT_PX) / 2;
+  return { x: offset, y: offset, width: TOUCH_HIT_PX, height: TOUCH_HIT_PX };
 }

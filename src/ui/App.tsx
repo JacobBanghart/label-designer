@@ -83,6 +83,10 @@ import { printButtonLabel } from "./printMessages.ts";
 import { placeAt, placeNew } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
+import { useTabScrollReset } from "./useTabScrollReset.ts";
+import { useBottomSheet } from "./useBottomSheet.ts";
+import { SheetHandle } from "./SheetHandle.tsx";
+import { EditingBar } from "./EditingBar.tsx";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
@@ -244,6 +248,9 @@ export function App() {
   const [toolSlot, setToolSlot] = useState<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   useRevealInspector(sidebarRef, selectedIds);
+  useTabScrollReset(sidebarRef, sidebarTab);
+  /** Phone: the sidebar is a bottom sheet with a grab handle. */
+  const sheet = useBottomSheet(sidebarRef, selectedIds, sidebarTab);
   /** A finger, not a mouse: hints say "tap" rather than "click". */
   const coarse = useCoarsePointer();
   useKeyboardViewport();
@@ -1300,7 +1307,13 @@ export function App() {
           </div>
         </main>
 
-        <aside className="sidebar" ref={sidebarRef}>
+        <aside
+          className={sheet.dragging ? "sidebar dragging" : "sidebar"}
+          ref={sidebarRef}
+          data-sheet={sheet.snap}
+        >
+          <SheetHandle sheet={sheet} />
+          <EditingBar doc={doc} selectedIds={selectedIds} tab={sidebarTab} />
           <div
             className="sidebar-tabs"
             role="tablist"

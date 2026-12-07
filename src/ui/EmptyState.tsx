@@ -21,6 +21,7 @@ import type { EditorAction } from "../editor/store.ts";
 import { applyTemplate, TEMPLATES, type LabelTemplate } from "../editor/templates.ts";
 import { asLabelTemplate, type UserTemplate } from "../storage/userTemplates.ts";
 import { elementCount, sizeDescription } from "./libraryModel.ts";
+import { useDockedCardHeight } from "./useDockedCardHeight.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -48,6 +49,8 @@ export function EmptyState({
   const pdfRef = useRef<HTMLInputElement>(null);
   /** The label it was closed on; a different label shows it again. */
   const [closedFor, setClosedFor] = useState<string | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  useDockedCardHeight(cardRef);
   if (closedFor === doc.id) return null;
 
   function use(template: LabelTemplate) {
@@ -59,7 +62,7 @@ export function EmptyState({
   }
 
   return (
-    <section className="empty-state" aria-labelledby="empty-state-title">
+    <section ref={cardRef} className="empty-state" aria-labelledby="empty-state-title">
       <button
         type="button"
         className="empty-state-close"

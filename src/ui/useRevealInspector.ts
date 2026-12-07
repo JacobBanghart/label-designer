@@ -25,8 +25,12 @@ export function useRevealInspector(
     if (!panel || !inspector) return;
     const box = panel.getBoundingClientRect();
     const tabs = panel.querySelector<HTMLElement>(".sidebar-tabs");
-    // Sticky on phones: the panel's visible part starts under the tabs.
-    const sticky = tabs && getComputedStyle(tabs).position === "sticky" ? tabs.offsetHeight : 0;
+    // Sticky on phones: the panel's visible part starts under the tabs (and
+    // the bottom sheet's grab handle above them).
+    const sticky =
+      tabs && getComputedStyle(tabs).position === "sticky"
+        ? Math.max(0, tabs.getBoundingClientRect().bottom - box.top)
+        : 0;
     const top = revealScrollTop({
       scrollTop: panel.scrollTop,
       panelTop: box.top,

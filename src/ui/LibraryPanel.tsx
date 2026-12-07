@@ -19,6 +19,9 @@ import type { TrashItem } from "../storage/trash.ts";
 import { moveItem } from "./rovingIndex.ts";
 import { LibraryThumb } from "./LibraryThumb.tsx";
 import { thumbKey } from "./thumbnails.ts";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { MoveButtons } from "./MoveButtons.tsx";
+import { reorderHint, rowMoves } from "./reorderMoves.ts";
 import {
   elementCount,
   FILTER_THRESHOLD,
@@ -84,6 +87,9 @@ export function LibraryPanel({
   const movedId = useRef<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const trashToggle = useRef<HTMLButtonElement>(null);
+  /** Touch: Move up / Move down buttons, since drag and Alt+arrows need a mouse and keyboard. */
+  const coarse = useCoarsePointer();
+  const order = all.map((e) => e.doc.id);
 
   // Reordering moves the focused button in the DOM, which can drop focus.
   useEffect(() => {
@@ -105,14 +111,14 @@ export function LibraryPanel({
   }, [reveal]);
 
   /** Alt+Up / Alt+Down: the keyboard's way to reorder. */
-  function moveByKeyboard(doc: LabelDocument, delta: number) {
+  function moveByKeyboard(doc: LabelDocument, delta: number, refocusRow = true) {
     const next = moveItem(
       all.map((e) => e.doc.id),
       doc.id,
       delta,
     );
     if (!next) return;
-    movedId.current = doc.id;
+    if (refocusRow) movedId.current = doc.id;
     onReorder(next);
     setAnnouncement(
       `${doc.name || UNTITLED} moved to position ${next.indexOf(doc.id) + 1} of ${next.length}`,
@@ -249,6 +255,13 @@ export function LibraryPanel({
                     </span>
                   </span>
                 </button>
+                {coarse && (
+                  <MoveButtons
+                    name={doc.name || UNTITLED}
+                    moves={rowMoves(order, doc.id, filtering)}
+                    onMove={(direction) => moveByKeyboard(doc, direction === "up" ? -1 : 1, false)}
+                  />
+                )}
                 <button
                   type="button"
                   className="remove"
@@ -271,7 +284,7 @@ export function LibraryPanel({
       )}
       {all.length > 1 && (
         <p className="hint">
-          {filtering ? "Clear the filter to reorder." : "Drag, or press Alt+↑ / Alt+↓, to reorder."}
+          {filtering ? "Clear the filter to reorder." : reorderHint(coarse, "labels")}
         </p>
       )}
       <div className="visually-hidden" role="status" aria-live="polite">
