@@ -12,6 +12,7 @@ import {
   setActiveId,
   snapshotLabel,
   sortedEntries,
+  uniqueName,
 } from "./library.ts";
 import { loadDataset, saveDataset } from "./dataset.ts";
 
@@ -267,5 +268,16 @@ describe("order backfill", () => {
     expect(library.first!.order).toBe(0);
     // Appended after, not interleaved.
     expect(library.legacy!.order).toBe(1);
+  });
+});
+
+describe("uniqueName", () => {
+  it("keeps a free name and numbers a taken one", () => {
+    saveToLibrary(doc("a", "Shipping copy"));
+    saveToLibrary(doc("b", "Shipping copy 2"));
+    const library = loadLibrary();
+
+    expect(uniqueName(library, "Bins copy")).toBe("Bins copy");
+    expect(uniqueName(library, "Shipping copy")).toBe("Shipping copy 3");
   });
 });

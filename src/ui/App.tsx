@@ -40,6 +40,7 @@ import {
   snapshotLabel,
   type Library,
   type LabelSnapshot,
+  uniqueName,
 } from "../storage/library.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { Inspector } from "./Inspector.tsx";
@@ -355,15 +356,16 @@ export function App() {
     [dispatch, doc.id, flushAutosave],
   );
 
-  /** Save a newly made label and open it, or report why it could not be. */
+  /** Save a newly made label (and its data) and open it, or report why it could not be. */
   const createAndOpen = useCallback(
-    (next: LabelDocument) => {
+    (next: LabelDocument, data?: Dataset) => {
       try {
         saveToLibrary(next);
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : "Could not save.");
         return;
       }
+      if (data) saveDataset(next.id, data);
       setLibrary(loadLibrary());
       dispatch({ type: "load", doc: next });
     },
@@ -381,9 +383,13 @@ export function App() {
   const handleDuplicate = useCallback(() => {
     if (!flushAutosave()) return;
     // New id and a distinct name, otherwise the copy overwrites the original
-    // on the next autosave.
-    createAndOpen({ ...doc, id: nextId("doc"), name: `${doc.name} copy` });
-  }, [createAndOpen, doc, flushAutosave]);
+    // on the next autosave. The data goes too: a copy that has lost its
+    // variables' values prints its placeholders instead.
+    createAndOpen(
+      { ...doc, id: nextId("doc"), name: uniqueName(loadLibrary(), `${doc.name} copy`) },
+      dataset,
+    );
+  }, [createAndOpen, dataset, doc, flushAutosave]);
 
   /** Undo a delete: put the label back and, if it was open, reopen it. */
   const restoreDeleted = useCallback(

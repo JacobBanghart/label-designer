@@ -268,3 +268,18 @@ export function nextUntitledName(library: Library): string {
     if (!used.has(candidate)) return candidate;
   }
 }
+
+/**
+ * `base`, or `base 2`, `base 3`... -- the first that no label is using.
+ *
+ * Copies and imports used to share their source's name, so the list showed two
+ * identical rows and nothing said which was which.
+ */
+export function uniqueName(library: Library, base: string): string {
+  const used = new Set(Object.values(library).map((e) => e.doc.name));
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const candidate = `${base} ${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
