@@ -112,9 +112,8 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
       )}
 
       {result.ok ? (
-        <p className="hint">
-          {result.layout.moduleSizePx} px per module.
-          {result.layout.moduleSizePx < 2 && " Enlarge the box if it scans poorly."}
+        <p className={result.layout.moduleSizePx < 2 ? "warning" : "hint"}>
+          {densityHint(result.layout.moduleSizePx, element.symbology === "qr", dpi)}
         </p>
       ) : (
         <p className="warning">Will not print: {result.error}</p>
@@ -156,4 +155,16 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
       </button>
     </div>
   );
+}
+
+/**
+ * How scannable the code is, in words. "2 px per module" meant nothing to
+ * anyone who does not already know what a module is.
+ */
+export function densityHint(moduleSizePx: number, square: boolean, dpi: number): string {
+  const unit = square ? "square" : "bar";
+  const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"}`;
+  return moduleSizePx < 2
+    ? `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`
+    : `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
 }

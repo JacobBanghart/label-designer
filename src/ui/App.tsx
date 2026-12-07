@@ -294,13 +294,16 @@ export function App() {
   const clippedIds = useMemo(() => outOfBoundsIds(doc), [doc]);
 
   /*
-   * Selecting an element pulls the sidebar back to Design.
+   * Selecting an element pulls the sidebar back to Design from the Data tab,
+   * where clicking something otherwise appears to do nothing.
    *
-   * Otherwise clicking something while the Printer tab is open appears to do
-   * nothing: the inspector is right there, just on a panel you cannot see.
+   * Not from Printer: someone tuning an image's threshold while watching the
+   * printer output chose that tab on purpose, and being thrown off it on every
+   * click made that impossible. The Printer tab says what is selected and
+   * offers the way back instead.
    */
   useEffect(() => {
-    if (selectedIds.length > 0) setSidebarTab("design");
+    if (selectedIds.length > 0) setSidebarTab((tab) => (tab === "printer" ? tab : "design"));
   }, [selectedIds]);
 
   // The text element being edited inline, if it still exists (undo can remove it).
@@ -962,6 +965,16 @@ export function App() {
             toolbar: it answers "what will come out", which is a question you
             ask while adjusting the printer, not while drawing.
           */}
+                {selectedIds.length > 0 && (
+                  <p className="hint selection-note">
+                    {selectedIds.length === 1
+                      ? "An element is selected."
+                      : `${selectedIds.length} elements are selected.`}{" "}
+                    <button type="button" className="link" onClick={() => setSidebarTab("design")}>
+                      Edit in Design
+                    </button>
+                  </p>
+                )}
                 <div className="preview-panel">
                   <div className="panel-head">
                     <h2>Printer output</h2>

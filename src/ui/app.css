@@ -1033,3 +1033,18 @@ input[type="number"] {
     z-index: 6;
   }
 }
+
+/* ---- "element selected" note on the Printer tab ---- */
+
+.selection-note {
+  margin: 0 0 12px;
+}
+
+.selection-note button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
