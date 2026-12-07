@@ -16,7 +16,7 @@ import { PDFDocument } from "pdf-lib";
 
 import type { CanvasFactory, CanvasLike } from "./core/canvas.ts";
 import { simicOrderLabel } from "./core/fixtures/index.ts";
-import { resolveGeometry, type LabelSizeId, type Orientation } from "./core/label.ts";
+import { documentGeometry, type LabelSizeId, type Orientation } from "./core/label.ts";
 import { assertValidRaster } from "./core/raster.ts";
 import { inToPt } from "./core/units.ts";
 import { createDocument, createTextElement, addElement } from "./editor/operations.ts";
@@ -69,7 +69,7 @@ describe("document -> raster -> pdf", () => {
 
   it("round-trips the reference order label with ink on the page", async () => {
     const doc = simicOrderLabel();
-    const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+    const geometry = documentGeometry(doc);
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
     expect(raster.bits.some((byte) => byte !== 0)).toBe(true);

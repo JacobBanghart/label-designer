@@ -12,6 +12,8 @@ import { GeometryFields } from "./GeometryFields.tsx";
 import { NumberInput } from "./NumberInput.tsx";
 import { BindingField, type PreviewRecord } from "./BindingField.tsx";
 import { TextFit } from "./TextFit.tsx";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { textGestureTip } from "./pointerCopy.ts";
 
 interface Props {
   element: TextElement;
@@ -35,6 +37,7 @@ const VERTICAL: { value: VerticalAlign; label: string }[] = [
 export function Inspector({ element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<TextElement>, transient = false) =>
     dispatch({ type: "update", id: element.id, patch, transient });
+  const coarse = useCoarsePointer();
 
   return (
     <div className="inspector">
@@ -83,10 +86,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         </label>
       </div>
       {/* The scroll and Enter gestures have no other on-screen trace. */}
-      <p className="hint">
-        Tip: scroll over the selected text to resize it; double-click it, or press Enter, to type on
-        the label.
-      </p>
+      <p className="hint">{textGestureTip(coarse)}</p>
 
       <label className="field">
         <span>Font</span>

@@ -11,20 +11,33 @@ import { useEffect, useState } from "react";
 
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
 import {
+  forgetDevice,
   getGrantedDevice,
   loadTsplSettings,
   requestDevice,
   saveTsplSettings,
 } from "../transports/webusb/index.ts";
-import { directUsbNotice } from "./directUsbNotice.ts";
+import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
+import type { ToastOptions } from "./Toast.tsx";
 
 interface Props {
   onConnectedChange: (connected: boolean) => void;
+  /** Print through the system dialog even though a USB printer is paired. */
+  preferDialog: boolean;
+  onPreferDialogChange: (preferDialog: boolean) => void;
+  /** Shows a notice, with an Undo where the change can be taken back. */
+  notify: (options: ToastOptions) => void;
   /** Prints a calibration label with the settings as they currently stand. */
   onTestPrint: () => Promise<string | null>;
 }
 
-export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
+export function PrinterPanel({
+  onConnectedChange,
+  preferDialog,
+  onPreferDialogChange,
+  notify,
+  onTestPrint,
+}: Props) {
   const [testing, setTesting] = useState(false);
   const [device, setDevice] = useState<USBDevice | null>(null);
   const [settings, setSettings] = useState<TsplSettings>(() => loadTsplSettings());
@@ -43,7 +56,10 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
     saveTsplSettings(next);
   };
 
-  const notice = directUsbNotice(typeof navigator === "undefined" ? undefined : navigator);
+  const notice = directUsbNotice(
+    typeof navigator === "undefined" ? undefined : navigator,
+    isPhone(),
+  );
   if (notice) {
     return (
       <div className="printer-panel">
@@ -90,11 +106,55 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
       >
         {device ? "Change printer" : "Connect printer"}
       </button>
+      {device && typeof device.forget === "function" && (
+        <button
+          type="button"
+          onClick={async () => {
+            const name = device.productName ?? "the printer";
+            if (!(await forgetDevice(device))) {
+              setError(`Could not forget ${name}.`);
+              return;
+            }
+            setError(null);
+            setDevice(null);
+            onConnectedChange(false);
+            notify({
+              message: `Forgot ${name}. Print uses the system dialog until you connect it again.`,
+            });
+          }}
+        >
+          Forget printer
+        </button>
+      )}
 
       {error && <p className="error">{error}</p>}
 
       {device && (
         <>
+          {/* Paired is not the same as wanted: a second printer, or a
+              colleague's machine, can still go through the dialog. */}
+          <fieldset className="print-route">
+            <legend>When you press Print</legend>
+            <label className="check">
+              <input
+                type="radio"
+                name="print-route"
+                checked={!preferDialog}
+                onChange={() => onPreferDialogChange(false)}
+              />
+              Print via USB, no dialog
+            </label>
+            <label className="check">
+              <input
+                type="radio"
+                name="print-route"
+                checked={preferDialog}
+                onChange={() => onPreferDialogChange(true)}
+              />
+              Use the system print dialog
+            </label>
+          </fieldset>
+
           <div className="field">
             <span>Direction</span>
             <div className="segmented">
@@ -199,9 +259,22 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
 
           <button
             type="button"
+            disabled={sameSettings(settings, DEFAULT_TSPL_SETTINGS)}
             onClick={() => {
+              const previous = settings;
               setSettings({ ...DEFAULT_TSPL_SETTINGS });
               saveTsplSettings({ ...DEFAULT_TSPL_SETTINGS });
+              // Calibrated offsets and darkness are fiddly to find again.
+              notify({
+                message: "Printer settings reset to defaults.",
+                action: {
+                  label: "Undo",
+                  run: () => {
+                    setSettings(previous);
+                    saveTsplSettings(previous);
+                  },
+                },
+              });
             }}
           >
             Reset to defaults
@@ -210,4 +283,10 @@ export function PrinterPanel({ onConnectedChange, onTestPrint }: Props) {
       )}
     </div>
   );
+}
+
+/** Whether two printer settings are the same, field by field. */
+export function sameSettings(a: TsplSettings, b: TsplSettings): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof TsplSettings)[]);
+  return [...keys].every((key) => a[key] === b[key]);
 }

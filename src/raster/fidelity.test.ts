@@ -24,6 +24,7 @@ import {
 import { encodeBarcode, layoutBarcode, type Symbology } from "../core/barcode/index.ts";
 import { getPixel, type MonoRaster } from "../core/raster.ts";
 import { drawTextLayout, layoutText } from "../core/textLayout.ts";
+import { documentGeometry } from "../core/label.ts";
 import { DPI } from "../core/units.ts";
 
 import { rasterizeDocument, thresholdImageData } from "./index.ts";
@@ -32,15 +33,32 @@ const nodeCanvas: CanvasFactory = (width, height) =>
   createCanvas(width, height) as unknown as CanvasLike;
 const nodeDecoder: ImageDecoder = (src) => loadImage(src);
 
-/** A 6x4 landscape badge: 1218 x 812 device pixels. */
-function doc(elements: Element[]): LabelDocument {
+type Stock = Pick<LabelDocument, "sizeId" | "orientation" | "dpi" | "customSize">;
+
+/** A 6x4 landscape badge at 203 DPI: 1218 x 812 device pixels. */
+const BADGE: Stock = { sizeId: "4x6", orientation: "landscape", dpi: DPI };
+
+/** The stocks every pixel-exactness test runs on: preset, custom, 300 DPI, round. */
+const STOCKS: [string, Stock][] = [
+  ["6x4 badge at 203 DPI", BADGE],
+  ["6x4 badge at 300 DPI", { ...BADGE, dpi: 300 }],
+  [
+    "custom 4x3in at 300 DPI",
+    {
+      sizeId: "custom",
+      orientation: "portrait",
+      dpi: 300,
+      customSize: { shape: "rect", widthIn: 4, heightIn: 3 },
+    },
+  ],
+];
+
+function doc(elements: Element[], stock: Stock = BADGE): LabelDocument {
   return {
     schemaVersion: SCHEMA_VERSION,
     id: "fidelity",
     name: "fidelity",
-    sizeId: "4x6",
-    orientation: "landscape",
-    dpi: DPI,
+    ...stock,
     elements,
   };
 }
@@ -118,48 +136,77 @@ describe("barcode bars land on whole device pixels", () => {
     { symbology: "ean13", value: "012345678905" },
   ];
 
-  for (const { symbology, value } of cases) {
-    // Three dots per module, plus 39 spare pixels: an odd remainder, so the
-    // centred symbol starts on a half pixel.
-    const symbol = encodeBarcode({ symbology, value, ecc: "M" });
-    const quiet = symbology === "ean13" ? 9 : 10;
-    const widthPx = (symbol.modules.length + quiet * 2) * 3 + 39;
-    const layout = layoutBarcode({ symbology, value, ecc: "M" }, { widthPx, heightPx: 151 });
-    if (!layout.ok) throw new Error(layout.error);
-    const module = layout.layout.moduleSizePx;
-    const expected = expectedRuns(symbology, value, module);
+  for (const [stockName, stock] of STOCKS) {
+    const { widthPx: labelW, heightPx: labelH } = documentGeometry(doc([], stock));
 
-    it(`${symbology}: ${module}-dot modules print as exact multiples`, () => {
-      expect(module).toBe(3);
-      expect((widthPx - layout.layout.widthPx) % 2).toBe(1); // a half-pixel offset
-    });
+    for (const { symbology, value } of cases) {
+      // Three dots per module, plus 39 spare pixels: an odd remainder, so a
+      // naively centred symbol starts on a half pixel.
+      const symbol = encodeBarcode({ symbology, value, ecc: "M" });
+      const quiet = symbology === "ean13" ? 9 : 10;
+      const widthPx = (symbol.modules.length + quiet * 2) * 3 + 39;
+      const layout = layoutBarcode({ symbology, value, ecc: "M" }, { widthPx, heightPx: 151 });
+      if (!layout.ok) throw new Error(layout.error);
+      const module = layout.layout.moduleSizePx;
+      const expected = expectedRuns(symbology, value, module);
 
-    // Two heights, so that at 90 and 270 degrees one of them puts the
-    // rotated centre -- and with it every bar edge -- on a half pixel too.
-    for (const rotation of [0, 90, 180, 270]) {
-      for (const heightPx of [150, 151]) {
-        it(`${symbology} rotated ${rotation}, ${heightPx} tall: runs match the modules`, async () => {
-          // Centred on the badge at (609.5, 406 + heightPx / 2).
-          const el = barcode({
-            symbology,
-            value,
-            widthPx,
-            heightPx,
-            x: Math.round(609.5 - widthPx / 2),
-            y: 331,
-            rotation,
+      it(`${stockName}, ${symbology}: ${module}-dot modules with an odd remainder`, () => {
+        expect(module).toBe(3);
+        expect((widthPx - layout.layout.widthPx) % 2).toBe(1);
+      });
+
+      // Two heights, so that at 90 and 270 degrees one of them puts the
+      // rotated centre -- and with it every bar edge -- on a half pixel too.
+      // And a fractional position, as alignment and snapping can produce.
+      for (const rotation of [0, 90, 180, 270]) {
+        for (const [heightPx, nudge] of [
+          [150, 0],
+          [151, 0],
+          [150, 0.5],
+        ] as const) {
+          it(`${stockName}, ${symbology} rotated ${rotation}, ${heightPx} tall${nudge ? ", at x.5" : ""}: runs match the modules`, async () => {
+            const el = barcode({
+              symbology,
+              value,
+              widthPx,
+              heightPx,
+              x: Math.round(labelW / 2 + 0.5 - widthPx / 2) + nudge,
+              y: Math.round(labelH / 2 - heightPx / 2),
+              rotation,
+            });
+            const r = await render(doc([el], stock));
+            const cx = Math.floor(el.x + widthPx / 2);
+            const cy = Math.floor(el.y + heightPx / 2);
+            const line = rotation === 0 || rotation === 180 ? row(r, cy) : column(r, cx);
+            // A column read top-down runs left-to-right at 90 degrees, right-to-left at 270.
+            const want = rotation === 0 || rotation === 90 ? expected : [...expected].reverse();
+            expect(runs(line)).toEqual(want);
           });
-          const r = await render(doc([el]));
-          const cx = Math.floor(el.x + widthPx / 2);
-          const cy = Math.floor(el.y + heightPx / 2);
-          const line = rotation === 0 || rotation === 180 ? row(r, cy) : column(r, cx);
-          // A column read top-down runs left-to-right at 90 degrees, right-to-left at 270.
-          const want = rotation === 0 || rotation === 90 ? expected : [...expected].reverse();
-          expect(runs(line)).toEqual(want);
-        });
+        }
       }
     }
   }
+
+  it("QR modules are exact multiples on round stock at 300 DPI", async () => {
+    const stock: Stock = { sizeId: "round144", orientation: "portrait", dpi: 300 };
+    const el = barcode({
+      symbology: "qr",
+      value: "https://example.com/x",
+      x: 90.5,
+      y: 91,
+      widthPx: 251,
+      heightPx: 251,
+      rotation: 90,
+    });
+    const r = await render(doc([el], stock));
+    const layout = layoutBarcode(el, el);
+    if (!layout.ok) throw new Error(layout.error);
+    const module = layout.layout.moduleSizePx;
+    for (let i = 0; i < 40; i++) {
+      for (const n of runs(row(r, 91 + 60 + i))) expect(n % module).toBe(0);
+      for (const n of runs(column(r, 91 + 60 + i))) expect(n % module).toBe(0);
+    }
+  });
 
   it("QR modules are exact multiples too", async () => {
     const el = barcode({
@@ -266,14 +313,15 @@ describe("text: the rasterizer draws the editor's layout", () => {
   }
 
   /** What the editor's TextNode draws: drawTextLayout at the box origin. */
-  function editorRender(el: TextElement): MonoRaster {
-    const canvas = createCanvas(1218, 812);
+  function editorRender(el: TextElement, stock: Stock): MonoRaster {
+    const { widthPx: w, heightPx: h } = documentGeometry(doc([], stock));
+    const canvas = createCanvas(w, h);
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 1218, 812);
+    ctx.fillRect(0, 0, w, h);
     ctx.translate(el.x, el.y);
     drawTextLayout(ctx, layoutText(ctx, el), el.widthPx, el.heightPx);
-    return thresholdImageData(ctx.getImageData(0, 0, 1218, 812).data, 1218, 812, DPI);
+    return thresholdImageData(ctx.getImageData(0, 0, w, h).data, w, h, stock.dpi);
   }
 
   const variants: [string, Partial<TextElement>][] = [
@@ -287,15 +335,21 @@ describe("text: the rasterizer draws the editor's layout", () => {
     ["shrink to fit", { text: "Alexandria Montgomery-Smithson Junior", shrinkToFit: true }],
   ];
 
-  for (const [name, overrides] of variants) {
-    it(`${name}: identical pixels`, async () => {
-      const el = text(overrides);
-      const print = await render(doc([el]));
-      const editor = editorRender(el);
-      let differing = 0;
-      for (let i = 0; i < print.bits.length; i++) if (print.bits[i] !== editor.bits[i]) differing++;
-      expect(differing).toBe(0);
-    });
+  const round: Stock = { sizeId: "round144", orientation: "portrait", dpi: 300 };
+  for (const [stockName, stock] of [...STOCKS, ["1.44in round at 300 DPI", round] as const]) {
+    for (const [name, overrides] of variants) {
+      it(`${stockName}, ${name}: identical pixels`, async () => {
+        // Round stock clips to its circle, so keep the box inside it.
+        const inside = { x: 76, y: 76, widthPx: 280, heightPx: 280 };
+        const el = text(stock === round ? { ...overrides, ...inside } : overrides);
+        const print = await render(doc([el], stock));
+        const editor = editorRender(el, stock);
+        let differing = 0;
+        for (let i = 0; i < print.bits.length; i++)
+          if (print.bits[i] !== editor.bits[i]) differing++;
+        expect(differing).toBe(0);
+      });
+    }
   }
 
   it("overflowing text is clipped to its box, not burned over what is below", async () => {

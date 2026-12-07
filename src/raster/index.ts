@@ -29,7 +29,7 @@ import {
 import { placeBarcode } from "../core/barcode/placement.ts";
 import { snapToDevicePixel } from "../core/pixelSnap.ts";
 import { drawTextLayout, layoutText } from "../core/textLayout.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import { buildStrokePath, replayPath } from "../core/smoothing.ts";
 import { createMonoRaster, setPixel, type MonoRaster } from "../core/raster.ts";
 
@@ -489,14 +489,14 @@ function drawElement(
  * Render a LabelDocument to a MonoRaster at the document's DPI.
  *
  * Renders directly to a 2D context -- NOT through Konva. See src/core/canvas.ts
- * for why. Output dimensions come from resolveGeometry(), so landscape
+ * for why. Output dimensions come from documentGeometry(), so landscape
  * orientation swaps width and height.
  */
 export async function rasterizeDocument(
   doc: LabelDocument,
   options?: RasterizeOptions,
 ): Promise<MonoRaster> {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const createCanvas = options?.createCanvas ?? domCanvasFactory;
   const decodeImage = options?.decodeImage ?? domImageDecoder;
 
@@ -542,6 +542,12 @@ export async function rasterizeDocument(
       Math.PI * 2,
     );
     ctx.clip();
+  } else if (geometry.cornerRadiusPx > 0) {
+    // Rounded die-cut corners: the same reasoning, for the cut-away corners.
+    ctx.translate(geometry.widthPx / 2, geometry.heightPx / 2);
+    buildRoundedRectPath(ctx, geometry.widthPx, geometry.heightPx, geometry.cornerRadiusPx);
+    ctx.clip();
+    ctx.translate(-geometry.widthPx / 2, -geometry.heightPx / 2);
   }
 
   for (const el of doc.elements) {

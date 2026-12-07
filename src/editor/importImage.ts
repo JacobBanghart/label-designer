@@ -12,7 +12,7 @@
  */
 
 import type { ImageElement } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import type { LabelDocument } from "../core/document.ts";
 import { isContinuousTone } from "./imageTone.ts";
 import { nextId } from "./operations.ts";
@@ -91,7 +91,7 @@ export function fitWithin(
  * preserving its aspect ratio.
  */
 export function createImageElement(doc: LabelDocument, imported: ImportedImage): ImageElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const { width, height } = fitWithin(
     imported.widthPx,
     imported.heightPx,

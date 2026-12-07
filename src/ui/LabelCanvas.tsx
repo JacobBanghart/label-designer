@@ -20,7 +20,7 @@ import {
   type Element,
   type LabelDocument,
 } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
@@ -43,6 +43,8 @@ import {
   screenToLabel,
   selectionOnPress,
   touchAnchors,
+  touchHandleSize,
+  TOUCH_HANDLE_MAX_PX,
   touchStartMode,
   type Point,
   type TouchMode,
@@ -61,8 +63,10 @@ export const FIT_MARGIN_PX = 48;
 const HANDLE_SIZE_PX = 12;
 const ROTATE_HANDLE_OFFSET_PX = 28;
 
-/** The same, for a finger: a 12px handle is a fraction of a fingertip. */
-const TOUCH_HANDLE_SIZE_PX = 24;
+/**
+ * The rotate-handle distance for a finger, at full handle size. A 12px handle
+ * is a fraction of a fingertip; the touch size comes from touchHandleSize.
+ */
 const TOUCH_ROTATE_HANDLE_OFFSET_PX = 40;
 
 /**
@@ -153,7 +157,9 @@ export function LabelCanvas({
   onViewChange,
 }: Props) {
   const coarse = useCoarsePointer();
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
+  /** The label is not its whole bounding box: round, or with rounded corners. */
+  const diecut = geometry.shape === "round" || geometry.cornerRadiusPx > 0;
   const transformerRef = useRef<Konva.Transformer>(null);
   const layerRef = useRef<Konva.Layer>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -525,6 +531,8 @@ export function LabelCanvas({
    * the selection's bounding box in screen pixels; undefined on a mouse, which
    * leaves Konva's default of all eight.
    */
+  // Finger-sized handles, scaled down on a label that is small on screen.
+  const touchHandle = touchHandleSize(Math.min(geometry.widthPx, geometry.heightPx) * scale);
   let enabledAnchors: string[] | undefined;
   if (coarse) {
     const boxes = doc.elements
@@ -533,7 +541,7 @@ export function LabelCanvas({
     if (boxes.length > 0) {
       const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left));
       const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
-      enabledAnchors = touchAnchors(width * scale, height * scale, TOUCH_HANDLE_SIZE_PX);
+      enabledAnchors = touchAnchors(width * scale, height * scale, touchHandle);
     }
   }
 
@@ -669,13 +677,24 @@ export function LabelCanvas({
             y={0}
             width={geometry.widthPx}
             height={geometry.heightPx}
-            fill={geometry.shape === "round" ? "#eceef2" : "#ffffff"}
+            fill={diecut ? "#eceef2" : "#ffffff"}
             shadowColor="#000000"
             shadowOpacity={0.25}
             shadowBlur={6 / scale}
             shadowOffsetY={1 / scale}
             listening={false}
           />
+          {geometry.shape === "rect" && geometry.cornerRadiusPx > 0 && (
+            <Rect
+              x={0}
+              y={0}
+              width={geometry.widthPx}
+              height={geometry.heightPx}
+              cornerRadius={geometry.cornerRadiusPx}
+              fill="#ffffff"
+              listening={false}
+            />
+          )}
           {geometry.shape === "round" && (
             <Ellipse
               x={geometry.widthPx / 2}
@@ -708,7 +727,15 @@ export function LabelCanvas({
                     );
                     ctx.closePath();
                   }
-                : undefined
+                : diecut
+                  ? (ctx) =>
+                      roundedLabelPath(
+                        ctx,
+                        geometry.widthPx,
+                        geometry.heightPx,
+                        geometry.cornerRadiusPx,
+                      )
+                  : undefined
             }
           >
             {doc.elements.map((element) => (
@@ -811,14 +838,14 @@ export function LabelCanvas({
             // nodes' absolute rects and ignores the parent's scale -- so these
             // are screen pixels already. Dividing by the zoom here made handles
             // 50 px slabs zoomed out and 1 px specks zoomed in.
-            anchorSize={coarse ? TOUCH_HANDLE_SIZE_PX : HANDLE_SIZE_PX}
+            anchorSize={coarse ? touchHandle : HANDLE_SIZE_PX}
             borderStrokeWidth={1}
             anchorStrokeWidth={1}
             anchorCornerRadius={coarse ? 6 : 0}
             // Finger-sized handles sit just outside the box rather than over
             // the content, so a tap or double-tap on a short line of text hits
             // the text, not a handle.
-            padding={coarse ? TOUCH_HANDLE_SIZE_PX / 2 : 0}
+            padding={coarse ? touchHandle / 2 : 0}
             enabledAnchors={enabledAnchors}
             // Konva places the rotate handle `padding` closer to the box rather
             // than further out, so with the touch padding it sat on top of the
@@ -826,7 +853,7 @@ export function LabelCanvas({
             // once to measure from the padded edge.
             rotateAnchorOffset={
               coarse
-                ? TOUCH_ROTATE_HANDLE_OFFSET_PX + TOUCH_HANDLE_SIZE_PX
+                ? (TOUCH_ROTATE_HANDLE_OFFSET_PX * touchHandle) / TOUCH_HANDLE_MAX_PX + touchHandle
                 : ROTATE_HANDLE_OFFSET_PX
             }
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
@@ -1015,4 +1042,23 @@ function renderContent(element: Element) {
   if (isBarcodeElement(element)) return <BarcodeNode element={element} />;
 
   return null;
+}
+
+/**
+ * The die-cut outline of a rectangular label with rounded corners, built from
+ * the same quadratic corners as the rasterizer's clip so the editor hides
+ * exactly what the print will lose.
+ */
+function roundedLabelPath(ctx: Konva.Context, width: number, height: number, radius: number) {
+  ctx.beginPath();
+  ctx.moveTo(radius, 0);
+  ctx.lineTo(width - radius, 0);
+  ctx.quadraticCurveTo(width, 0, width, radius);
+  ctx.lineTo(width, height - radius);
+  ctx.quadraticCurveTo(width, height, width - radius, height);
+  ctx.lineTo(radius, height);
+  ctx.quadraticCurveTo(0, height, 0, height - radius);
+  ctx.lineTo(0, radius);
+  ctx.quadraticCurveTo(0, 0, radius, 0);
+  ctx.closePath();
 }

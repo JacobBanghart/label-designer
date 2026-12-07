@@ -12,17 +12,22 @@
  * toolbar does not rearrange itself when the size changes.
  */
 
-import { resolveGeometry, supportsOrientation, type Orientation } from "../core/label.ts";
+import {
+  documentGeometry,
+  documentStock,
+  supportsOrientation,
+  type Orientation,
+} from "../core/label.ts";
 import type { LabelDocument } from "../core/document.ts";
 
 type Shape = "wide" | "tall";
 
 /** Whether `orientation` makes this stock wider or taller than it is long. */
 export function shapeOf(
-  doc: Pick<LabelDocument, "sizeId" | "dpi">,
+  doc: Pick<LabelDocument, "sizeId" | "customSize" | "dpi">,
   orientation: Orientation,
 ): Shape {
-  const geometry = resolveGeometry(doc.sizeId, orientation, doc.dpi);
+  const geometry = documentGeometry({ ...doc, orientation });
   return geometry.widthPx >= geometry.heightPx ? "wide" : "tall";
 }
 
@@ -32,7 +37,7 @@ interface Props {
 }
 
 export function OrientationToggle({ doc, onChange }: Props) {
-  const enabled = supportsOrientation(doc.sizeId);
+  const enabled = supportsOrientation(documentStock(doc));
   const current = shapeOf(doc, doc.orientation);
   const other: Orientation = doc.orientation === "portrait" ? "landscape" : "portrait";
 
@@ -52,7 +57,9 @@ export function OrientationToggle({ doc, onChange }: Props) {
             }}
             title={
               !enabled
-                ? "Round labels have no orientation"
+                ? documentStock(doc).shape === "round"
+                  ? "Round labels have no orientation"
+                  : "Square labels have no orientation"
                 : pressed
                   ? `The label is ${shape} now`
                   : `Turn the label ${shape}, taking its contents with it`

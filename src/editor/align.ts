@@ -7,7 +7,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import { boundingBox } from "./snapping.ts";
 
 export type AlignEdge = "left" | "centreX" | "right" | "top" | "centreY" | "bottom";
@@ -34,7 +34,7 @@ export function alignElements(
   if (selected.length === 0) return doc;
 
   const boxes = selected.map(boundingBox);
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
 
   let target: number;
   if (selected.length === 1) {

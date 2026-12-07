@@ -10,7 +10,7 @@
  * barcodes later does not change a shared type that other modules switch on.
  */
 
-import type { LabelSizeId, Orientation } from "./label.ts";
+import type { CustomLabelSize, DocumentSizeId, Orientation } from "./label.ts";
 import type { QrEcc, Symbology } from "./barcode/index.ts";
 
 /**
@@ -186,8 +186,20 @@ export interface LabelDocument {
   schemaVersion: number;
   id: string;
   name: string;
-  sizeId: LabelSizeId;
+  /** A preset's id, or "custom" when `customSize` describes the stock. */
+  sizeId: DocumentSizeId;
+  /**
+   * The stock, in inches, when `sizeId` is "custom"; absent otherwise. Added
+   * without a schema bump: documents without it are exactly what they always
+   * were, preset-sized.
+   */
+  customSize?: CustomLabelSize;
   orientation: Orientation;
+  /**
+   * The printer's resolution, and so the unit of every pixel value in the
+   * document. One of SUPPORTED_DPIS. Changing it converts the geometry once
+   * (setDocumentDpi); output is never resampled.
+   */
   dpi: number;
   elements: readonly Element[];
 }

@@ -15,6 +15,7 @@
  */
 
 import { EMPTY_DATASET, type Dataset } from "../core/merge.ts";
+import { writeEvictingTrash } from "./trash.ts";
 
 const KEY_PREFIX = "label-designer:dataset:";
 
@@ -51,7 +52,16 @@ export function saveDataset(docId: string, dataset: Dataset): void {
       localStorage.removeItem(key(docId));
       return;
     }
-    localStorage.setItem(key(docId), JSON.stringify(dataset));
+    const json = JSON.stringify(dataset);
+    // Recently deleted labels give their space up first; see trash.ts.
+    writeEvictingTrash(() => {
+      try {
+        localStorage.setItem(key(docId), json);
+        return true;
+      } catch {
+        return false;
+      }
+    });
   } catch {
     // Quota exceeded on a large CSV. The dataset stays usable in memory for
     // this session; only persistence is lost.

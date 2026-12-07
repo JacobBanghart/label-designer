@@ -13,7 +13,10 @@ import {
   screenToLabel,
   selectionOnPress,
   touchAnchors,
+  touchHandleSize,
   touchStartMode,
+  TOUCH_HANDLE_MAX_PX,
+  TOUCH_HANDLE_MIN_PX,
 } from "./touchGestures.ts";
 
 describe("tap versus drag", () => {
@@ -157,5 +160,30 @@ describe("touch resize handles", () => {
       "bottom-left",
       "bottom-right",
     ]);
+  });
+});
+
+describe("touch handle size", () => {
+  it("is full size on a label with room for it", () => {
+    // A 4x6 fitted to a 390px phone is about 235px wide.
+    expect(touchHandleSize(235)).toBe(TOUCH_HANDLE_MAX_PX);
+    expect(touchHandleSize(1000)).toBe(TOUCH_HANDLE_MAX_PX);
+  });
+
+  it("shrinks on a small label on screen", () => {
+    // A 2x1 fitted to a 390px phone is about 147px tall.
+    const size = touchHandleSize(147);
+    expect(size).toBeLessThan(TOUCH_HANDLE_MAX_PX);
+    expect(size).toBeGreaterThanOrEqual(TOUCH_HANDLE_MIN_PX);
+  });
+
+  it("never goes below a fingertip's minimum", () => {
+    expect(touchHandleSize(60)).toBe(TOUCH_HANDLE_MIN_PX);
+    expect(touchHandleSize(0)).toBe(TOUCH_HANDLE_MIN_PX);
+    expect(TOUCH_HANDLE_MIN_PX).toBeGreaterThanOrEqual(16);
+  });
+
+  it("grows back as the label is zoomed in", () => {
+    expect(touchHandleSize(147 * 2)).toBe(TOUCH_HANDLE_MAX_PX);
   });
 });

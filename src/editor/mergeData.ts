@@ -7,6 +7,7 @@
  * through the same code and produces the same dataset.
  */
 
+import { isBarcodeElement, isTextElement, type LabelDocument } from "../core/document.ts";
 import type { Dataset, MergeRecord } from "../core/merge.ts";
 import { parseCsv } from "./csv.ts";
 
@@ -53,4 +54,49 @@ export function insertRecord(dataset: Dataset, index: number, record: MergeRecor
     ...dataset,
     records: [...dataset.records.slice(0, at), record, ...dataset.records.slice(at)],
   };
+}
+
+/**
+ * What a CSV import onto existing data did, in a sentence, for the notice
+ * that offers Undo. "Replaced 0 rows" for a first import was nonsense: with no
+ * rows before, it loaded them.
+ */
+export function replacedMessage(previous: Dataset, next: Dataset, fileName: string): string {
+  const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
+  return previous.records.length === 0
+    ? `Loaded ${rows(next.records.length)} from ${fileName}.`
+    : `Replaced ${rows(previous.records.length)} with ${rows(next.records.length)} from ${fileName}.`;
+}
+
+/**
+ * A record of what `doc` shows now for each of `names`: the literal text or
+ * value its bound elements carry. Used as the first row when a template brings
+ * variables, so the Data tab is not empty and the label does not change.
+ */
+export function sampleRecord(doc: LabelDocument, names: readonly string[]): MergeRecord {
+  const record: Record<string, string> = Object.fromEntries(names.map((name) => [name, ""]));
+  for (const el of doc.elements) {
+    if (isTextElement(el) && el.binding && names.includes(el.binding)) record[el.binding] = el.text;
+    if (isBarcodeElement(el) && el.binding && names.includes(el.binding)) {
+      record[el.binding] = el.value;
+    }
+  }
+  return record;
+}
+
+/**
+ * Add `names` as variables. If there are no records yet, `sample` becomes the
+ * first one, so the new variables have somewhere to hold a value.
+ */
+export function addVariables(
+  dataset: Dataset,
+  names: readonly string[],
+  sample?: MergeRecord,
+): Dataset {
+  const merged = [...new Set([...dataset.names, ...names])];
+  const fill = (record: MergeRecord) =>
+    Object.fromEntries(merged.map((name) => [name, record[name] ?? ""]));
+  const records =
+    dataset.records.length > 0 ? dataset.records.map(fill) : sample ? [fill(sample)] : [];
+  return { names: merged, records };
 }
