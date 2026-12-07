@@ -9,14 +9,15 @@
  * they were drawn after it.
  *
  * The row scrolls, and nothing said so: the tools past the edge were simply
- * cut off. An edge with more tools beyond it now fades out under a chevron,
- * which scrolls the row along when tapped.
+ * cut off. An edge with more tools beyond it now has a chevron, which scrolls
+ * the row along when tapped, and the row stops at the last tool that fits
+ * whole before it (edgeCuts): a tool is never seen cut in half under it.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { overflowEdges, scrollStep } from "./toolRowScroll.ts";
+import { chevronScrollLeft, edgeCuts, overflowEdges } from "./toolRowScroll.ts";
 import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
 
 interface Props {
@@ -40,6 +41,10 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
     if (!row) return;
     const next = overflowEdges(row);
     setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    // Where the row stops short of each chevron, so no tool shows cut in half.
+    const cuts = edgeCuts(chipExtents(row), row.clientWidth, next);
+    row.style.setProperty("--cut-start", `${cuts.start}px`);
+    row.style.setProperty("--cut-end", `${cuts.end}px`);
   }, []);
 
   // Before paint, so the chevron is there on the first frame, and again
@@ -56,7 +61,8 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
 
   const scroll = (direction: 1 | -1) => {
     const row = ref.current;
-    if (row) row.scrollBy({ left: direction * scrollStep(row.clientWidth), behavior: "smooth" });
+    if (!row) return;
+    row.scrollTo({ left: chevronScrollLeft(chipExtents(row), row, direction), behavior: "smooth" });
   };
 
   /*
@@ -96,4 +102,13 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
       )}
     </div>
   );
+}
+
+/** Each tool's horizontal extent, relative to the row's visible left edge. */
+function chipExtents(row: HTMLElement): { left: number; right: number }[] {
+  const box = row.getBoundingClientRect();
+  return Array.from(row.children)
+    .map((child) => child.getBoundingClientRect())
+    .filter((rect) => rect.width > 0)
+    .map((rect) => ({ left: rect.left - box.left, right: rect.right - box.left }));
 }

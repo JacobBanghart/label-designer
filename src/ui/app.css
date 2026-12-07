@@ -3042,3 +3042,30 @@ dialog.more-sheet::backdrop {
   color: #9aa1ab;
   border-color: #e6e8eb;
 }
+
+/*
+ * The phone tool row's edges (ToolRow.tsx). The row used to run on under the
+ * chevron, which cut a tool in half behind it ("Barco›"). Now the row is
+ * masked off at the last tool that fits whole before a chevron (--cut-end,
+ * --cut-start, from edgeCuts), so the chevron sits in clear space, and a tool
+ * focused from the keyboard scrolls clear of the chevrons.
+ */
+@media (max-width: 720px) {
+  .tool-row .group.tools {
+    scroll-padding-inline: 48px;
+    mask-image: linear-gradient(
+      to right,
+      transparent var(--cut-start, 0px),
+      #000 var(--cut-start, 0px),
+      #000 calc(100% - var(--cut-end, 0px)),
+      transparent calc(100% - var(--cut-end, 0px))
+    );
+  }
+
+  .tool-row-more,
+  .tool-row-more.start {
+    width: 40px;
+    justify-content: center;
+    background: none;
+  }
+}
