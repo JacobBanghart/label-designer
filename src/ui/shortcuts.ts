@@ -42,6 +42,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "`Ctrl/Cmd+A`", action: "Select all", section: "Select" },
   { keys: "`Shift`+click", action: "Add/remove from selection", section: "Select" },
   { keys: "`Escape`", action: "Deselect", section: "Select" },
+  {
+    keys: "Right-click, `Shift+F10` or `Menu`",
+    action: "Commands for the selection",
+    section: "Select",
+  },
   { keys: "Arrow keys", action: "Nudge by one device pixel", section: "Move & arrange" },
   { keys: "`Shift` + arrows", action: "Nudge by ten", section: "Move & arrange" },
   {

@@ -112,6 +112,7 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | `Ctrl/Cmd+A`                               | Select all                         |
 | `Shift`+click                              | Add/remove from selection          |
 | `Escape`                                   | Deselect                           |
+| Right-click, `Shift+F10` or `Menu`         | Commands for the selection         |
 | Arrow keys                                 | Nudge by one device pixel          |
 | `Shift` + arrows                           | Nudge by ten                       |
 | `Ctrl/Cmd+]` / `Ctrl/Cmd+[`                | Bring forward / send back          |

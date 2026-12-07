@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { containsPoint, elementAt } from "./hitTest.ts";
+import { containsPoint, elementAt, topmostAt } from "./hitTest.ts";
 import { createDocument, createShapeElement, createTextElement } from "./operations.ts";
 
 const doc = createDocument();
@@ -34,5 +34,16 @@ describe("elementAt", () => {
 
   it("returns null over empty label", () => {
     expect(elementAt([text], 10, 10)).toBeNull();
+  });
+});
+
+describe("topmostAt", () => {
+  it("finds shapes too, topmost first, inside an outlined box", () => {
+    const doc = createDocument("4x6");
+    const rect = { ...createShapeElement(doc, "rect"), id: "r", x: 0, y: 0 };
+    const over = { ...createShapeElement(doc, "ellipse"), id: "e", x: 50, y: 20 };
+    expect(topmostAt([rect, over], 10, 10)?.id).toBe("r");
+    expect(topmostAt([rect, over], 60, 30)?.id).toBe("e");
+    expect(topmostAt([rect, over], 700, 700)).toBeNull();
   });
 });

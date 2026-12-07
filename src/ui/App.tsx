@@ -95,6 +95,7 @@ import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useCreateTools } from "./useCreateTools.ts";
+import { useCanvasContextMenu } from "./CanvasContextMenu.tsx";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 import { useViewKeys } from "./useViewKeys.ts";
@@ -567,6 +568,16 @@ export function App() {
   const stageHeight = stageSize.height;
   const offsetX = (stageWidth / scale - geometry.widthPx) / 2 + pan.x / scale;
   const offsetY = (stageHeight / scale - geometry.heightPx) / 2 + pan.y / scale;
+  const contextMenu = useCanvasContextMenu({
+    doc,
+    selectedIds,
+    clippedIds,
+    dispatch,
+    canvasRef: canvasKeys.ref,
+    scale,
+    offsetX,
+    offsetY,
+  });
 
   /*
    * Switching labels saves the current one first, so there is no explicit save
@@ -1161,6 +1172,7 @@ export function App() {
               onPanBy={(dx, dy) => setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }))}
               tool={tool}
               onToolUsed={() => setTool(null)}
+              onContextMenuAt={contextMenu.openAtPointer}
               dispatch={dispatch}
               monoImage={monoImage}
               multiSelect={multiSelect}
@@ -1196,6 +1208,7 @@ export function App() {
             tool chosen, Enter places a shape. Press question mark for all shortcuts.
           </p>
           <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
+          {contextMenu.element}
           {doc.elements.length === 0 && tool === null && (
             <EmptyState
               doc={doc}
