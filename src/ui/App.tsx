@@ -34,9 +34,12 @@ import {
   nextUntitledName,
   removeFromLibrary,
   reorderLibrary,
+  restoreLabel,
   saveToLibrary,
   setActiveId,
+  snapshotLabel,
   type Library,
+  type LabelSnapshot,
 } from "../storage/library.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { Inspector } from "./Inspector.tsx";
@@ -52,6 +55,7 @@ import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
+import { Toast, useToast } from "./Toast.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
@@ -122,6 +126,10 @@ export function App() {
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  const toast = useToast();
+  /** The open document, for an Undo pressed seconds after the action it undoes. */
+  const docRef = useRef(doc);
+  docRef.current = doc;
 
   /*
    * The merge dataset, loaded per label and held outside the document.
@@ -377,17 +385,58 @@ export function App() {
     createAndOpen({ ...doc, id: nextId("doc"), name: `${doc.name} copy` });
   }, [createAndOpen, doc, flushAutosave]);
 
+  /** Undo a delete: put the label back and, if it was open, reopen it. */
+  const restoreDeleted = useCallback(
+    (snapshot: LabelSnapshot, reopen: boolean, placeholderId: string | null) => {
+      try {
+        restoreLabel(snapshot);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Could not save.");
+        return;
+      }
+      const current = docRef.current;
+      if (reopen && current.id !== snapshot.entry.doc.id) {
+        // The blank label that stood in for it is not anyone's work; leaving it
+        // behind would make Undo add a label rather than restore one.
+        if (current.id === placeholderId && current.elements.length === 0) {
+          removeFromLibrary(current.id);
+        } else if (!flushAutosave()) {
+          setLibrary(loadLibrary());
+          return;
+        }
+        setActiveId(snapshot.entry.doc.id);
+        dispatch({ type: "load", doc: snapshot.entry.doc });
+      }
+      setLibrary(loadLibrary());
+    },
+    [dispatch, flushAutosave],
+  );
+
   const handleDelete = useCallback(
     (id: string) => {
+      const wasOpen = id === doc.id;
+      const saved = snapshotLabel(id);
+      // The open label's newest edits can still be inside the autosave debounce.
+      const snapshot = saved && wasOpen ? { ...saved, entry: { ...saved.entry, doc } } : saved;
       const remaining = removeFromLibrary(id);
       setLibrary(remaining);
-      if (id !== doc.id) return;
 
-      // Deleting the open label has to leave something on screen.
-      const next = loadActive() ?? createDocument();
-      dispatch({ type: "load", doc: next });
+      let placeholderId: string | null = null;
+      if (wasOpen) {
+        // Deleting the open label has to leave something on screen.
+        const next = loadActive() ?? createDocument();
+        if (!remaining[next.id]) placeholderId = next.id;
+        dispatch({ type: "load", doc: next });
+      }
+
+      if (snapshot) {
+        toast.show({
+          message: `Deleted “${snapshot.entry.doc.name || "Untitled label"}”.`,
+          action: { label: "Undo", run: () => restoreDeleted(snapshot, wasOpen, placeholderId) },
+        });
+      }
     },
-    [dispatch, doc.id],
+    [dispatch, doc, restoreDeleted, toast.show],
   );
 
   const handlePrint = useCallback(async () => {
@@ -982,6 +1031,7 @@ export function App() {
           </div>
         </div>
       )}
+      <Toast toast={toast.toast} dismiss={toast.dismiss} />
     </div>
   );
 }

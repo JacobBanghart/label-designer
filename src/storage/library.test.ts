@@ -7,8 +7,10 @@ import {
   loadLibrary,
   parseLibrary,
   removeFromLibrary,
+  restoreLabel,
   saveToLibrary,
   setActiveId,
+  snapshotLabel,
   sortedEntries,
 } from "./library.ts";
 import { loadDataset, saveDataset } from "./dataset.ts";
@@ -141,6 +143,33 @@ describe("removeFromLibrary", () => {
     removeFromLibrary("a");
 
     expect(loadActive()).toBeNull();
+  });
+});
+
+/*
+ * Deleting a label was permanent in one click. The snapshot taken before the
+ * delete is what Undo puts back.
+ */
+describe("snapshotLabel / restoreLabel", () => {
+  it("brings a deleted label back in its old place, with its data", () => {
+    saveToLibrary(doc("a"));
+    saveToLibrary(doc("b"));
+    saveToLibrary(doc("c"));
+    saveDataset("b", { names: ["sku"], records: [{ sku: "2" }] });
+
+    const snapshot = snapshotLabel("b");
+    removeFromLibrary("b");
+    expect(sortedEntries(loadLibrary()).map((e) => e.doc.id)).toEqual(["a", "c"]);
+
+    restoreLabel(snapshot!);
+
+    expect(sortedEntries(loadLibrary()).map((e) => e.doc.id)).toEqual(["a", "b", "c"]);
+    expect(loadLibrary().b?.doc).toEqual(doc("b"));
+    expect(loadDataset("b").records).toEqual([{ sku: "2" }]);
+  });
+
+  it("has nothing to snapshot for an unknown id", () => {
+    expect(snapshotLabel("missing")).toBeNull();
   });
 });
 

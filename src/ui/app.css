@@ -838,3 +838,66 @@ input[type="number"] {
 .merge-panel .field-row input[type="text"] + button {
   flex: none;
 }
+
+/* --------------------------------------------------------------------------
+ * Safety lane: undo toast, preflight block, confirm dialog
+ * -------------------------------------------------------------------------- */
+
+/*
+ * The undo notice. Fixed to the viewport rather than the stage so it reads as
+ * app-wide and stays put whichever panel triggered it. The region itself is
+ * empty and click-through; only the notice takes pointer events.
+ */
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 50;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 8px;
+  background: var(--text);
+  color: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.toast-message {
+  overflow-wrap: anywhere;
+}
+
+/* Contrast on the dark notice: #c7d2fe on #1c1f23 is about 11:1. */
+.toast .toast-action {
+  border-color: transparent;
+  background: transparent;
+  color: #c7d2fe;
+  font-weight: 600;
+  flex: none;
+}
+
+.toast .toast-close {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+  padding: 2px 8px;
+  flex: none;
+}
+
+.toast button:hover:not(:disabled),
+.toast button:focus-visible {
+  border-color: #9aa1ab;
+}
+
+.toast button:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 1px;
+}

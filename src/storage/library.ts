@@ -10,7 +10,8 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
-import { removeDataset } from "./dataset.ts";
+import type { Dataset } from "../core/merge.ts";
+import { loadDataset, removeDataset, saveDataset } from "./dataset.ts";
 import { migrate } from "./local.ts";
 
 const LIBRARY_KEY = "label-designer:library";
@@ -175,6 +176,34 @@ export function removeFromLibrary(id: string): Library {
     else localStorage.removeItem(ACTIVE_KEY);
   }
 
+  return library;
+}
+
+/**
+ * Everything deleting a label throws away: its entry, with its place in the
+ * list, and its merge data. Taken just before a delete so it can be undone.
+ */
+export interface LabelSnapshot {
+  entry: LibraryEntry;
+  dataset: Dataset;
+}
+
+export function snapshotLabel(id: string): LabelSnapshot | null {
+  const entry = loadLibrary()[id];
+  return entry ? { entry, dataset: loadDataset(id) } : null;
+}
+
+/**
+ * Put a deleted label back exactly where it was, with its data.
+ *
+ * Throws StorageFullError like saveToLibrary. Does not change the active
+ * label; reopening it is the caller's decision.
+ */
+export function restoreLabel({ entry, dataset }: LabelSnapshot): Library {
+  const library = loadLibrary();
+  library[entry.doc.id] = entry;
+  if (!write(LIBRARY_KEY, library)) throw new StorageFullError();
+  saveDataset(entry.doc.id, dataset);
   return library;
 }
 
