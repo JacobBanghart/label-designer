@@ -1957,3 +1957,14 @@ label.check {
 .pdf-page-picker .confirm-dialog-actions {
   flex-wrap: wrap;
 }
+
+/*
+ * Phone toolbar: no room for the tips button beside Print (it pushed More
+ * onto a second row). The Printer tab and the reminder before the first
+ * dialog print carry the same checklist there.
+ */
+@media (max-width: 720px) {
+  .print-tips {
+    display: none;
+  }
+}
