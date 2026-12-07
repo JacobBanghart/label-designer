@@ -78,6 +78,12 @@ describe("templates", () => {
     expect(texts).toContain("Grace");
     expect(texts).toContain("Navy");
   });
+
+  it("shrinks a long badge name to fit rather than cutting it off", () => {
+    const badge = TEMPLATES.find((t) => t.id === "badge")!.build();
+    const name = badge.elements.find((el) => el.kind === "text" && el.binding === "name");
+    expect(name && name.kind === "text" && name.shrinkToFit).toBe(true);
+  });
 });
 
 describe("applyTemplate", () => {
