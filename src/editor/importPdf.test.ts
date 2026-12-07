@@ -8,7 +8,7 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument, rgb } from "pdf-lib";
 
 import { contentBounds } from "./pdfFit.ts";
-import { isPdfFile, renderPdfForLabel, type PdfCanvas, type PdfJs } from "./importPdf.ts";
+import { isPdfFile, openPdf, renderPdfForLabel, type PdfCanvas, type PdfJs } from "./importPdf.ts";
 
 /** 4x6in portrait at 203 DPI. */
 const LABEL_W = 812;
@@ -148,5 +148,53 @@ describe("isPdfFile", () => {
     // Some drag sources report an empty type.
     expect(isPdfFile({ type: "", name: "Label.PDF" })).toBe(true);
     expect(isPdfFile({ type: "image/png", name: "label.png" })).toBe(false);
+  });
+});
+
+describe("openPdf", () => {
+  it("renders any page, and thumbnails, from one open file", async () => {
+    // Page 1 tall content, page 2 a wide frame that has to turn for a 4x6.
+    const pdf = await PDFDocument.load(await framePdf(4, 6, { x: 0.5, y: 0.5, w: 3, h: 5 }));
+    const second = await PDFDocument.load(
+      await framePdf(6, 4, { x: 0.25, y: 0.25, w: 5.5, h: 3.5 }),
+    );
+    const [copied] = await pdf.copyPages(second, [0]);
+    pdf.addPage(copied);
+
+    const session = await openPdf(await pdf.save(), deps());
+    expect(session?.pageCount).toBe(2);
+    try {
+      const one = await session!.renderForLabel(1, LABEL_W, LABEL_H);
+      const two = await session!.renderForLabel(2, LABEL_W, LABEL_H);
+      expect(one).toMatchObject({ pageNumber: 1, pageCount: 2, rotated: false });
+      // Each page is cropped and turned on its own.
+      expect(two).toMatchObject({ pageNumber: 2, pageCount: 2, rotated: true });
+
+      const thumb = await session!.thumbnail(2, 120);
+      const image = await loadImage(thumb!);
+      expect(Math.max(image.width, image.height)).toBe(120);
+      expect(image.width).toBeGreaterThan(image.height);
+    } finally {
+      await session!.close();
+    }
+  });
+
+  it("renders a chosen page through renderPdfForLabel", async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage([4 * PT, 6 * PT]);
+    const framed = await PDFDocument.load(await framePdf(4, 6, { x: 0.5, y: 0.5, w: 3, h: 5 }));
+    const [copied] = await pdf.copyPages(framed, [0]);
+    pdf.addPage(copied);
+    const bytes = await pdf.save();
+
+    // Page 1 is blank; page 2 has the label. (Copies: pdf.js takes the buffer.)
+    expect(await renderPdfForLabel(bytes.slice(), LABEL_W, LABEL_H, deps())).toBeNull();
+    expect(await renderPdfForLabel(bytes.slice(), LABEL_W, LABEL_H, deps(), 2)).toMatchObject({
+      pageNumber: 2,
+    });
+  });
+
+  it("is null for bytes that are not a PDF", async () => {
+    expect(await openPdf(new TextEncoder().encode("nope"), deps())).toBeNull();
   });
 });

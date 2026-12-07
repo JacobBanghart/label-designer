@@ -1893,3 +1893,67 @@ label.check {
   padding-inline: 8px;
   white-space: nowrap;
 }
+
+/* ---- PDF page picker ---- */
+
+.pdf-page-picker {
+  max-width: min(92vw, 560px);
+}
+
+.pdf-pages {
+  border: none;
+  margin: 12px 0 0;
+  padding: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+.pdf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pdf-page.active {
+  border-color: var(--accent);
+  background: #f2f1ff;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.pdf-page:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pdf-page-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 104px;
+  background: #fff;
+}
+
+.pdf-page-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+}
+
+.pdf-page-thumb > span {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.pdf-page-picker .confirm-dialog-actions {
+  flex-wrap: wrap;
+}

@@ -26,7 +26,7 @@ import { parseLabelFile } from "../storage/local.ts";
 import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
-import { createPdfElement, isPdfFile, readPdfFile } from "../editor/importPdf.ts";
+import { isPdfFile } from "../editor/importPdf.ts";
 import { createAlignmentDoc, createTestPatternElement } from "../editor/testPattern.ts";
 import {
   loadActive,
@@ -91,6 +91,8 @@ import { PrintTips } from "./PrintTips.tsx";
 import { PrintGuide } from "./PrintGuide.tsx";
 import { usePrintReminder } from "./PrintReminder.tsx";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
+import { importPdfFile } from "./pdfImport.ts";
+import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -157,6 +159,7 @@ export function App() {
   );
   const directUsb = usbConnected && !preferDialog;
   const printReminder = usePrintReminder();
+  const pdfPicker = usePdfPagePicker();
   const [zoom, setZoom] = useState<number | "fit">("fit");
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -359,7 +362,7 @@ export function App() {
     [dataset, replaceDataset, showStatus, clearStatus],
   );
 
-  /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
+  /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
   const importImages = useCallback(
     async (files: FileList | File[], dropPoint?: { x: number; y: number }) => {
       for (const file of Array.from(files)) {
@@ -368,19 +371,29 @@ export function App() {
           continue;
         }
         if (isPdfFile(file)) {
-          showStatus("info", `Rendering ${file.name}...`, { sticky: true });
-          const imported = await readPdfFile(file, doc).catch(() => null);
-          if (!imported) {
-            showStatus("error", `Could not read ${file.name}, or its first page is blank.`);
-            continue;
-          }
-          dispatch({ type: "addElement", element: createPdfElement(doc, imported) });
-          const notes = [
-            imported.pageCount > 1 ? `imported page 1 of ${imported.pageCount}` : null,
-            imported.rotated ? "turned 90° to fit the label" : null,
-          ].filter(Boolean);
-          if (notes.length) showStatus("info", `${file.name}: ${notes.join(", ")}.`);
-          else clearStatus();
+          // A multi-page file asks which page first (pdfImport.ts).
+          await importPdfFile(file, {
+            doc,
+            pick: pdfPicker.pick,
+            addElement: (element) => dispatch({ type: "addElement", element }),
+            openAsLabels: (docs) => {
+              if (!flushAutosave()) return false;
+              try {
+                for (const each of docs) saveToLibrary(each);
+              } catch (err) {
+                setSaveError(err instanceof Error ? err.message : "Could not save.");
+                return false;
+              }
+              setLibrary(loadLibrary());
+              setActiveId(docs[0]!.id);
+              dispatch({ type: "load", doc: docs[0]! });
+              return true;
+            },
+            uniqueName: (base) => uniqueName(loadLibrary(), base),
+            showStatus,
+            clearStatus,
+            notify: toast.show,
+          });
           continue;
         }
         if (!file.type.startsWith("image/")) {
@@ -399,7 +412,16 @@ export function App() {
         });
       }
     },
-    [dispatch, doc, importCsvData, showStatus, clearStatus],
+    [
+      dispatch,
+      doc,
+      importCsvData,
+      showStatus,
+      clearStatus,
+      flushAutosave,
+      pdfPicker.pick,
+      toast.show,
+    ],
   );
 
   /*
@@ -1428,6 +1450,7 @@ export function App() {
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
       {printReminder.dialog}
+      {pdfPicker.dialog}
     </div>
   );
 }
