@@ -44,10 +44,12 @@ export function InlineTextEditor({ element, scale, offsetX, offsetY, onChange, o
     };
     // Deferred so the double-click that opened the editor cannot immediately
     // close it.
-    const timer = setTimeout(() => document.addEventListener("mousedown", onPointerDown), 0);
+    // Pointer rather than mouse events: a tap on the canvas sends no emulated
+    // mousedown (the canvas cancels it), which left the editor open under a finger.
+    const timer = setTimeout(() => document.addEventListener("pointerdown", onPointerDown), 0);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [onCommit]);
 

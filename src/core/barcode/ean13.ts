@@ -89,18 +89,33 @@ export interface Ean13Check {
 }
 
 /**
- * Validate and normalise, accepting 12 or 13 digits.
+ * Validate and normalise, accepting a 12-digit UPC-A or a 13-digit EAN-13.
  *
- * A 12-digit value gets its check digit computed. A 13-digit value has its
- * check digit VERIFIED and is rejected on mismatch -- a transposed digit that
- * still prints is exactly the failure that makes a whole run worthless.
+ * Twelve digits are a UPC-A: the form printed on retail goods, check digit
+ * included. It is the EAN-13 with a leading zero, so it is padded, not
+ * extended -- treating it as 12 EAN data digits and appending a new check
+ * digit (as this once did) encodes a different number that scans as the wrong
+ * product. Both forms have their check digit VERIFIED and are rejected on
+ * mismatch -- a transposed digit that still prints is exactly the failure that
+ * makes a whole run worthless.
  */
 export function checkEan13(value: string): Ean13Check {
   const digits = normalise(value);
   if (!/^\d+$/.test(digits)) return { ok: false, error: "EAN-13 takes digits only" };
 
   if (digits.length === 12) {
-    return { ok: true, digits: digits + ean13CheckDigit(digits) };
+    const padded = `0${digits}`;
+    const expected = ean13CheckDigit(padded.slice(0, 12));
+    if (expected !== Number(padded[12])) {
+      // Twelve digits might also be an EAN-13 typed without its check digit;
+      // say what the full code would be rather than guess which was meant.
+      const asEan = digits + ean13CheckDigit(digits);
+      return {
+        ok: false,
+        error: `12 digits is a UPC-A, whose check digit should be ${expected}, not ${digits[11]}. For an EAN-13 enter all 13 digits (${asEan})`,
+      };
+    }
+    return { ok: true, digits: padded };
   }
   if (digits.length === 13) {
     const expected = ean13CheckDigit(digits.slice(0, 12));
@@ -109,7 +124,7 @@ export function checkEan13(value: string): Ean13Check {
     }
     return { ok: true, digits };
   }
-  return { ok: false, error: `EAN-13 needs 12 or 13 digits, got ${digits.length}` };
+  return { ok: false, error: `UPC-A needs 12 digits and EAN-13 needs 13, got ${digits.length}` };
 }
 
 /** Encode to 95 modules, `true` meaning a bar. */

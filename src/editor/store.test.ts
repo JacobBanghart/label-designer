@@ -186,3 +186,59 @@ describe("clipboard, arrange and templates", () => {
     expect(run(replaced, { type: "undo" }).history.present).toBe(start.history.present);
   });
 });
+
+/*
+ * Typing a name made one undo step per character: "Shipping" took eight
+ * presses of Undo to take back.
+ */
+describe("renaming", () => {
+  const name = (state: EditorState) => state.history.present.name;
+  const typing = (word: string): EditorAction[] => [
+    { type: "beginGesture" },
+    ...Array.from(
+      { length: word.length },
+      (_, i): EditorAction => ({
+        type: "rename",
+        name: word.slice(0, i + 1),
+        transient: true,
+      }),
+    ),
+  ];
+
+  it("makes one typing burst one undo step", () => {
+    const start = threeSelected();
+    const renamed = run(start, ...typing("Shipping"));
+    expect(name(renamed)).toBe("Shipping");
+
+    const undone = run(renamed, { type: "undo" });
+    expect(name(undone)).toBe(name(start));
+    expect(canUndo(undone.history)).toBe(false);
+    expect(name(run(undone, { type: "redo" }))).toBe("Shipping");
+  });
+
+  it("keeps two separate visits to the field as two steps", () => {
+    const start = threeSelected();
+    const twice = run(start, ...typing("Bins"), ...typing("Bins 2"));
+    expect(name(run(twice, { type: "undo" }))).toBe("Bins");
+  });
+
+  it("does not fold a rename into the drag before it", () => {
+    const start = threeSelected();
+    const id = start.selectedIds[0]!;
+    const after = run(
+      start,
+      { type: "beginGesture" },
+      { type: "update", id, patch: { x: 77 }, transient: true },
+      ...typing("Moved"),
+    );
+    const undone = run(after, { type: "undo" });
+    expect(name(undone)).toBe(name(start));
+    expect(undone.history.present.elements.find((el) => el.id === id)!.x).toBe(77);
+  });
+
+  it("still makes a plain rename its own step", () => {
+    const start = threeSelected();
+    const renamed = run(start, { type: "rename", name: "A" }, { type: "rename", name: "AB" });
+    expect(name(run(renamed, { type: "undo" }))).toBe("A");
+  });
+});

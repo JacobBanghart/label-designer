@@ -11,6 +11,19 @@ import { useEffect, useRef, useState } from "react";
 import type { LabelDocument } from "../core/document.ts";
 import { sortedEntries, type Library } from "../storage/library.ts";
 import { moveItem } from "./rovingIndex.ts";
+import { getLabelSize, supportsOrientation } from "../core/label.ts";
+import { shapeOf } from "./OrientationToggle.tsx";
+
+/**
+ * The stock as a person names it -- '2" x 1" wide' -- never the internal id
+ * ("round108") the list used to show.
+ */
+export function sizeDescription(
+  doc: Pick<LabelDocument, "sizeId" | "orientation" | "dpi">,
+): string {
+  const name = getLabelSize(doc.sizeId).label;
+  return supportsOrientation(doc.sizeId) ? `${name} ${shapeOf(doc, doc.orientation)}` : name;
+}
 
 interface Props {
   library: Library;
@@ -128,8 +141,8 @@ export function LibraryPanel({
               >
                 <span className="name">{doc.name || "Untitled label"}</span>
                 <span className="meta">
-                  {doc.sizeId} {doc.orientation === "landscape" ? "↔" : "↕"} &middot;{" "}
-                  {doc.elements.length} {doc.elements.length === 1 ? "element" : "elements"}
+                  {sizeDescription(doc)} &middot; {doc.elements.length}{" "}
+                  {doc.elements.length === 1 ? "element" : "elements"}
                   {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
                 </span>
               </button>

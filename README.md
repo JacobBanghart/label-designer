@@ -86,6 +86,7 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | Key                                        | Action                             |
 | ------------------------------------------ | ---------------------------------- |
 | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`          | Undo / redo                        |
+| `Ctrl/Cmd+S`                               | Save now (it also saves as you go) |
 | `Ctrl/Cmd+C` / `Ctrl/Cmd+X` / `Ctrl/Cmd+V` | Copy / cut / paste elements        |
 | `Ctrl/Cmd+V` with an image or PDF copied   | Import it                          |
 | `Ctrl/Cmd+D`                               | Duplicate selection                |

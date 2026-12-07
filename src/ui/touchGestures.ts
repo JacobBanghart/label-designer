@@ -1,0 +1,170 @@
+/**
+ * Touch gesture math for the canvas, kept free of Konva and React so it can be
+ * tested on its own.
+ *
+ * Coordinates come in two kinds here, and every function says which it takes:
+ * SCREEN points are CSS pixels relative to the stage container; LABEL points
+ * are device pixels on the label, the space the document lives in.
+ */
+
+import type { EditorAction } from "../editor/store.ts";
+import type { ShapeKind } from "../editor/operations.ts";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/**
+ * How far a finger may wander, in screen pixels, and still count as a tap.
+ *
+ * A fingertip is never still: without some slack every tap turns into a tiny
+ * drag, nudging the element it was meant to select.
+ */
+export const TAP_SLOP_PX = 10;
+
+/** How long a still finger must stay down before it counts as a long-press. */
+export const LONG_PRESS_MS = 500;
+
+/** The same bounds the zoom buttons use. */
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 8;
+
+export function distance(a: Point, b: Point): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+export function midpoint(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Whether a finger has moved far enough from where it landed to be a drag. */
+export function movedBeyondSlop(start: Point, current: Point, slop = TAP_SLOP_PX): boolean {
+  return distance(start, current) > slop;
+}
+
+export function clampZoom(zoom: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+/**
+ * The zoom a pinch has reached: the starting zoom scaled by how far the
+ * fingers have spread or closed.
+ *
+ * Absolute rather than incremental -- computed from the gesture's start every
+ * time -- so dropped or coalesced touchmove events cannot drift the result.
+ */
+export function pinchZoom(startZoom: number, startDistance: number, currentDistance: number) {
+  if (startDistance <= 0) return clampZoom(startZoom);
+  return clampZoom(startZoom * (currentDistance / startDistance));
+}
+
+/**
+ * The label point under a screen point.
+ *
+ * `offset` is where the label sits in the stage, in label pixels -- the
+ * offsetX/offsetY the canvas already receives.
+ */
+export function screenToLabel(screen: Point, scale: number, offset: Point): Point {
+  return { x: screen.x / scale - offset.x, y: screen.y / scale - offset.y };
+}
+
+/**
+ * The pan (screen px) that puts `label` point under `screen` point at `scale`.
+ *
+ * The inverse of how App places the label: centred in the stage, then shifted
+ * by the pan. Pinning the point the fingers started on to their current
+ * midpoint gives pinch-zoom and two-finger pan in one formula.
+ */
+export function panToPin(
+  label: Point,
+  screen: Point,
+  scale: number,
+  stage: Size,
+  labelSize: Size,
+): Point {
+  return {
+    x: screen.x - label.x * scale - (stage.width - labelSize.width * scale) / 2,
+    y: screen.y - label.y * scale - (stage.height - labelSize.height * scale) / 2,
+  };
+}
+
+/**
+ * Where a label point lands on screen for a given pan. The forward version of
+ * panToPin, matching App's offset formula.
+ */
+export function labelToScreen(
+  label: Point,
+  scale: number,
+  pan: Point,
+  stage: Size,
+  labelSize: Size,
+): Point {
+  const offsetX = (stage.width / scale - labelSize.width) / 2 + pan.x / scale;
+  const offsetY = (stage.height / scale - labelSize.height) / 2 + pan.y / scale;
+  return { x: (label.x + offsetX) * scale, y: (label.y + offsetY) * scale };
+}
+
+/**
+ * What a touch that has just landed is going to do.
+ *
+ * - two or more fingers: pinch (zoom and pan together);
+ * - a draw tool is active: draw, wherever the finger lands;
+ * - on an element: Konva's own tap and drag handle it;
+ * - on empty space with "select multiple" on: rubber-band select;
+ * - on empty space otherwise: pan, since a finger has no right button.
+ */
+export type TouchMode = "pinch" | "draw" | "element" | "marquee" | "pan";
+
+export function touchStartMode(options: {
+  touches: number;
+  onElement: boolean;
+  tool: ShapeKind | null;
+  multiSelect: boolean;
+}): TouchMode {
+  if (options.touches >= 2) return "pinch";
+  if (options.tool) return "draw";
+  if (options.onElement) return "element";
+  return options.multiSelect ? "marquee" : "pan";
+}
+
+/**
+ * The selection change for pressing an element.
+ *
+ * Additive (shift, long-press, or "select multiple") toggles it in or out.
+ * Otherwise pressing something already selected keeps the whole selection, so
+ * a group can be dragged together; pressing anything else selects just it.
+ */
+export function selectionOnPress(
+  id: string,
+  selectedIds: readonly string[],
+  additive: boolean,
+): EditorAction {
+  if (additive) return { type: "toggleSelect", id };
+  if (selectedIds.includes(id)) return { type: "selectMany", ids: selectedIds };
+  return { type: "select", id };
+}
+
+/** Every Transformer anchor, in Konva's names. */
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+
+/**
+ * Which resize handles to show for a selection on a touch screen.
+ *
+ * Finger-sized handles crowd a small box: on a line of text the side handles
+ * overlap the corners and bury the content. A handle between two corners is
+ * only shown when there is room for it -- a fingertip's width clear of each
+ * corner. Corners always stay, so every resize is still possible.
+ */
+export function touchAnchors(widthPx: number, heightPx: number, anchorPx: number): string[] {
+  const room = anchorPx * 3.5;
+  const anchors: string[] = [...CORNERS];
+  if (widthPx >= room) anchors.push("top-center", "bottom-center");
+  if (heightPx >= room) anchors.push("middle-left", "middle-right");
+  return anchors;
+}

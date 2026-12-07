@@ -1,5 +1,6 @@
 /**
- * A menu button: Export, Barcode, and any other short list of actions.
+ * A menu button: Export, Barcode, the print-options arrow, the phone's More
+ * menu, and any other short list of actions.
  *
  * Export is a menu rather than three toolbar buttons because the three formats
  * are not equally important -- PDF and PNG are artifacts you hand to someone,
@@ -11,8 +12,16 @@
  * button, and Tab closes it and moves on.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 
+import { placeMenu } from "./menuPlacement.ts";
 import { rovingIndex } from "./rovingIndex.ts";
 
 export interface ExportAction {
@@ -24,29 +33,74 @@ export interface ExportAction {
 
 interface Props {
   label: string;
+  /** Accessible name, for a trigger whose visible label is just the arrow. */
+  ariaLabel?: string;
   actions: readonly ExportAction[];
 }
 
-export function ExportMenu({ label, actions }: Props) {
+export function ExportMenu({ label, ariaLabel, actions }: Props) {
   /** Index of the item to focus once open; null while closed. */
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const open = focusIndex !== null;
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [position, setPosition] = useState<CSSProperties | null>(null);
 
-  useEffect(() => {
-    if (focusIndex !== null) itemRefs.current[focusIndex]?.focus();
-  }, [focusIndex]);
+  /*
+   * Placed in viewport coordinates and clamped to the screen (see
+   * menuPlacement.ts). Measured before paint, so it never flashes in the wrong
+   * place, and again whenever the page lays out differently underneath it.
+   */
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+    const place = () => {
+      const button = buttonRef.current;
+      const items = itemsRef.current;
+      if (!button || !items) return;
+      const placed = placeMenu(
+        button.getBoundingClientRect(),
+        { width: items.offsetWidth, height: items.scrollHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      );
+      setPosition({
+        position: "fixed",
+        left: placed.left,
+        top: placed.top,
+        right: "auto",
+        maxHeight: placed.maxHeight,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    // Capture: a scroll in any container (the phone's tool row) moves the button.
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
-  // An outside click closes the menu without stealing focus back.
+  // Focus the current item once the menu is placed: while it is still hidden
+  // for its measuring pass, it cannot take focus.
+  useLayoutEffect(() => {
+    if (focusIndex !== null && position) itemRefs.current[focusIndex]?.focus();
+  }, [focusIndex, position]);
+
+  // An outside click or tap closes the menu without stealing focus back.
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) setFocusIndex(null);
     };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    // Pointer rather than mouse events: a tap on the canvas suppresses the
+    // emulated mousedown, which left the menu open under a finger.
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
   function close() {
@@ -97,14 +151,23 @@ export function ExportMenu({ label, actions }: Props) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={ariaLabel}
         onClick={() => (open ? setFocusIndex(null) : setFocusIndex(0))}
         onKeyDown={onButtonKeyDown}
       >
-        {label} <span aria-hidden="true">▾</span>
+        {label ? `${label} ` : ""}
+        <span aria-hidden="true">▾</span>
       </button>
 
       {open && (
-        <div className="menu-items" role="menu" aria-label={label}>
+        <div
+          className="menu-items"
+          role="menu"
+          aria-label={ariaLabel ?? label}
+          ref={itemsRef}
+          // Hidden for the one layout pass before it has been measured.
+          style={position ?? { visibility: "hidden" }}
+        >
           {actions.map((action, index) => (
             <button
               key={action.id}

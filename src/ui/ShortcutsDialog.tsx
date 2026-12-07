@@ -20,7 +20,11 @@ const SECTIONS: readonly ShortcutSection[] = [
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Keyboard shortcuts" onClose={onClose} className="shortcuts-dialog">
+    <Modal
+      title="Keyboard shortcuts"
+      onClose={onClose}
+      className="preview-modal-inner shortcuts-dialog"
+    >
       <div className="shortcuts-grid">
         {SECTIONS.map((section) => (
           <table key={section} className="shortcuts-table">

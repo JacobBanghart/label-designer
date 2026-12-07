@@ -758,7 +758,12 @@ input[type="number"] {
   background: #fafafa;
 }
 
-.warning {
+/*
+ * Sidebar warnings (merge problems, barcode errors). Scoped to the sidebar:
+ * unscoped, these overrode the stage's clipping-warning pill and stripped its
+ * buttons down to bare underlined text.
+ */
+.sidebar .warning {
   font-size: 0.8rem;
   color: #b42318;
   background: #fef3f2;
@@ -768,12 +773,12 @@ input[type="number"] {
   margin: 0;
 }
 
-.warning ul {
+.sidebar .warning ul {
   margin: 0.4rem 0 0;
   padding-left: 1rem;
 }
 
-.warning button {
+.sidebar .warning button {
   border: none;
   background: none;
   padding: 0;
@@ -839,6 +844,654 @@ input[type="number"] {
   flex: none;
 }
 
+/* --------------------------------------------------------------------------
+ * Safety lane: undo toast, preflight block, confirm dialog
+ * -------------------------------------------------------------------------- */
+
+/*
+ * The undo notice. The region is placed by its host: the app puts it at the
+ * foot of the stage's message column, so it stacks with the other messages
+ * there instead of covering them.
+ */
+.toast-region {
+  max-width: 100%;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 8px;
+  background: var(--text);
+  color: #fff;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.toast-message {
+  overflow-wrap: anywhere;
+}
+
+/* Contrast on the dark notice: #c7d2fe on #1c1f23 is about 11:1. */
+.toast .toast-action {
+  border-color: transparent;
+  background: transparent;
+  color: #c7d2fe;
+  font-weight: 600;
+  flex: none;
+}
+
+.toast .toast-close {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+  padding: 2px 8px;
+  flex: none;
+}
+
+.toast button:hover:not(:disabled),
+.toast button:focus-visible {
+  border-color: #9aa1ab;
+}
+
+.toast button:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 1px;
+}
+
+.confirm-dialog {
+  border: none;
+  border-radius: 10px;
+  padding: 0;
+  max-width: min(92vw, 360px);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.confirm-dialog-inner {
+  padding: 18px 18px 14px;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 4px;
+  color: var(--muted);
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* --------------------------------------------------------------------------
+ * Merge-run export dialog (lane: merge export)
+ * -------------------------------------------------------------------------- */
+
+.run-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(20, 22, 26, 0.22);
+}
+
+.run-dialog::backdrop {
+  background: rgba(20, 22, 26, 0.35);
+}
+
+.run-dialog h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.run-dialog .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.run-dialog .hint {
+  overflow-wrap: anywhere;
+}
+
+.run-dialog progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.run-dialog-progress {
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-dialog .warning {
+  display: block;
+  text-align: left;
+}
+
+.run-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Autosave state beside the label name. Muted; only a failure asks for attention. */
+.save-indicator {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.save-indicator.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.save-indicator.flash {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Data tab: jumping to a record, deleting one (lane: merge export) */
+
+.record-stepper span:has(input) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.record-stepper input[type="number"] {
+  width: 52px;
+  padding: 5px 4px;
+  text-align: center;
+}
+
+.record-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.record-delete {
+  color: var(--danger);
+  border-color: #e5c9c6;
+}
+
+.record-undo {
+  margin: 0.4rem 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.record-undo button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+ * Lane: status, preview and fidelity
+ * ========================================================================== */
+
+/* ---- status messages ---- */
+
+/* Empty live regions take no room; only a region with a message is spaced. */
+.stage-messages {
+  gap: 0;
+}
+
+.stage-messages > * + *:not(:empty) {
+  margin-top: 6px;
+}
+
+.status-region {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 8px;
+  border: 1px solid;
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgba(20, 22, 26, 0.08);
+}
+
+.status-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  /* A disc in the message's own colour, with the glyph knocked out in white. */
+  background: currentColor;
+  -webkit-text-fill-color: #fff;
+}
+
+.status-text {
+  flex: 1;
+}
+
+.status-dismiss {
+  flex: none;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0 6px;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 4px;
+}
+
+.status-dismiss:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Each pair is 4.5:1 or better, text on background. */
+.status-info {
+  background: #eef0ff;
+  border-color: #c9ccf7;
+  color: #3730a3;
+}
+
+.status-success {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #05603a;
+}
+
+.status-warning {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #93370d;
+}
+
+.status-error {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+/* ---- bound (read-only) inspector values ---- */
+
+.field input[readonly],
+.field textarea[readonly] {
+  background: #f4f5f7;
+  border-style: dashed;
+  cursor: default;
+}
+
+/* ---- 1-bit view toggle ---- */
+
+.zoom-controls .mono-toggle {
+  margin-right: 3px;
+  border-right: 1px solid var(--border);
+  border-radius: 5px 0 0 5px;
+  padding-right: 10px;
+}
+
+.zoom-controls .mono-toggle.active {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 5px;
+}
+
+.zoom-controls .mono-toggle.active:hover {
+  background: #4338ca;
+}
+
+/* ---- zoom readout and Fit ---- */
+
+.zoom-controls output.zoom-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-controls .zoom-fit {
+  margin-left: 3px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 5px 5px 0;
+}
+
+.zoom-controls .zoom-fit.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---- orientation toggle (toolbar) ---- */
+
+.toolbar .orientation-toggle {
+  gap: 0;
+}
+
+.toolbar .orientation-toggle button {
+  font-size: 13px;
+  padding: 5px 10px;
+  min-width: 52px;
+}
+
+.toolbar .orientation-toggle button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.toolbar .orientation-toggle button:last-child {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
+
+/* ---- print route tip ---- */
+
+.print-tip {
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 150px;
+  line-height: 1.25;
+}
+
+/* The status message after printing repeats the tip where space is short. */
+@media (max-width: 720px) {
+  .print-tip {
+    display: none;
+  }
+}
+
+/*
+ * On a phone the zoom controls span most of the bottom edge, so messages move
+ * to the top of the canvas, under the size readout, instead of colliding.
+ *
+ * And span the stage: centred at left: 50%, the column had only half the
+ * stage to grow into, which squeezed the undo notice (safety lane) to a
+ * couple of words per line.
+ */
+@media (max-width: 720px) {
+  .stage-messages {
+    top: 30px;
+    bottom: auto;
+    z-index: 6;
+    left: 12px;
+    right: 12px;
+    transform: none;
+    max-width: none;
+  }
+}
+
+/* ---- "element selected" note on the Printer tab ---- */
+
+.selection-note {
+  margin: 0 0 12px;
+}
+
+.selection-note button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
+
+/* --------------------------------------------------------------------------
+ * Touch and phone (touch lane)
+ *
+ * Desktop with a mouse is untouched by everything below: the phone layout is
+ * width-gated, the bigger targets are gated on a coarse pointer, and the two
+ * controls that only make sense on a phone are hidden otherwise.
+ * -------------------------------------------------------------------------- */
+
+/* Menus are placed in viewport coordinates by ExportMenu; never wider than it. */
+.menu-items {
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+}
+
+/* "Multi-select" is for fingers; a mouse has shift-click. */
+@media not (pointer: coarse) {
+  .coarse-only {
+    display: none;
+  }
+}
+
+/*
+ * Touch targets: 44px, the size a fingertip can hit without aiming (WCAG 2.5.5,
+ * Apple HIG). Only on a coarse pointer, so the desktop keeps its density.
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  input[type="number"],
+  input[type="text"],
+  .doc-name {
+    min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+  }
+
+  input[type="range"] {
+    min-height: 44px;
+  }
+
+  .zoom-controls button,
+  .menu-items button,
+  .segmented button,
+  .sidebar-tabs button,
+  .panel-head button,
+  .warning button,
+  .variable-list button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* These were text-sized links; give them a real button's footprint. */
+  .warning button,
+  .variable-list button {
+    padding: 0 10px;
+  }
+}
+
+/* Phone widths only: the "More" toggle. */
+.toolbar .more-toggle {
+  display: none;
+}
+
+/*
+ * Phone toolbar.
+ *
+ * The full toolbar wrapped to five rows on a phone and took 29% of the screen.
+ * Here it is two: the essentials (name, Undo, Redo, Print, More), then the
+ * tools in one row that scrolls sideways. Size, units, export, import and
+ * copies live behind "More". Done with flex order so it is the same DOM as the
+ * desktop toolbar, not a second copy to keep in step.
+ */
+@media (max-width: 720px) {
+  .toolbar {
+    gap: 6px 8px;
+    padding: 6px 12px;
+  }
+
+  /* Its children join the toolbar row so they can be ordered individually. */
+  .toolbar .group.right {
+    display: contents;
+  }
+
+  .toolbar .doc-name {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .toolbar .group.history {
+    order: 1;
+    flex-wrap: nowrap;
+  }
+
+  /*
+   * There is no room on the first row for both the name and "Saved locally";
+   * the name wins. A save that failed still shows here, and as a message.
+   */
+  .toolbar .doc-name + .save-indicator {
+    order: 0;
+  }
+
+  .toolbar .doc-name + .save-indicator:not(.error) {
+    display: none;
+  }
+
+  /*
+   * A merge run's "Print N labels" and its menu need the name's room on the
+   * first row, so the name moves behind "More" while there is one.
+   */
+  .toolbar:has(.group.right > button.primary + .menu) > .doc-name {
+    display: none;
+  }
+
+  .toolbar.more-open:has(.group.right > button.primary + .menu) > .doc-name {
+    display: block;
+    order: 4;
+    flex: 1 0 100%;
+  }
+
+  /* Print, and its "print this record only" menu, stay on the first row. */
+  .toolbar .group.right > button.primary,
+  .toolbar .group.right > button.primary + .menu {
+    display: block;
+    order: 2;
+  }
+
+  .toolbar .more-toggle {
+    display: inline-block;
+    order: 3;
+  }
+
+  /* Behind "More": the settings row, then the file actions. */
+  .toolbar .group.settings,
+  .toolbar .group.right > .menu,
+  .toolbar .group.right > button:not(.primary, .more-toggle),
+  .toolbar .group.right > label,
+  .toolbar .group.right > input:not([type="file"]) {
+    display: none;
+  }
+
+  .toolbar.more-open .group.settings {
+    display: flex;
+    order: 4;
+    flex: 1 0 100%;
+  }
+
+  .toolbar.more-open .group.right > .menu,
+  .toolbar.more-open .group.right > button:not(.primary, .more-toggle) {
+    display: block;
+    order: 5;
+  }
+
+  .toolbar.more-open .group.right > label,
+  .toolbar.more-open .group.right > input:not([type="file"]) {
+    display: inline-block;
+    align-self: center;
+    order: 5;
+  }
+
+  /* One row of tools, scrolled sideways rather than wrapped. */
+  .toolbar .group.tools {
+    order: 6;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the focus ring, which overflow would otherwise clip. */
+    padding: 2px;
+    margin: -2px;
+  }
+
+  .toolbar .group.tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .toolbar .group.tools > * {
+    flex: none;
+  }
+
+  /*
+   * Overlays get a strip of their own instead of covering the artwork: the
+   * stage is measured from the content box, so this padding shrinks the fit
+   * and the zoom controls sit below the label. The size readout is dropped;
+   * the Size menu says the same.
+   */
+  .stage-area {
+    padding-bottom: 56px;
+  }
+
+  .stage-meta {
+    display: none;
+  }
+
+  .zoom-controls {
+    right: 8px;
+    bottom: 4px;
+  }
+
+  /*
+   * Messages (status, undo, preflight, clipping) dock to the foot of the
+   * screen like a snackbar, over the lower part of the panel. Over the canvas
+   * they covered the label, and the canvas has no spare strip that fits a
+   * two-line message on a 390px screen. The panel's top, where the inspector
+   * starts, stays visible.
+   */
+  .stage-messages {
+    position: fixed;
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 30;
+  }
+
+  .sidebar {
+    flex-basis: 38%;
+    padding: 12px;
+  }
+
+  .sidebar-tabs {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+}
+
 /* ==========================================================================
  * Keyboard, accessibility and help lane: canvas focus, menus, dialogs,
  * shortcuts list, empty-label onboarding, and legible small text.
@@ -877,7 +1530,11 @@ input[type="number"] {
 .panel-head button,
 .merge-panel h2,
 .variable-list code,
-.badge {
+.badge,
+.save-indicator,
+.print-tip,
+.record-undo,
+.record-undo button {
   font-size: 13px;
 }
 
@@ -1029,18 +1686,61 @@ kbd {
   align-items: center;
 }
 
-/* On a phone the canvas is short, and keyboard tips are beside the point:
-   lead with the templates instead. */
+/*
+ * On a phone the canvas is short, and keyboard tips are beside the point: lead
+ * with the templates, as one row of three, so the whole card fits without
+ * scrolling. Pinned to the top of the stage, clear of the zoom strip the phone
+ * layout keeps below the canvas.
+ */
 @media (max-width: 720px) {
   .empty-state {
+    top: 8px;
+    transform: translateX(-50%);
+    /* The stage's bottom 56px is the zoom strip. */
+    max-height: calc(100% - 72px);
     padding: 12px 14px;
   }
 
-  .empty-tips {
+  .empty-tips,
+  .template-hint {
     display: none;
+  }
+
+  .empty-state h2 {
+    font-size: 15px;
   }
 
   .empty-state h3 {
     margin-top: 4px;
   }
+
+  .template-list {
+    flex-direction: row;
+  }
+
+  .template-list button {
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: center;
+    text-align: center;
+    padding-inline: 4px;
+  }
+}
+
+/* ---- dialogs: every one is a showModal() <dialog> (see Modal.tsx) ---- */
+
+dialog.modal:not([open]) {
+  display: none;
+}
+
+:where(dialog.modal) {
+  color: var(--text);
+}
+
+.preview-modal-inner {
+  border: none;
+}
+
+.preview-modal-inner::backdrop {
+  background: rgba(20, 22, 26, 0.6);
 }

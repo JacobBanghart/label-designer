@@ -18,6 +18,11 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "`Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`", action: "Undo / redo", section: "Edit" },
   {
+    keys: "`Ctrl/Cmd+S`",
+    action: "Save now (it also saves as you go)",
+    section: "Edit",
+  },
+  {
     keys: "`Ctrl/Cmd+C` / `Ctrl/Cmd+X` / `Ctrl/Cmd+V`",
     action: "Copy / cut / paste elements",
     section: "Edit",

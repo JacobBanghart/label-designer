@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import type Konva from "konva";
+import type { KonvaEventObject } from "konva/lib/Node";
 
 import {
   isBarcodeElement,
@@ -25,8 +26,25 @@ import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../edito
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
+import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
 import { elementAt } from "../editor/hitTest.ts";
+import { useCoarsePointer } from "./useCoarsePointer.ts";
+import {
+  LONG_PRESS_MS,
+  TAP_SLOP_PX,
+  distance,
+  midpoint,
+  movedBeyondSlop,
+  panToPin,
+  pinchZoom,
+  screenToLabel,
+  selectionOnPress,
+  touchAnchors,
+  touchStartMode,
+  type Point,
+  type TouchMode,
+} from "./touchGestures.ts";
 
 /** Magnetic pull radius, in SCREEN pixels; divided by scale at use. */
 const SNAP_SCREEN_PX = 7;
@@ -40,6 +58,10 @@ export const FIT_MARGIN_PX = 48;
 /** Transformer handle size and rotate-handle distance, in screen pixels. */
 const HANDLE_SIZE_PX = 12;
 const ROTATE_HANDLE_OFFSET_PX = 28;
+
+/** The same, for a finger: a 12px handle is a fraction of a fingertip. */
+const TOUCH_HANDLE_SIZE_PX = 24;
+const TOUCH_ROTATE_HANDLE_OFFSET_PX = 40;
 
 /**
  * Angles the rotate handle snaps to.
@@ -81,6 +103,32 @@ interface Props {
   tool: Tool;
   onToolUsed: () => void;
   dispatch: (action: EditorAction) => void;
+  /** The printer's 1-bit raster, laid over the artwork in "1-bit view". */
+  monoImage?: HTMLCanvasElement | null;
+  /** Taps and long-presses add to the selection instead of replacing it. */
+  multiSelect?: boolean;
+  /** A pinch sets zoom and pan together (pan in screen pixels, as App holds it). */
+  onViewChange?: (zoom: number, pan: Point) => void;
+}
+
+/** One touch gesture in progress, from first finger down to last finger up. */
+interface TouchGesture {
+  mode: TouchMode;
+  /** First finger, screen px relative to the stage. */
+  start: Point;
+  last: Point;
+  /** Past the tap slop: a drag, not a tap. */
+  moved: boolean;
+  pinch?: { startZoom: number; startDistance: number; anchor: Point };
+}
+
+/** Touch points in screen px relative to the stage container. */
+function touchPoints(stage: Konva.Stage, evt: TouchEvent): Point[] {
+  const rect = stage.container().getBoundingClientRect();
+  return Array.from(evt.touches, (touch) => ({
+    x: touch.clientX - rect.left,
+    y: touch.clientY - rect.top,
+  }));
 }
 
 export function LabelCanvas({
@@ -98,7 +146,11 @@ export function LabelCanvas({
   tool,
   onToolUsed,
   dispatch,
+  monoImage,
+  multiSelect = false,
+  onViewChange,
 }: Props) {
+  const coarse = useCoarsePointer();
   const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   const transformerRef = useRef<Konva.Transformer>(null);
   const layerRef = useRef<Konva.Layer>(null);
@@ -282,6 +334,207 @@ export function LabelCanvas({
     return () => container.removeEventListener("dblclick", listener);
   }, []);
 
+  /*
+   * Touch.
+   *
+   * A finger has no right button, no shift key and no hover, so it gets its
+   * own vocabulary: tap selects, drag moves, a drag on empty space pans, two
+   * fingers pinch-zoom and pan, and a long-press adds to the selection. Mouse
+   * input never reaches these handlers -- Konva reports it as mouse events --
+   * so the desktop gestures above are untouched.
+   */
+  const touch = useRef<TouchGesture | null>(null);
+  const longPress = useRef<number | null>(null);
+  // Set when a gesture has already acted on the finger that is lifting, so the
+  // tap Konva fires on touchend does not act on it a second time.
+  const suppressTap = useRef(false);
+
+  function cancelLongPress() {
+    if (longPress.current !== null) window.clearTimeout(longPress.current);
+    longPress.current = null;
+  }
+
+  useEffect(() => cancelLongPress, []);
+
+  /** Abandon any element drag Konva has started or is about to start. */
+  function cancelElementDrags() {
+    const layer = layerRef.current;
+    if (!layer) return;
+    for (const node of layer.find((n: Konva.Node) => n.draggable())) {
+      // Toggling draggable is Konva's own way to drop both a running drag and
+      // one still waiting for the pointer to pass the drag distance.
+      node.draggable(false);
+      node.draggable(true);
+    }
+  }
+
+  /** The element a Konva event target belongs to, if any. */
+  function elementIdOf(node: Konva.Node | null): string | null {
+    for (let current = node; current; current = current.getParent()) {
+      const id = current.id();
+      if (id && doc.elements.some((element) => element.id === id)) return id;
+    }
+    return null;
+  }
+
+  function handleTouchStart(event: KonvaEventObject<TouchEvent>) {
+    const stage = stageRef.current;
+    if (!stage) return;
+    // No page scroll or zoom, and no emulated mouse events after a tap -- those
+    // would replay this gesture through the mouse handlers.
+    if (event.evt.cancelable) event.evt.preventDefault();
+    const points = touchPoints(stage, event.evt);
+    const first = points[0];
+    if (!first) return;
+
+    if (points.length >= 2) {
+      // A second finger turns whatever the first was doing into a pinch.
+      cancelLongPress();
+      cancelElementDrags();
+      // A first finger on a handle has started a resize, and while Konva is
+      // transforming it sends the stage no move events at all.
+      transformerRef.current?.stopTransform();
+      setDraft(null);
+      setMarquee(null);
+      suppressTap.current = true;
+      const second = points[1]!;
+      const centre = midpoint(first, second);
+      touch.current = {
+        mode: "pinch",
+        start: centre,
+        last: centre,
+        moved: true,
+        pinch: {
+          startZoom: scale,
+          startDistance: distance(first, second),
+          anchor: screenToLabel(centre, scale, { x: offsetX, y: offsetY }),
+        },
+      };
+      return;
+    }
+
+    suppressTap.current = false;
+    // A fingertip wobbles; give it the tap slop before an element starts moving.
+    stage.dragDistance(TAP_SLOP_PX);
+    const targetId = elementIdOf(event.target);
+    const mode = touchStartMode({
+      touches: 1,
+      onElement: event.target !== stage,
+      tool,
+      multiSelect,
+    });
+    touch.current = { mode, start: first, last: first, moved: false };
+
+    if (mode === "draw") {
+      handleDrawStart();
+    } else if (mode === "marquee") {
+      const point = pointerInLabelSpace();
+      if (point) setMarquee([point[0], point[1], point[0], point[1]]);
+    } else if (mode === "element" && targetId) {
+      longPress.current = window.setTimeout(() => {
+        longPress.current = null;
+        if (!touch.current || touch.current.moved) return;
+        cancelElementDrags();
+        suppressTap.current = true;
+        dispatch({ type: "toggleSelect", id: targetId });
+        navigator.vibrate?.(10);
+      }, LONG_PRESS_MS);
+    }
+  }
+
+  function handleTouchMove(event: KonvaEventObject<TouchEvent>) {
+    const stage = stageRef.current;
+    const gesture = touch.current;
+    if (!stage || !gesture) return;
+    if (event.evt.cancelable) event.evt.preventDefault();
+    const points = touchPoints(stage, event.evt);
+
+    if (gesture.mode === "pinch") {
+      const [first, second] = points;
+      if (!first || !second || !gesture.pinch) return;
+      const zoom = pinchZoom(
+        gesture.pinch.startZoom,
+        gesture.pinch.startDistance,
+        distance(first, second),
+      );
+      onViewChange?.(
+        zoom,
+        panToPin(
+          gesture.pinch.anchor,
+          midpoint(first, second),
+          zoom,
+          { width: stageWidth, height: stageHeight },
+          { width: geometry.widthPx, height: geometry.heightPx },
+        ),
+      );
+      return;
+    }
+
+    const point = points[0];
+    if (!point) return;
+    if (!gesture.moved) {
+      if (!movedBeyondSlop(gesture.start, point)) return;
+      gesture.moved = true;
+      cancelLongPress();
+      // A finger that travelled was not a tap, whatever it ends on.
+      suppressTap.current = true;
+    }
+
+    if (gesture.mode === "draw") {
+      handleDrawMove();
+    } else if (gesture.mode === "pan") {
+      onPanBy(point.x - gesture.last.x, point.y - gesture.last.y);
+    } else if (gesture.mode === "marquee") {
+      const label = pointerInLabelSpace();
+      if (label) setMarquee((current) => current && [current[0], current[1], label[0], label[1]]);
+    }
+    gesture.last = point;
+  }
+
+  function handleTouchEnd(event: KonvaEventObject<TouchEvent>) {
+    const gesture = touch.current;
+    if (!gesture) return;
+    if (event.evt.cancelable) event.evt.preventDefault();
+    cancelLongPress();
+
+    if (gesture.mode === "pinch") {
+      // Lifting one of two fingers ends the pinch but must not turn the other
+      // into a pan; the gesture is over once every finger is up.
+      if (event.evt.touches.length === 0) touch.current = null;
+      return;
+    }
+    touch.current = null;
+
+    if (gesture.mode === "draw") handleDrawEnd();
+    else if (gesture.mode === "marquee") commitMarquee(true);
+    // A tap on empty space clears the selection, as a click does.
+    else if (gesture.mode === "pan" && !gesture.moved) dispatch({ type: "select", id: null });
+  }
+
+  function handleTouchCancel() {
+    cancelLongPress();
+    touch.current = null;
+    setDraft(null);
+    setMarquee(null);
+  }
+
+  /*
+   * On touch, which handles fit the selection (see touchAnchors). Measured from
+   * the selection's bounding box in screen pixels; undefined on a mouse, which
+   * leaves Konva's default of all eight.
+   */
+  let enabledAnchors: string[] | undefined;
+  if (coarse) {
+    const boxes = doc.elements
+      .filter((element) => selectedIds.includes(element.id))
+      .map((element) => boundingBox(element));
+    if (boxes.length > 0) {
+      const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left));
+      const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
+      enabledAnchors = touchAnchors(width * scale, height * scale, TOUCH_HANDLE_SIZE_PX);
+    }
+  }
+
   // Attach the transformer to whichever node is selected.
   useEffect(() => {
     const transformer = transformerRef.current;
@@ -307,6 +560,9 @@ export function LabelCanvas({
         event.evt.preventDefault();
       }}
       onMouseDown={(event) => {
+        // Touch raises the drag threshold to absorb finger wobble; a mouse is
+        // precise, and moves the moment it drags.
+        stageRef.current?.dragDistance(0);
         // Right or middle button starts a pan and does nothing else: it must not
         // draw, select, or clear the selection.
         if (event.evt.button === 2 || event.evt.button === 1) {
@@ -387,13 +643,18 @@ export function LabelCanvas({
           patch: { fontSizePx: Math.max(4, element.fontSizePx + delta) },
         });
       }}
-      onTouchStart={handleDrawStart}
-      onTouchMove={handleDrawMove}
-      onTouchEnd={handleDrawEnd}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
       style={{
         // The workspace, not the label. The label itself is drawn inside.
         background: "transparent",
         cursor: panActive ? "grabbing" : tool ? "crosshair" : "default",
+        // Every touch gesture here is the canvas's own; the browser must not
+        // also scroll or zoom the page. Only the stage, so the rest of the page
+        // still scrolls normally.
+        touchAction: "none",
       }}
     >
       <Layer ref={layerRef}>
@@ -454,21 +715,32 @@ export function LabelCanvas({
                 element={element}
                 // Hidden while its DOM editor is open, so the text is not drawn twice.
                 hidden={element.id === editingId}
+                // While drawing, a stroke that starts on an element must draw,
+                // not drag the element along with it.
+                draggable={!tool}
                 dispatch={dispatch}
                 onSelect={(additive) =>
-                  dispatch(
-                    additive
-                      ? { type: "toggleSelect", id: element.id }
-                      : selectedIds.includes(element.id)
-                        ? { type: "selectMany", ids: selectedIds }
-                        : { type: "select", id: element.id },
-                  )
+                  dispatch(selectionOnPress(element.id, selectedIds, additive))
                 }
+                onTouchSelect={(dragging) => {
+                  if (suppressTap.current) return;
+                  // Dragging something already selected in multi-select mode
+                  // must move it, not toggle it out of the selection.
+                  const additive = multiSelect && !(dragging && selectedIds.includes(element.id));
+                  dispatch(selectionOnPress(element.id, selectedIds, additive));
+                }}
                 onEditStart={onEditStart}
                 onDragPosition={onDragPosition}
                 onDragDone={onDragDone}
               />
             ))}
+            {monoImage && (
+              <MonoOverlay
+                image={monoImage}
+                widthPx={geometry.widthPx}
+                heightPx={geometry.heightPx}
+              />
+            )}
           </Group>
 
           {/* Live preview of the stroke being drawn. Not part of the document,
@@ -526,16 +798,33 @@ export function LabelCanvas({
 
           <Transformer
             ref={transformerRef}
+            // While a draw tool is active a stroke that starts on a handle must
+            // draw, not resize whatever happens to be selected.
+            listening={!tool}
             rotateEnabled
             keepRatio={false}
             // Konva draws the transformer in screen space -- it measures its
             // nodes' absolute rects and ignores the parent's scale -- so these
             // are screen pixels already. Dividing by the zoom here made handles
             // 50 px slabs zoomed out and 1 px specks zoomed in.
-            anchorSize={HANDLE_SIZE_PX}
+            anchorSize={coarse ? TOUCH_HANDLE_SIZE_PX : HANDLE_SIZE_PX}
             borderStrokeWidth={1}
             anchorStrokeWidth={1}
-            rotateAnchorOffset={ROTATE_HANDLE_OFFSET_PX}
+            anchorCornerRadius={coarse ? 6 : 0}
+            // Finger-sized handles sit just outside the box rather than over
+            // the content, so a tap or double-tap on a short line of text hits
+            // the text, not a handle.
+            padding={coarse ? TOUCH_HANDLE_SIZE_PX / 2 : 0}
+            enabledAnchors={enabledAnchors}
+            // Konva places the rotate handle `padding` closer to the box rather
+            // than further out, so with the touch padding it sat on top of the
+            // top-centre handle. Add the padding back twice: once to undo that,
+            // once to measure from the padded edge.
+            rotateAnchorOffset={
+              coarse
+                ? TOUCH_ROTATE_HANDLE_OFFSET_PX + TOUCH_HANDLE_SIZE_PX
+                : ROTATE_HANDLE_OFFSET_PX
+            }
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
             rotationSnapTolerance={ROTATION_SNAP_TOLERANCE}
             boundBoxFunc={(oldBox, newBox) =>
@@ -588,8 +877,11 @@ interface ElementNodeProps {
   element: Element;
   /** Hidden while its inline DOM editor is open, to avoid drawing the text twice. */
   hidden?: boolean;
+  draggable: boolean;
   dispatch: (action: EditorAction) => void;
   onSelect: (additive: boolean) => void;
+  /** Select by touch: a tap, or the start of a finger drag. */
+  onTouchSelect: (dragging: boolean) => void;
   onEditStart: (id: string) => void;
   onDragPosition: (moving: Element) => { dx: number; dy: number };
   onDragDone: () => void;
@@ -598,8 +890,10 @@ interface ElementNodeProps {
 function ElementNode({
   element,
   hidden,
+  draggable,
   dispatch,
   onSelect,
+  onTouchSelect,
   onEditStart,
   onDragPosition,
   onDragDone,
@@ -630,9 +924,9 @@ function ElementNode({
       width={element.widthPx}
       height={element.heightPx}
       rotation={element.rotation}
-      draggable
+      draggable={draggable}
       onMouseDown={(event) => onSelect(event.evt.shiftKey)}
-      onTap={() => onSelect(false)}
+      onTap={() => onTouchSelect(false)}
       // Also handled on the stage container (see onDoubleClick), which catches
       // the double-clicks this misses; opening the same editor twice is harmless.
       onDblClick={() => {
@@ -642,7 +936,8 @@ function ElementNode({
         if (isTextElement(element)) onEditStart(element.id);
       }}
       onDragStart={(event) => {
-        onSelect(event.evt.shiftKey);
+        if ("touches" in event.evt) onTouchSelect(true);
+        else onSelect(event.evt.shiftKey);
         dispatch({ type: "beginGesture" });
       }}
       onDragMove={(event) => {

@@ -10,7 +10,9 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
-import { removeDataset } from "./dataset.ts";
+import type { Dataset } from "../core/merge.ts";
+import { loadDataset, removeDataset, saveDataset } from "./dataset.ts";
+import { nextId } from "../editor/operations.ts";
 import { migrate } from "./local.ts";
 
 const LIBRARY_KEY = "label-designer:library";
@@ -154,6 +156,13 @@ export function saveToLibrary(doc: LabelDocument): void {
   const library = loadLibrary();
   // Keep an existing position; a new label goes to the end.
   const existing = library[doc.id];
+  // Opening a label autosaves it unchanged. Rewriting it then made "updated"
+  // say "just now" for a label nobody had touched, so the list stopped
+  // answering "which one did I last change?".
+  if (existing && JSON.stringify(existing.doc) === JSON.stringify(doc)) {
+    write(ACTIVE_KEY, doc.id);
+    return;
+  }
   const order = existing?.order ?? nextOrder(library);
   library[doc.id] = { doc, updatedAt: Date.now(), order };
 
@@ -175,6 +184,34 @@ export function removeFromLibrary(id: string): Library {
     else localStorage.removeItem(ACTIVE_KEY);
   }
 
+  return library;
+}
+
+/**
+ * Everything deleting a label throws away: its entry, with its place in the
+ * list, and its merge data. Taken just before a delete so it can be undone.
+ */
+export interface LabelSnapshot {
+  entry: LibraryEntry;
+  dataset: Dataset;
+}
+
+export function snapshotLabel(id: string): LabelSnapshot | null {
+  const entry = loadLibrary()[id];
+  return entry ? { entry, dataset: loadDataset(id) } : null;
+}
+
+/**
+ * Put a deleted label back exactly where it was, with its data.
+ *
+ * Throws StorageFullError like saveToLibrary. Does not change the active
+ * label; reopening it is the caller's decision.
+ */
+export function restoreLabel({ entry, dataset }: LabelSnapshot): Library {
+  const library = loadLibrary();
+  library[entry.doc.id] = entry;
+  if (!write(LIBRARY_KEY, library)) throw new StorageFullError();
+  saveDataset(entry.doc.id, dataset);
   return library;
 }
 
@@ -238,4 +275,53 @@ export function nextUntitledName(library: Library): string {
     const candidate = `Untitled label ${n}`;
     if (!used.has(candidate)) return candidate;
   }
+}
+
+/**
+ * `base`, or `base 2`, `base 3`... -- the first that no label is using.
+ *
+ * Copies and imports used to share their source's name, so the list showed two
+ * identical rows and nothing said which was which.
+ */
+export function uniqueName(library: Library, base: string): string {
+  const used = new Set(Object.values(library).map((e) => e.doc.name));
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const candidate = `${base} ${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
+/**
+ * What importing `incoming` should do, given the labels already saved.
+ *
+ *   - "new":  no label has its id; it is added as it is.
+ *   - "same": a saved label is exactly this design; it is opened, not doubled.
+ *   - "copy": a saved label has its id but differs; the import is added
+ *             beside it under a new id and a name saying where it came from.
+ *
+ * Importing used to load the file under its own id, so the next autosave
+ * silently replaced the saved label of that id -- even the one open -- with
+ * whatever the file held. Nothing is ever overwritten now.
+ */
+export type ImportPlan =
+  | { kind: "new"; doc: LabelDocument }
+  | { kind: "same"; doc: LabelDocument }
+  | { kind: "copy"; doc: LabelDocument; clashesWith: string };
+
+export function planImport(library: Library, incoming: LabelDocument): ImportPlan {
+  const existing = library[incoming.id];
+  if (!existing) return { kind: "new", doc: incoming };
+  if (JSON.stringify(existing.doc) === JSON.stringify(incoming)) {
+    return { kind: "same", doc: existing.doc };
+  }
+  return {
+    kind: "copy",
+    doc: {
+      ...incoming,
+      id: nextId("doc"),
+      name: uniqueName(library, `${incoming.name || "Untitled label"} (imported)`),
+    },
+    clashesWith: existing.doc.name,
+  };
 }

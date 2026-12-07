@@ -11,7 +11,7 @@
  * shortcuts, which work whether or not the canvas has focus.
  */
 
-import { useCallback, useEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 import { isTextElement, type LabelDocument } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
@@ -26,6 +26,15 @@ interface Options {
 
 export function useCanvasKeyboard({ doc, selectedIds, dispatch, onEditStart }: Options) {
   const ref = useRef<HTMLDivElement>(null);
+  /*
+   * The selection as of the last Tab, ahead of the render it causes. Key
+   * repeat can deliver the next Tab before React has re-rendered, and stepping
+   * from the rendered selection would then repeat a step.
+   */
+  const latest = useRef(selectedIds);
+  useLayoutEffect(() => {
+    latest.current = selectedIds;
+  }, [selectedIds]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Only keys aimed at the canvas itself; the inline text editor sits inside it.
@@ -35,11 +44,12 @@ export function useCanvasKeyboard({ doc, selectedIds, dispatch, onEditStart }: O
     if (event.key === "Tab") {
       const next = cycleSelection(
         doc.elements.map((el) => el.id),
-        selectedIds,
+        latest.current,
         event.shiftKey,
       );
       if (next === null) return; // run off the end: let focus move on
       event.preventDefault();
+      latest.current = [next];
       dispatch({ type: "select", id: next });
       return;
     }

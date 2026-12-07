@@ -10,7 +10,7 @@ import type { EditorAction } from "../editor/store.ts";
 import { pxToPt, ptToPx, type DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { NumberInput } from "./NumberInput.tsx";
-import { BindingField } from "./BindingField.tsx";
+import { BindingField, type PreviewRecord } from "./BindingField.tsx";
 
 interface Props {
   element: TextElement;
@@ -18,6 +18,8 @@ interface Props {
   dpi: number;
   /** Merge variable names available to bind the content to. */
   variables: readonly string[];
+  /** The record the canvas is previewing, if any. */
+  preview?: PreviewRecord;
   dispatch: (action: EditorAction) => void;
 }
 
@@ -29,7 +31,7 @@ const VERTICAL: { value: VerticalAlign; label: string }[] = [
   { value: "bottom", label: "Bottom" },
 ];
 
-export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
+export function Inspector({ element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<TextElement>, transient = false) =>
     dispatch({ type: "update", id: element.id, patch, transient });
 
@@ -41,6 +43,7 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
       <div onFocus={() => dispatch({ type: "beginGesture" })}>
         <BindingField
           variables={variables}
+          preview={preview}
           binding={element.binding}
           onChange={(binding) => update({ binding })}
           valueLabel="Content"
