@@ -197,8 +197,8 @@ export function MergePanel({
 
       {dataset.names.length === 0 ? (
         <p className="hint">
-          Add a variable, or import a CSV to use its column headings. Then set any text or barcode
-          to read from it.
+          Add a variable, or import a CSV (or drop one on the label) to use its column headings.
+          Then set any text or barcode to read from it.
         </p>
       ) : (
         <ul className="variable-list">
