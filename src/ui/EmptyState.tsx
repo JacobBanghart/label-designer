@@ -51,7 +51,7 @@ export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props)
       <h2 id="empty-state-title">This label is empty</h2>
       <ul className="empty-tips">
         <li>
-          Press <kbd>T</kbd> for text, or <kbd>R</kbd> and drag on the label for a box.
+          Press <kbd>T</kbd> to type text, or <kbd>R</kbd> and click or drag on the label for a box.
         </li>
         <li>Drop or paste an image or PDF straight onto the label.</li>
         <li>

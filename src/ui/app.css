@@ -2861,3 +2861,12 @@ dialog.more-sheet::backdrop {
     display: none;
   }
 }
+
+/* ==========================================================================
+ * Round 3 "create" lane: canvas focus ring, context menu.
+ * ========================================================================== */
+
+/* Focus the pointer gave the canvas draws no ring (see useCanvasKeyboard). */
+.stage-canvas[data-pointer-focus]:focus-visible {
+  outline: none;
+}

@@ -42,6 +42,8 @@ export function useCanvasKeyboard({ doc, selectedIds, dispatch, onEditStart }: O
     if (event.ctrlKey || event.metaKey || event.altKey) return;
 
     if (event.key === "Tab") {
+      // Stepping through elements is keyboard navigation: show the ring again.
+      delete event.currentTarget.dataset.pointerFocus;
       const next = cycleSelection(
         doc.elements.map((el) => el.id),
         latest.current,
@@ -54,6 +56,40 @@ export function useCanvasKeyboard({ doc, selectedIds, dispatch, onEditStart }: O
       return;
     }
   };
+
+  /*
+   * The focus ring is for keyboard users. Chrome keeps :focus-visible on the
+   * canvas once any key is pressed -- a shortcut, a nudge -- so every later
+   * click on it still drew a heavy ring around the whole view. A pointer
+   * press marks focus as the pointer's; Tab onto or within the canvas clears
+   * the mark (see onKeyDown and the focus listener).
+   */
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    // Whether the last key pressed anywhere was Tab: focus that arrives then
+    // is keyboard navigation. Focus put back by code (after inline editing)
+    // keeps whichever ring state the canvas had.
+    let tabbed = false;
+    const onPointerDown = () => {
+      tabbed = false;
+      node.dataset.pointerFocus = "";
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      tabbed = event.key === "Tab";
+    };
+    const onFocus = () => {
+      if (tabbed) delete node.dataset.pointerFocus;
+    };
+    node.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKey, true);
+    node.addEventListener("focus", onFocus);
+    return () => {
+      node.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKey, true);
+      node.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   useEffect(() => {
     function onWindowKeyDown(event: globalThis.KeyboardEvent) {
