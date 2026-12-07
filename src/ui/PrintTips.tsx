@@ -6,8 +6,14 @@
  * needed once per printer setup rather than on every visit.
  *
  * Non-modal. It opens under its button, placed like a menu (clamped to the
- * screen); Escape, the close button or a click elsewhere closes it, and
- * keyboard focus goes back to the button.
+ * screen), and takes focus so a keyboard or screen-reader user lands in it;
+ * Escape, the close button or a click elsewhere closes it, and keyboard focus
+ * goes back to the button.
+ *
+ * It is measured out of the flow (fixed, hidden, at 0,0). Measured in the
+ * flow, its 320px pushed the toolbar's buttons aside -- the Print tips button
+ * included -- and it was then placed under where the button had been pushed
+ * to, about 290px left of and 40px below the real one.
  */
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -53,6 +59,12 @@ export function PrintTips(props: PrintChecklistInput) {
       window.removeEventListener("scroll", place, true);
     };
   }, [open]);
+
+  // Focus moves in once it is placed: while hidden it cannot take focus.
+  const placed = position !== null;
+  useEffect(() => {
+    if (open && placed) panelRef.current?.focus({ preventScroll: true });
+  }, [open, placed]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +112,8 @@ export function PrintTips(props: PrintChecklistInput) {
           className="print-tips-panel"
           role="dialog"
           aria-labelledby={titleId}
-          style={position ?? { visibility: "hidden" }}
+          tabIndex={-1}
+          style={position ?? { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
         >
           <div className="print-tips-head">
             <h2 id={titleId}>Print tips</h2>

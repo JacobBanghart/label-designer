@@ -2901,3 +2901,9 @@ dialog.more-sheet::backdrop {
 .run-problems .warning li + li {
   margin-top: 4px;
 }
+
+/* ---- Print tips popover: focused on open; no ring for a pointer open ---- */
+
+.print-tips-panel:focus:not(:focus-visible) {
+  outline: none;
+}
