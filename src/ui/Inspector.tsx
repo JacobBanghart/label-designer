@@ -37,15 +37,18 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
     <div className="inspector">
       <h2>Text</h2>
 
-      <BindingField
-        variables={variables}
-        binding={element.binding}
-        onChange={(binding) => update({ binding })}
-        valueLabel="Content"
-        value={element.text}
-        onValueChange={(text) => update({ text }, true)}
-        multiline
-      />
+      {/* Each visit to the field is its own undo step, typed as one gesture. */}
+      <div onFocus={() => dispatch({ type: "beginGesture" })}>
+        <BindingField
+          variables={variables}
+          binding={element.binding}
+          onChange={(binding) => update({ binding })}
+          valueLabel="Content"
+          value={element.text}
+          onValueChange={(text) => update({ text }, true)}
+          multiline
+        />
+      </div>
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 

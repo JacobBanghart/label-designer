@@ -78,3 +78,72 @@ describe("selection-wide edits", () => {
     expect(run(start, { type: "nudge", ids: [], dx: 1, dy: 0 })).toBe(start);
   });
 });
+
+/*
+ * beginGesture used to push the present document, which push() ignores as
+ * identical -- so a drag amended the PREVIOUS undo step, and one Undo after a
+ * drag also reverted whatever came before it.
+ */
+describe("gestures", () => {
+  function withText(): { state: EditorState; id: string } {
+    const doc = createDocument();
+    const text = createTextElement(doc);
+    const state = run(
+      { history: createHistory(doc), selectedIds: [] },
+      { type: "addElement", element: text },
+    );
+    return { state, id: text.id };
+  }
+
+  const x = (state: EditorState, id: string) =>
+    state.history.present.elements.find((el) => el.id === id)!.x;
+
+  it("makes a drag its own undo step, separate from the edit before it", () => {
+    const { state, id } = withText();
+    const moved = run(state, { type: "update", id, patch: { x: 100 } });
+
+    const dragged = run(
+      moved,
+      { type: "beginGesture" },
+      { type: "update", id, patch: { x: 110 }, transient: true },
+      { type: "update", id, patch: { x: 120 }, transient: true },
+      { type: "update", id, patch: { x: 130 }, transient: true },
+    );
+    expect(x(dragged, id)).toBe(130);
+
+    const undone = run(dragged, { type: "undo" });
+    expect(x(undone, id)).toBe(100);
+    expect(x(run(undone, { type: "undo" }), id)).not.toBe(100);
+  });
+
+  it("gives two drags in a row two undo steps", () => {
+    const { state, id } = withText();
+    const twice = run(
+      state,
+      { type: "beginGesture" },
+      { type: "update", id, patch: { x: 50 }, transient: true },
+      { type: "beginGesture" },
+      { type: "update", id, patch: { x: 60 }, transient: true },
+    );
+    expect(x(run(twice, { type: "undo" }), id)).toBe(50);
+  });
+
+  it("collapses a multi-node transform, one update per node, into one step", () => {
+    const start = threeSelected();
+    const [a, b] = start.selectedIds as [string, string];
+    const transformed = run(
+      start,
+      { type: "beginGesture" },
+      { type: "beginGesture" },
+      { type: "update", id: a, patch: { x: 1 }, transient: true },
+      { type: "update", id: b, patch: { x: 2 }, transient: true },
+    );
+    expect(run(transformed, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+
+  it("does not let a gesture that changed nothing add an undo step", () => {
+    const { state } = withText();
+    const after = run(state, { type: "beginGesture" });
+    expect(after.history).toBe(state.history);
+  });
+});

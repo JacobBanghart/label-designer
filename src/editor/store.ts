@@ -40,6 +40,12 @@ export interface EditorState {
   history: History<LabelDocument>;
   /** Paint order is irrelevant here; this is a set, kept as an array for React. */
   selectedIds: readonly string[];
+  /**
+   * True only straight after a transient update, so the next transient update
+   * amends that same undo step. Anything else that touches history, and
+   * beginGesture, clears it, so a new gesture's first update starts a step.
+   */
+  amendable?: boolean;
 }
 
 export type EditorAction =
@@ -68,6 +74,17 @@ export type EditorAction =
   | { type: "redo" };
 
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  const next = reduce(state, action);
+  const amendable =
+    action.type === "update" && action.transient
+      ? true
+      : action.type === "beginGesture" || next.history !== state.history
+        ? false
+        : state.amendable;
+  return next.amendable === amendable ? next : { ...next, amendable };
+}
+
+function reduce(state: EditorState, action: EditorAction): EditorState {
   const doc = state.history.present;
 
   switch (action.type) {
@@ -99,11 +116,14 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 
     case "update": {
       const next = updateElement(doc, action.id, action.patch);
-      // Transient updates amend the present instead of adding an undo step, so
-      // a drag collapses into a single entry (see beginGesture).
+      // A transient update opens an undo step if none is open, and amends it
+      // otherwise, so a drag collapses into a single entry (see beginGesture).
       return {
         ...state,
-        history: action.transient ? amend(state.history, next) : push(state.history, next),
+        history:
+          action.transient && state.amendable
+            ? amend(state.history, next)
+            : push(state.history, next),
       };
     }
 
@@ -196,10 +216,17 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, history: push(state.history, next) };
     }
 
-    // Snapshots the current document so the gesture that follows is one undo
-    // step. Subsequent updates during the gesture pass transient: true.
+    /*
+     * Marks the start of a gesture: its first transient update opens a new undo
+     * step and the rest amend it.
+     *
+     * This used to push the current document, but push() ignores a state
+     * identical to the present -- so it did nothing, and the gesture's updates
+     * amended the PREVIOUS step. One Undo after a drag then also reverted
+     * whatever was done before the drag.
+     */
     case "beginGesture":
-      return { ...state, history: push(state.history, doc) };
+      return { ...state, amendable: false };
 
     case "undo": {
       const history = undo(state.history);
