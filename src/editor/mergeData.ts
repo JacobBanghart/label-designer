@@ -7,9 +7,16 @@
  * through the same code and produces the same dataset.
  */
 
-import { isBarcodeElement, isTextElement, type LabelDocument } from "../core/document.ts";
+import {
+  isBarcodeElement,
+  isTextElement,
+  type LabelDocument,
+  type TextElement,
+} from "../core/document.ts";
 import type { Dataset, MergeRecord } from "../core/merge.ts";
 import { parseCsv } from "./csv.ts";
+import { createTextElement } from "./operations.ts";
+import { placeFree } from "./placement.ts";
 
 /** A file that should be read as merge data rather than placed as an image. */
 export function isCsvFile(file: { name: string; type: string }): boolean {
@@ -99,4 +106,24 @@ export function addVariables(
   const records =
     dataset.records.length > 0 ? dataset.records.map(fill) : sample ? [fill(sample)] : [];
   return { names: merged, records };
+}
+
+/**
+ * A text box reading `name`, in free space on the label: the Data tab's
+ * "Insert", so binding a variable does not mean going to Design, adding text,
+ * and picking the column under Source. One line tall and shrinking to fit,
+ * since a variable's values vary in length. Shows `sample` (the previewed
+ * record's value) or else the variable's name until it is resolved.
+ */
+export function createBoundText(doc: LabelDocument, name: string, sample?: string): TextElement {
+  const base = createTextElement(doc, sample?.trim() ? sample : name);
+  const heightPx = Math.round(base.fontSizePx * 1.3);
+  return placeFree(doc, {
+    ...base,
+    heightPx,
+    y: base.y + Math.round((base.heightPx - heightPx) / 2),
+    verticalAlign: "middle",
+    binding: name,
+    shrinkToFit: true,
+  });
 }

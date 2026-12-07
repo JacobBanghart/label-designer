@@ -2965,3 +2965,107 @@ dialog.more-sheet::backdrop {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* Data tab: Insert a variable on the label, from its row in the list. */
+.variable-list button.variable-insert {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.variable-list button.variable-insert:hover {
+  color: var(--accent);
+  background: #f2f1ff;
+}
+
+/* "Add row" and "Delete record 120" each stay on one line. */
+.record-actions button {
+  white-space: nowrap;
+}
+
+/* Data tab: every record, filterable, past ten of them. */
+.record-list {
+  margin-top: 16px;
+}
+
+.record-list-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.record-list-tools input {
+  flex: 1;
+  min-width: 0;
+}
+
+.record-list-tools button {
+  white-space: nowrap;
+}
+
+.record-list-tools button.active {
+  border-color: var(--accent);
+  background: #f2f1ff;
+}
+
+.record-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.record-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.record-rows button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.record-rows button:hover {
+  background: #f7f7fb;
+}
+
+.record-rows button[aria-current="true"] {
+  background: #f2f1ff;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.record-row-number {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-row-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge.danger {
+  background: #fdecea;
+  color: #a4161a;
+}
+
+.badge.caution {
+  background: #fff4e0;
+  color: #8a4b00;
+}

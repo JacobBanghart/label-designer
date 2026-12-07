@@ -63,7 +63,13 @@ import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
-import { addVariables, describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
+import {
+  addVariables,
+  createBoundText,
+  describeImport,
+  isCsvFile,
+  readCsvFile,
+} from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
@@ -529,8 +535,14 @@ export function App() {
    * click made that impossible. The Printer tab says what is selected and
    * offers the way back instead.
    */
+  /** Set by the Data tab's Insert, whose new element is selected without leaving Data. */
+  const stayOnData = useRef(false);
   useEffect(() => {
-    if (selectedIds.length > 0) setSidebarTab((tab) => (tab === "printer" ? tab : "design"));
+    const keepData = stayOnData.current;
+    stayOnData.current = false;
+    if (selectedIds.length > 0) {
+      setSidebarTab((tab) => (tab === "printer" || (keepData && tab === "data") ? tab : "design"));
+    }
   }, [selectedIds]);
 
   // The text element being edited inline, if it still exists (undo can remove it).
@@ -1433,6 +1445,12 @@ export function App() {
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
                 onShowDesign={() => setSidebarTab("design")}
+                onInsertVariable={(name) => {
+                  // Stays on Data, so several variables go on in a row.
+                  stayOnData.current = true;
+                  const element = createBoundText(doc, name, record?.[name]);
+                  dispatch({ type: "addElement", element });
+                }}
               />
             ) : sidebarTab === "design" ? (
               <>
