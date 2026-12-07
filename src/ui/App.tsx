@@ -37,6 +37,7 @@ import {
   setActiveId,
   snapshotFromTrash,
   snapshotLabel,
+  takePlaceOf,
   type Library,
   type LabelSnapshot,
   uniqueName,
@@ -58,7 +59,13 @@ import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
-import { addVariables, describeImport, isCsvFile, readCsvFile } from "../editor/mergeData.ts";
+import {
+  addVariables,
+  createBoundText,
+  describeImport,
+  isCsvFile,
+  readCsvFile,
+} from "../editor/mergeData.ts";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
@@ -102,6 +109,8 @@ import { usePrintFlow } from "./PrintFlow.tsx";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
+import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
+import { useLabelUndo } from "./useLabelUndo.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
@@ -221,6 +230,10 @@ export function App() {
   /** The open document, for an Undo pressed seconds after the action it undoes. */
   const docRef = useRef(doc);
   docRef.current = doc;
+  /** Ctrl/Cmd+Z after deleting a label puts it back (useLabelUndo.ts). */
+  const labelUndo = useLabelUndo(docRef, toast.dismiss);
+  /** Bumped to focus and select the name field: after Duplicate. */
+  const [nameRequest, setNameRequest] = useState(0);
   /** Touch: taps add to the selection instead of replacing it. */
   const [multiSelect, setMultiSelect] = useState(false);
   /** Phone toolbar: the "More" sheet is open, from More or from a tap on the title. */
@@ -242,6 +255,12 @@ export function App() {
   const [library, setLibrary] = useState<Library>(() => loadLibrary());
   const [trash, setTrash] = useState<TrashItem[]>(() => loadTrash());
   const [libraryReveal, setLibraryReveal] = useState<LibraryReveal | null>(null);
+  /*
+   * The open label, when it is an untouched blank: an import or restore that
+   * opens another label replaces it, rather than leaving an orphan "Untitled
+   * label" behind in the list (see labelLifecycle.ts).
+   */
+  const blankId = isUntouchedLabel(doc, dataset) ? doc.id : null;
   const showLibrary = useCallback((target: LibraryReveal["target"]) => {
     setSidebarTab("labels");
     setLibraryReveal({ target, n: Date.now() });
@@ -401,6 +420,14 @@ export function App() {
   /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
   const importImages = useCallback(
     async (files: FileList | File[], dropPoint?: { x: number; y: number }) => {
+      // Artwork landing on an untouched label names it after its file, once.
+      let named = false;
+      const nameFrom = (fileName: string) => {
+        if (named) return undefined;
+        named = true;
+        const unique = (base: string) => uniqueName(loadLibrary(), base);
+        return nameForImport(doc, dataset, fileName, unique) ?? undefined;
+      };
       for (const file of Array.from(files)) {
         if (isCsvFile(file)) {
           await importCsvData(file);
@@ -411,7 +438,8 @@ export function App() {
           await importPdfFile(file, {
             doc,
             pick: pdfPicker.pick,
-            addElement: (element) => dispatch({ type: "addElement", element }),
+            addElement: (element) =>
+              dispatch({ type: "addElement", element, name: nameFrom(file.name) }),
             openAsLabels: (docs) => {
               if (!flushAutosave()) return false;
               try {
@@ -420,7 +448,7 @@ export function App() {
                 setSaveError(err instanceof Error ? err.message : "Could not save.");
                 return false;
               }
-              setLibrary(loadLibrary());
+              setLibrary(blankId ? takePlaceOf(docs[0]!.id, blankId) : loadLibrary());
               setActiveId(docs[0]!.id);
               dispatch({ type: "load", doc: docs[0]! });
               return true;
@@ -446,12 +474,15 @@ export function App() {
           type: "addElement",
           // A free spot, smaller if need be, rather than on top of the artwork.
           element: dropPoint ? placeAt(doc, element, dropPoint) : placeNew(doc, element),
+          name: nameFrom(file.name),
         });
       }
     },
     [
       dispatch,
       doc,
+      dataset,
+      blankId,
       importCsvData,
       showStatus,
       clearStatus,
@@ -514,8 +545,14 @@ export function App() {
    * click made that impossible. The Printer tab says what is selected and
    * offers the way back instead.
    */
+  /** Set by the Data tab's Insert, whose new element is selected without leaving Data. */
+  const stayOnData = useRef(false);
   useEffect(() => {
-    if (selectedIds.length > 0) setSidebarTab((tab) => (tab === "printer" ? tab : "design"));
+    const keepData = stayOnData.current;
+    stayOnData.current = false;
+    if (selectedIds.length > 0) {
+      setSidebarTab((tab) => (tab === "printer" || (keepData && tab === "data") ? tab : "design"));
+    }
   }, [selectedIds]);
 
   // The text element being edited inline, if it still exists (undo can remove it).
@@ -590,9 +627,12 @@ export function App() {
     [dispatch, doc.id, flushAutosave],
   );
 
-  /** Save a newly made label (and its data) and open it, or report why it could not be. */
+  /**
+   * Save a newly made label (and its data) and open it, or report why it could
+   * not be. With `replaceBlank`, it takes the place of an untouched blank label.
+   */
   const createAndOpen = useCallback(
-    (next: LabelDocument, data?: Dataset) => {
+    (next: LabelDocument, data?: Dataset, replaceBlank = false) => {
       try {
         saveToLibrary(next);
       } catch (err) {
@@ -600,10 +640,11 @@ export function App() {
         return;
       }
       if (data) saveDataset(next.id, data);
-      setLibrary(loadLibrary());
+      const blank = replaceBlank && blankId !== next.id ? blankId : null;
+      setLibrary(blank ? takePlaceOf(next.id, blank) : loadLibrary());
       dispatch({ type: "load", doc: next });
     },
-    [dispatch],
+    [dispatch, blankId],
   );
 
   const handleNew = useCallback(() => {
@@ -623,7 +664,23 @@ export function App() {
     createAndOpen(copy, dataset);
     // Next to its original, not at the far end of the list.
     setLibrary(placeAfter(copy.id, doc.id));
-  }, [createAndOpen, dataset, doc, flushAutosave]);
+    // Said, and the name ready to type over: a copy usually wants its own.
+    const notice = duplicateNotice(copy);
+    const barcodes = notice.barcodeIds;
+    toast.show({
+      message: notice.message,
+      action: barcodes.length
+        ? {
+            label: barcodes.length === 1 ? "Select barcode" : "Select barcodes",
+            run: () => {
+              setSidebarTab("design");
+              dispatch({ type: "selectMany", ids: barcodes });
+            },
+          }
+        : undefined,
+    });
+    setNameRequest((n) => n + 1);
+  }, [createAndOpen, dataset, dispatch, doc, flushAutosave, toast.show]);
 
   /** Open a .json label design as a label of its own, never over an existing one. */
   const importLabelFile = useCallback(
@@ -636,8 +693,10 @@ export function App() {
       if (!flushAutosave()) return;
       // Never under an id already in use: see planImport.
       const plan = planImport(loadLibrary(), parsed.doc);
-      if (plan.kind === "same") handleOpen(plan.doc);
-      else createAndOpen(plan.doc);
+      if (plan.kind === "same") {
+        handleOpen(plan.doc);
+        if (blankId && blankId !== plan.doc.id) setLibrary(removeFromLibrary(blankId));
+      } else createAndOpen(plan.doc, undefined, true);
       clearStatus();
       toast.show({
         message:
@@ -648,7 +707,7 @@ export function App() {
               : `Imported “${plan.doc.name}”.`,
       });
     },
-    [createAndOpen, flushAutosave, handleOpen, toast.show, showStatus, clearStatus],
+    [createAndOpen, flushAutosave, handleOpen, blankId, toast.show, showStatus, clearStatus],
   );
 
   /**
@@ -686,11 +745,12 @@ export function App() {
   const restoreFromTrash = useCallback(
     (item: TrashItem) => {
       const snapshot = snapshotFromTrash(loadLibrary(), item);
-      if (!restoreDeleted(snapshot, true, null)) return;
+      // An untouched blank label open now gives way to the restored one.
+      if (!restoreDeleted(snapshot, true, blankId)) return;
       setTrash(removeFromTrash(item.entry.doc.id));
       toast.show({ message: `Restored “${snapshot.entry.doc.name || "Untitled label"}”.` });
     },
-    [restoreDeleted, toast.show],
+    [restoreDeleted, blankId, toast.show],
   );
 
   const handleDelete = useCallback(
@@ -703,31 +763,32 @@ export function App() {
       setLibrary(remaining);
 
       let placeholderId: string | null = null;
+      let docAfter = doc;
       if (wasOpen) {
         // Deleting the open label has to leave something on screen.
         const next = loadActive() ?? createBlankLike(doc);
         if (!remaining[next.id]) placeholderId = next.id;
         dispatch({ type: "load", doc: next });
+        docAfter = next;
       }
 
       if (snapshot) {
         // Recovery after the notice has gone: see storage/trash.ts.
         setTrash(pushToTrash({ ...snapshot, deletedAt: Date.now() }));
+        // Undone from the notice, or by Ctrl+Z like an element delete.
+        labelUndo.arm(() => {
+          if (restoreDeleted(snapshot, wasOpen, placeholderId)) {
+            setTrash(removeFromTrash(id));
+          }
+        }, docAfter);
         toast.show({
           message: `Deleted “${snapshot.entry.doc.name || "Untitled label"}”.`,
-          action: {
-            label: "Undo",
-            run: () => {
-              if (restoreDeleted(snapshot, wasOpen, placeholderId)) {
-                setTrash(removeFromTrash(id));
-              }
-            },
-          },
+          action: { label: "Undo", run: labelUndo.run },
           secondary: { label: "Recently deleted", run: () => showLibrary("trash") },
         });
       }
     },
-    [dispatch, doc, restoreDeleted, showLibrary, toast.show],
+    [dispatch, doc, labelUndo, restoreDeleted, showLibrary, toast.show],
   );
 
   // Print, with its confirmation: the run's and the label's problems, and the checklist.
@@ -811,9 +872,13 @@ export function App() {
           onDuplicate={handleDuplicate}
           onShowAll={() => showLibrary("list")}
         />
-        <DocNameField name={doc.name} dispatch={dispatch} />
+        <DocNameField name={doc.name} dispatch={dispatch} selectRequest={nameRequest} />
         <PhoneTitle name={doc.name} onOpen={() => setMoreOpen("name")} />
-        <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
+        <SaveIndicator
+          state={saveStatus.state}
+          flashing={saveStatus.flashing}
+          onExportJson={() => exportJson(doc)}
+        />
 
         <div className="group history">
           <button
@@ -1298,6 +1363,7 @@ export function App() {
                 onDelete={handleDelete}
                 onReorder={(ids) => setLibrary(reorderLibrary(ids))}
                 onRestore={restoreFromTrash}
+                onUndoDelete={labelUndo.run}
                 reveal={libraryReveal}
               />
             ) : sidebarTab === "data" ? (
@@ -1309,6 +1375,12 @@ export function App() {
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
                 onShowDesign={() => setSidebarTab("design")}
+                onInsertVariable={(name) => {
+                  // Stays on Data, so several variables go on in a row.
+                  stayOnData.current = true;
+                  const element = createBoundText(doc, name, record?.[name]);
+                  dispatch({ type: "addElement", element });
+                }}
               />
             ) : sidebarTab === "design" ? (
               <>

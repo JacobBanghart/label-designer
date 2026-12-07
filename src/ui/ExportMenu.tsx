@@ -29,6 +29,8 @@ export interface ExportAction {
   id: string;
   label: string;
   hint: string;
+  /** Drawn before the text: a label's thumbnail in the Labels menu. */
+  icon?: ReactNode;
   run: () => void | Promise<void>;
 }
 
@@ -186,13 +188,26 @@ export function ExportMenu({ label, ariaLabel, icon, actions }: Props) {
               type="button"
               role="menuitem"
               tabIndex={-1}
+              className={action.icon ? "has-icon" : undefined}
               onClick={() => {
                 close();
                 void action.run();
               }}
             >
-              <span className="menu-label">{action.label}</span>
-              <span className="menu-hint">{action.hint}</span>
+              {action.icon ? (
+                <>
+                  {action.icon}
+                  <span className="menu-text">
+                    <span className="menu-label">{action.label}</span>
+                    <span className="menu-hint">{action.hint}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="menu-label">{action.label}</span>
+                  <span className="menu-hint">{action.hint}</span>
+                </>
+              )}
             </button>
           ))}
         </div>

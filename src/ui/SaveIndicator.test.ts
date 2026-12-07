@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { createDocument, renameDocument } from "../editor/operations.ts";
-import { saveState } from "./SaveIndicator.tsx";
+import { saveHelp, saveState } from "./SaveIndicator.tsx";
 
 describe("saveState", () => {
   const saved = createDocument();
@@ -16,5 +16,18 @@ describe("saveState", () => {
 
   it("is an error whenever the last write failed", () => {
     expect(saveState(saved, saved, "Browser storage is full.")).toBe("error");
+  });
+});
+
+describe("saveHelp", () => {
+  it("says where the work is kept, and how to keep a copy elsewhere", () => {
+    const help = saveHelp("saved");
+    expect(help.title).toBe("Saved in this browser only");
+    expect(help.body).toContain("Export JSON to back up");
+    expect(help.body).toContain("another device");
+  });
+
+  it("says a failed save failed", () => {
+    expect(saveHelp("error").title).toBe("Not saved");
   });
 });

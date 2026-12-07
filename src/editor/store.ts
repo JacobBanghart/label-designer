@@ -56,7 +56,11 @@ export type EditorAction =
   | { type: "load"; doc: LabelDocument }
   | { type: "addText" }
   | { type: "addShape"; kind: ShapeKind }
-  | { type: "addElement"; element: Element }
+  /**
+   * `name`, when given, renames the label in the same undo step: artwork from
+   * a file names the untouched label it lands on (see ui/labelLifecycle.ts).
+   */
+  | { type: "addElement"; element: Element; name?: string }
   | { type: "update"; id: string; patch: Partial<Element>; transient?: boolean }
   | { type: "remove"; ids: readonly string[] }
   | { type: "reorder"; id: string; direction: "forward" | "backward" }
@@ -127,11 +131,13 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     }
 
     // Used by drag-to-draw, which builds its own geometry from the gesture.
-    case "addElement":
+    case "addElement": {
+      const added = addElement(doc, action.element);
       return {
-        history: push(state.history, addElement(doc, action.element)),
+        history: push(state.history, action.name ? renameDocument(added, action.name) : added),
         selectedIds: [action.element.id],
       };
+    }
 
     case "update": {
       const next = updateElement(doc, action.id, action.patch);

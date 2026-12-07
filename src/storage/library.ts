@@ -190,6 +190,24 @@ export function removeFromLibrary(id: string): Library {
 }
 
 /**
+ * Drop the label `oldId` and put `newId` in its place in the list: an
+ * untouched blank label giving way to the import or restore that replaces it
+ * (see ui/labelLifecycle.ts). Not a delete -- nothing goes to the trash, since
+ * there was nothing in it. Returns the library as stored.
+ */
+export function takePlaceOf(newId: string, oldId: string): Library {
+  if (newId === oldId) return loadLibrary();
+  const library = loadLibrary();
+  const old = library[oldId];
+  const entry = library[newId];
+  if (old && entry) {
+    library[newId] = { ...entry, order: old.order };
+    write(LIBRARY_KEY, library);
+  }
+  return removeFromLibrary(oldId);
+}
+
+/**
  * Everything deleting a label throws away: its entry, with its place in the
  * list, and its merge data. Taken just before a delete so it can be undone.
  */

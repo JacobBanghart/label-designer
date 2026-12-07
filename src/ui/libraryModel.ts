@@ -109,3 +109,34 @@ export function trashMeta({ entry, dataset, deletedAt }: TrashItem, now = Date.n
     .filter(Boolean)
     .join(" · ");
 }
+
+/** A label just deleted from the list, holding its row until the pointer leaves. */
+export interface DeletedRow {
+  id: string;
+  name: string;
+  /** Its index in the unfiltered list when it went. */
+  index: number;
+  /** Its row's height in CSS px, so the held row takes exactly its space. */
+  height?: number;
+}
+
+export type ListRow = { kind: "label"; entry: LibraryEntry } | { kind: "deleted"; row: DeletedRow };
+
+/**
+ * The rows to draw, with a just-deleted label's row held in place.
+ *
+ * Without it the next row slid up into the gap, putting its x under the
+ * pointer that had just clicked one: a second click deleted a second label.
+ * The held row goes once the label is back (Undo) or the caller drops it.
+ * Not inside a filtered list, where the rows around it are not its neighbours.
+ */
+export function rowsWithDeleted(
+  entries: readonly LibraryEntry[],
+  deleted: DeletedRow | null,
+  filtering: boolean,
+): ListRow[] {
+  const rows: ListRow[] = entries.map((entry) => ({ kind: "label", entry }));
+  if (!deleted || filtering || entries.some((e) => e.doc.id === deleted.id)) return rows;
+  rows.splice(Math.min(deleted.index, rows.length), 0, { kind: "deleted", row: deleted });
+  return rows;
+}

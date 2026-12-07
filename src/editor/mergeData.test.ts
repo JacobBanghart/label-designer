@@ -4,6 +4,7 @@ import type { Dataset } from "../core/merge.ts";
 import { resolveDocument } from "../core/merge.ts";
 import {
   addVariables,
+  createBoundText,
   describeImport,
   insertRecord,
   isCsvFile,
@@ -111,5 +112,33 @@ describe("addVariables", () => {
 
   it("adds no row without a sample", () => {
     expect(addVariables({ names: [], records: [] }, ["a"])).toEqual({ names: ["a"], records: [] });
+  });
+});
+
+describe("createBoundText", () => {
+  it("is a one-line text box bound to the variable, shrinking to fit", () => {
+    const doc = createDocument();
+    const el = createBoundText(doc, "name", "Ada Lovelace");
+    expect(el.binding).toBe("name");
+    expect(el.text).toBe("Ada Lovelace");
+    expect(el.shrinkToFit).toBe(true);
+    expect(el.heightPx).toBeLessThan(el.fontSizePx * 2);
+  });
+
+  it("shows the variable's name when there is no value yet", () => {
+    expect(createBoundText(createDocument(), "sku", "  ").text).toBe("sku");
+  });
+
+  it("lands in free space, not on top of what is there", () => {
+    const doc = createDocument();
+    const first = createBoundText(doc, "name");
+    const withFirst = { ...doc, elements: [first] };
+    const second = createBoundText(withFirst, "company");
+    const overlaps =
+      second.x < first.x + first.widthPx &&
+      first.x < second.x + second.widthPx &&
+      second.y < first.y + first.heightPx &&
+      first.y < second.y + second.heightPx;
+    expect(overlaps).toBe(false);
   });
 });

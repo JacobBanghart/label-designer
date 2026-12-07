@@ -8,6 +8,7 @@ import {
   filterEntries,
   libraryRows,
   relativeTime,
+  rowsWithDeleted,
   sizeDescription,
   switcherEntries,
   trashMeta,
@@ -146,5 +147,30 @@ describe("trash text", () => {
     expect(relativeTime(now - 20_000, now)).toBe("just now");
     expect(relativeTime(now - 3 * 3600_000, now)).toBe("3h ago");
     expect(relativeTime(now - 2 * 86_400_000, now)).toBe("2d ago");
+  });
+});
+
+describe("rowsWithDeleted", () => {
+  const entries = libraryRows(libraryOf([doc("a"), 1], [doc("c"), 3]), doc("a"));
+  const deleted = { id: "b", name: "b", index: 1 };
+  const kinds = (rows: ReturnType<typeof rowsWithDeleted>) =>
+    rows.map((r) => (r.kind === "label" ? r.entry.doc.id : `deleted:${r.row.id}`));
+
+  it("holds the deleted label's row where it was, so the next row stays put", () => {
+    expect(kinds(rowsWithDeleted(entries, deleted, false))).toEqual(["a", "deleted:b", "c"]);
+  });
+
+  it("drops the held row once the label is back", () => {
+    const back = libraryRows(libraryOf([doc("a"), 1], [doc("b"), 2], [doc("c"), 3]), doc("a"));
+    expect(kinds(rowsWithDeleted(back, deleted, false))).toEqual(["a", "b", "c"]);
+  });
+
+  it("does not hold a row in a filtered list, or past the end", () => {
+    expect(kinds(rowsWithDeleted(entries, deleted, true))).toEqual(["a", "c"]);
+    expect(kinds(rowsWithDeleted(entries, { ...deleted, index: 9 }, false))).toEqual([
+      "a",
+      "c",
+      "deleted:b",
+    ]);
   });
 });

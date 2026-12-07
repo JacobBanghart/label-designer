@@ -225,6 +225,8 @@ function nameBadge(): LabelDocument {
       verticalAlign: "middle",
       text: "Ada Lovelace",
       binding: "name",
+      // A long value shrinks to fit the badge rather than being cut off.
+      shrinkToFit: true,
     },
     {
       ...text,
@@ -237,6 +239,7 @@ function nameBadge(): LabelDocument {
       verticalAlign: "middle",
       text: "Analytical Engines Ltd",
       binding: "company",
+      shrinkToFit: true,
     },
   ]);
 }

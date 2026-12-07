@@ -80,7 +80,8 @@ body {
 .doc-name:hover,
 .doc-name:focus {
   border-color: var(--border);
-  background: #fff;
+  /* Color only: the shorthand reset background-repeat, tiling the pencil. */
+  background-color: #fff;
 }
 
 /* ---- controls ---- */
@@ -1906,13 +1907,24 @@ dialog.modal:not([open]) {
     padding-inline: 12px;
   }
 
-  /* The name gives way first when the row is tight. */
-  .toolbar .doc-name {
+  /*
+   * The name gives way first when the row is tight. The wrapper takes the
+   * row's space; the field inside is only as wide as its text, so the pencil
+   * sits right after the name instead of at the far end of a grown field.
+   */
+  .toolbar .doc-name-wrap {
+    display: flex;
     /* Basis at the minimum: a wrapping row breaks on the basis, not min-width. */
     flex: 1 1 72px;
-    width: 72px;
-    max-width: 220px;
+    /* Grows no wider than the name (itself capped below), so nothing pads it. */
+    max-width: max-content;
     min-width: 72px;
+  }
+
+  .toolbar .doc-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 220px;
     text-overflow: ellipsis;
   }
 
@@ -3001,4 +3013,206 @@ dialog.modal[data-scroll~="down"]::after {
 
 .context-menu .context-danger .menu-label {
   color: var(--danger, #b42318);
+}
+
+/* ---- library lane (round 3) ---- */
+
+/* Off the toolbar's flex row except on desktop widths (see the 721px block). */
+.doc-name-wrap {
+  display: contents;
+}
+
+/* A label just deleted holds its row, so the next x does not slide under the pointer. */
+.library-list li.library-deleted {
+  align-items: center;
+  /* Undo next to the text, not where the x was: a second click is a no-op. */
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: default;
+}
+
+.library-deleted-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-deleted button.link {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
+
+/* The Labels menu: each label with its thumbnail, as in the Labels tab. */
+.menu-items button.has-icon {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+/* "Saved locally" is a button: what it means, and Export JSON to keep a copy. */
+.save-indicator-button {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.save-indicator-button:hover {
+  color: var(--text);
+}
+
+.save-help {
+  z-index: 20;
+  width: min(300px, calc(100vw - 16px));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.16);
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+  white-space: normal;
+}
+
+.save-help p {
+  margin: 4px 0 10px;
+}
+
+.save-help-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Data tab: Insert a variable on the label, from its row in the list. */
+.variable-list button.variable-insert {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.variable-list button.variable-insert:hover {
+  color: var(--accent);
+  background: #f2f1ff;
+}
+
+/* "Add row" and "Delete record 120" each stay on one line. */
+.record-actions button {
+  white-space: nowrap;
+}
+
+/* Data tab: every record, filterable, past ten of them. */
+.record-list {
+  margin-top: 16px;
+}
+
+.record-list-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.record-list-tools input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+
+.record-list-tools button {
+  white-space: nowrap;
+}
+
+.record-list-tools button.active {
+  border-color: var(--accent);
+  background: #f2f1ff;
+}
+
+.record-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.record-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.record-rows button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.record-rows button:hover {
+  background: #f7f7fb;
+}
+
+.record-rows button[aria-current="true"] {
+  background: #f2f1ff;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.record-row-number {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-row-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge.danger {
+  background: #fdecea;
+  color: #a4161a;
+}
+
+.badge.caution {
+  background: #fff4e0;
+  color: #8a4b00;
 }
