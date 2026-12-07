@@ -14,6 +14,7 @@
 import type { Element } from "../core/document.ts";
 import { pxToUnit, unitPrecision, unitStep, unitToPx, type DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { NumberInput } from "./NumberInput.tsx";
 
 interface Props {
   element: Element;
@@ -31,15 +32,10 @@ export function GeometryFields({ element, unit, dpi, dispatch }: Props) {
   const field = (label: string, value: number, apply: (px: number) => Partial<Element>) => (
     <label className="field">
       <span>{label}</span>
-      <input
-        type="number"
+      <NumberInput
         step={step}
         value={show(value)}
-        onChange={(event) => {
-          const next = Number(event.target.value);
-          if (!Number.isFinite(next)) return;
-          apply(unitToPx(next, unit, dpi));
-        }}
+        onValueChange={(next) => apply(unitToPx(next, unit, dpi))}
       />
     </label>
   );

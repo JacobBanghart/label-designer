@@ -9,6 +9,7 @@ import type { TextAlign, TextElement, VerticalAlign } from "../core/document.ts"
 import type { EditorAction } from "../editor/store.ts";
 import { pxToPt, ptToPx, type DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
+import { NumberInput } from "./NumberInput.tsx";
 import { BindingField } from "./BindingField.tsx";
 
 interface Props {
@@ -53,16 +54,12 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
           {/* Points, not device pixels: type is universally specified in pt,
               and "62px" is meaningless without knowing the DPI. */}
           <span>Size (pt)</span>
-          <input
-            type="number"
+          <NumberInput
             min={2}
             max={200}
             step={0.5}
             value={Number(pxToPt(element.fontSizePx, dpi).toFixed(1))}
-            onChange={(event) => {
-              const pt = Number(event.target.value);
-              if (Number.isFinite(pt)) update({ fontSizePx: Math.max(4, ptToPx(pt, dpi)) });
-            }}
+            onValueChange={(pt) => update({ fontSizePx: Math.max(4, ptToPx(pt, dpi)) })}
           />
         </label>
 
