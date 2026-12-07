@@ -1744,3 +1744,28 @@ dialog.modal:not([open]) {
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
 }
+
+/* ==========================================================================
+ * Lane: canvas interaction & layout (round 2) -- aspect lock, notice dock,
+ * one-row toolbar, print tip popover.
+ * ========================================================================== */
+
+/* ---- aspect-ratio lock between Width and Height ---- */
+
+.field-row > button.aspect-lock {
+  flex: none;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 34px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.field-row > button.aspect-lock.active {
+  color: var(--accent);
+  border-color: #c9ccf7;
+  background: #f2f1ff;
+}

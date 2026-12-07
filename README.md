@@ -42,7 +42,9 @@ Currently supported:
 - Image import — drop a file on the label, paste one (`Ctrl+V`, e.g. a
   screenshot), or use the Image button. Choose hard-threshold rendering for
   logos and line art, or Floyd-Steinberg dithering for photographs, with an
-  invert toggle
+  invert toggle. Images keep their proportions when resized, from any handle
+  or the Width/Height fields; hold `Shift` while dragging, or open the lock
+  beside Width/Height, to stretch one
 - **PDF import** — drop, paste or pick a PDF (say, a shipping label bought
   elsewhere) and page 1 is cropped to its printed content, turned 90° when that
   fits the label better, and re-rendered at the label's exact device resolution
@@ -102,6 +104,8 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | `Ctrl/Cmd+]` / `Ctrl/Cmd+[`                | Bring forward / send back          |
 | Hold `Alt` while dragging                  | Suspend snapping                   |
 | Hold `Shift` while rotating                | Rotate freely, without 15° steps   |
+| Hold `Shift` while resizing an image       | Stretch it out of proportion       |
+| Hold `Shift` on a shape or text corner     | Resize it in proportion            |
 | `Alt+↑` / `Alt+↓` on a saved label         | Reorder the label list             |
 | `V`                                        | Select/move tool                   |
 | `T`                                        | Add text                           |

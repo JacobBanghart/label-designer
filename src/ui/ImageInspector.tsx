@@ -10,6 +10,7 @@ import type { HalftoneMode, ImageElement } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
+import { useAspectLock } from "./aspectLock.ts";
 
 interface Props {
   element: ImageElement;
@@ -28,12 +29,19 @@ export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
     dispatch({ type: "update", id: element.id, patch });
 
   const active = MODES.find((m) => m.mode === element.halftone);
+  const [locked, setLocked] = useAspectLock();
 
   return (
     <div className="inspector">
       <h2>Image</h2>
 
-      <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
+      <GeometryFields
+        element={element}
+        unit={unit}
+        dpi={dpi}
+        dispatch={dispatch}
+        aspectLock={{ locked, onChange: setLocked }}
+      />
 
       <div className="field">
         <span>Rendering</span>

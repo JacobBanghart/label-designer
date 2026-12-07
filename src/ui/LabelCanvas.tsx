@@ -30,6 +30,7 @@ import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
 import { elementAt } from "../editor/hitTest.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
+import { lockEdgeResize, useAspectLock } from "./aspectLock.ts";
 import {
   LONG_PRESS_MS,
   TAP_SLOP_PX,
@@ -171,13 +172,22 @@ export function LabelCanvas({
   // Shift bypasses rotation snapping, for the rare angle that is not a multiple
   // of 15. Read from the window rather than the transform event because Konva
   // does not re-evaluate the snap props mid-gesture from the event itself.
+  // The same key unlocks an image's aspect ratio for the drag (see aspectLock),
+  // read through a ref by the edge-handle bound, which runs mid-gesture.
   const [freeRotate, setFreeRotate] = useState(false);
+  const shiftHeld = useRef(false);
   useEffect(() => {
-    const sync = (event: KeyboardEvent) => setFreeRotate(event.shiftKey);
+    const sync = (event: KeyboardEvent) => {
+      shiftHeld.current = event.shiftKey;
+      setFreeRotate(event.shiftKey);
+    };
     window.addEventListener("keydown", sync);
     window.addEventListener("keyup", sync);
     // A window that loses focus mid-drag never delivers the keyup.
-    const clear = () => setFreeRotate(false);
+    const clear = () => {
+      shiftHeld.current = false;
+      setFreeRotate(false);
+    };
     window.addEventListener("blur", clear);
     return () => {
       window.removeEventListener("keydown", sync);
@@ -542,6 +552,17 @@ export function LabelCanvas({
     }
   }
 
+  /*
+   * Images keep their proportions by default (see aspectLock.ts): keepRatio
+   * locks the corners, with Shift inverted to unlock them; the edge handles are
+   * locked in boundBoxFunc. Shapes and text keep stretching freely, Shift-drag
+   * on a corner to keep their proportions, as before.
+   */
+  const [aspectLocked] = useAspectLock();
+  const imageLocked =
+    aspectLocked &&
+    doc.elements.some((element) => selectedIds.includes(element.id) && isImageElement(element));
+
   // Attach the transformer to whichever node is selected.
   useEffect(() => {
     const transformer = transformerRef.current;
@@ -833,7 +854,8 @@ export function LabelCanvas({
             // draw, not resize whatever happens to be selected.
             listening={!tool}
             rotateEnabled
-            keepRatio={false}
+            keepRatio={imageLocked}
+            shiftBehavior={imageLocked ? "inverted" : "default"}
             // Konva draws the transformer in screen space -- it measures its
             // nodes' absolute rects and ignores the parent's scale -- so these
             // are screen pixels already. Dividing by the zoom here made handles
@@ -858,9 +880,17 @@ export function LabelCanvas({
             }
             rotationSnaps={freeRotate ? [] : ROTATION_SNAPS}
             rotationSnapTolerance={ROTATION_SNAP_TOLERANCE}
-            boundBoxFunc={(oldBox, newBox) =>
-              newBox.width < 10 || newBox.height < 10 ? oldBox : newBox
-            }
+            boundBoxFunc={(oldBox, newBox) => {
+              const next =
+                imageLocked && !shiftHeld.current
+                  ? lockEdgeResize(
+                      oldBox,
+                      newBox,
+                      transformerRef.current?.getActiveAnchor() ?? null,
+                    )
+                  : newBox;
+              return next.width < 10 || next.height < 10 ? oldBox : next;
+            }}
           />
         </Group>
       </Layer>

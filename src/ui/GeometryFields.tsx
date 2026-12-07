@@ -15,15 +15,21 @@ import type { Element } from "../core/document.ts";
 import { pxToUnit, unitPrecision, unitStep, unitToPx, type DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { NumberInput } from "./NumberInput.tsx";
+import { proportionalSize } from "./aspectLock.ts";
 
 interface Props {
   element: Element;
   unit: DisplayUnit;
   dpi: number;
   dispatch: (action: EditorAction) => void;
+  /**
+   * A lock between Width and Height: while on, typing either one scales the
+   * other with it. Only offered where proportions matter (images).
+   */
+  aspectLock?: { locked: boolean; onChange: (locked: boolean) => void };
 }
 
-export function GeometryFields({ element, unit, dpi, dispatch }: Props) {
+export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Props) {
   const update = (patch: Partial<Element>) => dispatch({ type: "update", id: element.id, patch });
 
   const show = (px: number) => Number(pxToUnit(px, unit, dpi).toFixed(unitPrecision(unit)));
@@ -55,14 +61,54 @@ export function GeometryFields({ element, unit, dpi, dispatch }: Props) {
       <div className="field-row">
         {field("Width", element.widthPx, (widthPx) => {
           // A zero-size box is unselectable and invisible; keep at least a dot.
-          update({ widthPx: Math.max(1, widthPx) });
+          update(
+            aspectLock?.locked
+              ? proportionalSize(element, { widthPx })
+              : { widthPx: Math.max(1, widthPx) },
+          );
           return {};
         })}
+        {aspectLock && (
+          <button
+            type="button"
+            className={aspectLock.locked ? "aspect-lock active" : "aspect-lock"}
+            aria-pressed={aspectLock.locked}
+            aria-label="Lock aspect ratio"
+            title={
+              aspectLock.locked
+                ? "Width and height keep their proportions. Hold Shift while dragging a handle to stretch."
+                : "Width and height change independently."
+            }
+            onClick={() => aspectLock.onChange(!aspectLock.locked)}
+          >
+            <LockIcon locked={aspectLock.locked} />
+          </button>
+        )}
         {field("Height", element.heightPx, (heightPx) => {
-          update({ heightPx: Math.max(1, heightPx) });
+          update(
+            aspectLock?.locked
+              ? proportionalSize(element, { heightPx })
+              : { heightPx: Math.max(1, heightPx) },
+          );
           return {};
         })}
       </div>
     </>
+  );
+}
+
+/** A padlock, shut or open. Drawn inline: no icon font, and it follows the text colour. */
+function LockIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true" focusable="false">
+      <rect x="1.5" y="7" width="11" height="8" rx="1.5" fill="currentColor" />
+      <path
+        d={locked ? "M4 7V4.5a3 3 0 0 1 6 0V7" : "M4 7V4.5a3 3 0 0 1 5.6-1.5"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

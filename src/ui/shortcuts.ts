@@ -54,6 +54,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
     section: "Move & arrange",
   },
   {
+    keys: "Hold `Shift` while resizing an image",
+    action: "Stretch it out of proportion",
+    section: "Move & arrange",
+  },
+  {
+    keys: "Hold `Shift` on a shape or text corner",
+    action: "Resize it in proportion",
+    section: "Move & arrange",
+  },
+  {
     keys: "`Alt+↑` / `Alt+↓` on a saved label",
     action: "Reorder the label list",
     section: "Move & arrange",
