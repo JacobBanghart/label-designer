@@ -27,6 +27,19 @@ export interface PrintChecklistInput {
   usbPaired?: boolean;
   /** The paired USB printer's name, for the USB route. */
   printerName?: string | null;
+  /**
+   * The primary pointer is a finger: a phone or tablet. Decides the advice
+   * when there is no WebUSB -- a desktop Firefox or Safari is not a phone and
+   * must not be told it is one.
+   */
+  touch?: boolean;
+  /** The document's resolution, which the printer's has to match. */
+  dpi?: number;
+  /**
+   * Shown in the Printer tab itself, where "in the Printer tab" would point at
+   * the page the reader is already on, and the Connect button is just above.
+   */
+  inPrinterTab?: boolean;
 }
 
 export interface ChecklistStep {
@@ -57,12 +70,31 @@ export function paperSize(widthIn: number, heightIn: number): string {
   return `${exact} (or ${height} × ${width} ${unit}, Landscape)`;
 }
 
+/** "203 DPI — match your printer", or nothing when the DPI is not known. */
+function resolutionStep(dpi: number | undefined): ChecklistStep[] {
+  return dpi ? [{ setting: "Resolution", value: `${dpi} DPI — match your printer` }] : [];
+}
+
+/** The pointer to another route, when one would serve better. */
+function alternative(input: PrintChecklistInput): string | null {
+  if (!input.webUsb) {
+    return input.touch
+      ? "On a phone or tablet: export a PDF, then print it from your printer's app at 100%."
+      : "To skip this dialog, open this page in Chrome or Edge and connect the printer over USB.";
+  }
+  if (input.usbPaired) return null;
+  return input.inPrinterTab
+    ? "Print often? Connect the printer above to skip the dialog."
+    : "Print often? Connect the printer in the Printer tab to skip the dialog.";
+}
+
 export function printChecklist(input: PrintChecklistInput): PrintChecklist {
   if (input.route === "usb") {
     const printer = input.printerName?.trim() || "the USB printer";
     return {
       intro: `Print goes straight to ${printer}, with no dialog to set up.`,
       steps: [
+        ...resolutionStep(input.dpi),
         { setting: "Upside down", value: "set Direction to Flipped" },
         { setting: "Off center", value: "adjust Offset X / Y, then Print test label" },
         { setting: "Faint or blotchy", value: "change Darkness" },
@@ -78,11 +110,8 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
       { setting: "Margins", value: "None" },
       { setting: "Scale", value: "100% (Actual size), not Fit to page" },
       { setting: "Headers and footers", value: "Off" },
+      ...resolutionStep(input.dpi),
     ],
-    alternative: !input.webUsb
-      ? "On a phone or tablet: Export › PDF, then print it from your printer's app at 100%."
-      : input.usbPaired
-        ? null
-        : "Print often? Connect the printer in the Printer tab to skip the dialog.",
+    alternative: alternative(input),
   };
 }

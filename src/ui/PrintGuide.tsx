@@ -18,7 +18,7 @@ export function PrintGuide({ checklist, reminder, onReminderChange }: Props) {
   return (
     <section className="printer-panel print-guide" aria-labelledby="print-guide-title">
       <h2 id="print-guide-title">Print checklist</h2>
-      <PrintChecklist {...checklist} />
+      <PrintChecklist {...checklist} inPrinterTab />
       {checklist.route === "dialog" && (
         <label className="check">
           <input

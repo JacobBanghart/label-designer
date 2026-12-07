@@ -472,8 +472,10 @@ export function App() {
       // A phone has navigator.usb on Android, but nobody pairs a printer there.
       webUsb: isWebUsbSupported() && !isPhone(),
       usbPaired: usbConnected,
+      touch: coarse,
+      dpi: doc.dpi,
     }),
-    [geometry.widthIn, geometry.heightIn, directUsb, usbConnected],
+    [geometry.widthIn, geometry.heightIn, directUsb, usbConnected, coarse, doc.dpi],
   );
 
   /*
@@ -1367,11 +1369,6 @@ export function App() {
                   )}
                 </div>
 
-                <PrintGuide
-                  checklist={printGuide}
-                  reminder={printReminder.enabled}
-                  onReminderChange={printReminder.setEnabled}
-                />
                 <PrinterPanel
                   onConnectedChange={setUsbConnected}
                   preferDialog={preferDialog}
@@ -1389,6 +1386,12 @@ export function App() {
                       return err instanceof Error ? err.message : String(err);
                     }
                   }}
+                />
+                {/* After Direct USB, so Connect printer is in view at 900px tall. */}
+                <PrintGuide
+                  checklist={printGuide}
+                  reminder={printReminder.enabled}
+                  onReminderChange={printReminder.setEnabled}
                 />
                 <div className="printer-panel">
                   <h2>Diagnostics</h2>

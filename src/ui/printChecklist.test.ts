@@ -41,13 +41,34 @@ describe("printChecklist, dialog route", () => {
     expect(paperSize(50 / 25.4, 30 / 25.4)).toBe("50 × 30 mm (or 30 × 50 mm, Landscape)");
   });
 
-  it("points phones and non-WebUSB browsers at a PDF instead", () => {
-    expect(printChecklist({ ...dialog, webUsb: false }).alternative).toMatch(
-      /Export › PDF.*printer's app/,
+  it("points phones and tablets at a PDF instead", () => {
+    expect(printChecklist({ ...dialog, webUsb: false, touch: true }).alternative).toBe(
+      "On a phone or tablet: export a PDF, then print it from your printer's app at 100%.",
     );
-    expect(printChecklist(dialog).alternative).toMatch(/Printer tab/);
+  });
+
+  // Desktop Firefox and Safari have no WebUSB, but they are not phones.
+  it("points desktop browsers without WebUSB at Chrome or Edge, not at a phone", () => {
+    const alternative = printChecklist({ ...dialog, webUsb: false, touch: false }).alternative;
+    expect(alternative).toMatch(/Chrome or Edge/);
+    expect(alternative).not.toMatch(/phone|tablet/);
+  });
+
+  it("points at connecting the printer, without naming the tab it is shown in", () => {
+    expect(printChecklist(dialog).alternative).toMatch(/in the Printer tab/);
+    expect(printChecklist({ ...dialog, inPrinterTab: true }).alternative).toBe(
+      "Print often? Connect the printer above to skip the dialog.",
+    );
     // Paired but set to use the dialog: connecting is not the advice.
     expect(printChecklist({ ...dialog, usbPaired: true }).alternative).toBeNull();
+  });
+
+  it("names the document's DPI for the printer to match", () => {
+    expect(settings({ ...dialog, dpi: 203 }).Resolution).toBe("203 DPI — match your printer");
+    expect(settings({ ...dialog, dpi: 300, route: "usb" }).Resolution).toBe(
+      "300 DPI — match your printer",
+    );
+    expect(settings(dialog).Resolution).toBeUndefined();
   });
 });
 
