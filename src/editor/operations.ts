@@ -25,6 +25,7 @@ import {
   type Orientation,
   type SizeChoice,
 } from "../core/label.ts";
+import { LINE_HEIGHT } from "../core/textLayout.ts";
 import { DPI } from "../core/units.ts";
 
 /** The drawing tools the toolbar offers. */
@@ -59,10 +60,11 @@ export function createDocument(
 /** A text element sized and centred sensibly for the given document. */
 export function createTextElement(doc: LabelDocument, text = "Text"): TextElement {
   const geometry = documentGeometry(doc);
-  // Roughly 60% of the label width, and tall enough for a couple of lines.
+  // Roughly 60% of the label width, and exactly one line tall: a box twice the
+  // height of its text read as a layout mistake, and covered what was below.
   const widthPx = Math.round(geometry.widthPx * 0.6);
   const fontSizePx = defaultFontSize(geometry);
-  const heightPx = Math.round(fontSizePx * 1.2 * 2);
+  const heightPx = Math.ceil(fontSizePx * LINE_HEIGHT);
 
   return {
     id: nextId("text"),
@@ -102,16 +104,31 @@ function defaultStroke(doc: LabelDocument): number {
   return Math.max(2, Math.round(Math.min(geometry.widthPx, geometry.heightPx) * 0.006));
 }
 
+/** A shape's size when placed with a click or Enter rather than drawn, in inches. */
+export const DEFAULT_SHAPE_IN = { width: 1, height: 0.5 } as const;
+
+/** A line or arrow's box height when placed rather than drawn: room to grab it. */
+const DEFAULT_LINE_BOX_IN = 0.1;
+
 /**
- * A shape sized and centred sensibly for the given document.
+ * A shape at its default size, centred on the label.
  *
- * Used by the toolbar's click-to-add path. Drag-to-draw builds its own geometry
- * from the gesture instead.
+ * Used when a shape is placed with a click or Enter instead of drawn with a
+ * drag (WCAG 2.5.7: dragging must not be the only way). The size is physical
+ * -- an inch by half an inch, a one-inch line -- so it means the same on every
+ * stock, capped at 80% of a label too small for it. Drag-to-draw builds its
+ * own geometry from the gesture instead.
  */
 export function createShapeElement(doc: LabelDocument, kind: ShapeKind): ShapeElement {
   const geometry = documentGeometry(doc);
-  const widthPx = Math.round(geometry.widthPx * 0.4);
-  const heightPx = Math.round(geometry.heightPx * 0.2);
+  const line = kind === "line" || kind === "arrow" || kind === "freehand";
+  const widthPx = Math.round(Math.min(doc.dpi * DEFAULT_SHAPE_IN.width, geometry.widthPx * 0.8));
+  const heightPx = Math.round(
+    Math.min(
+      doc.dpi * (line ? DEFAULT_LINE_BOX_IN : DEFAULT_SHAPE_IN.height),
+      geometry.heightPx * 0.8,
+    ),
+  );
   const x = Math.round((geometry.widthPx - widthPx) / 2);
   const y = Math.round((geometry.heightPx - heightPx) / 2);
   const strokeWidthPx = defaultStroke(doc);

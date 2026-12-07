@@ -37,3 +37,14 @@ export function elementAt(elements: readonly Element[], x: number, y: number): E
   }
   return null;
 }
+
+/**
+ * The topmost element whose box holds (x, y), shapes included -- for a
+ * right-click, which means "this thing here" even inside an outlined frame.
+ */
+export function topmostAt(elements: readonly Element[], x: number, y: number): Element | null {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    if (containsPoint(elements[i]!, x, y)) return elements[i]!;
+  }
+  return null;
+}

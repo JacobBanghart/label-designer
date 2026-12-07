@@ -2953,3 +2953,52 @@ dialog.modal[data-scroll~="down"]::after {
   margin-top: -28px;
   background: linear-gradient(transparent, var(--panel));
 }
+
+/* ==========================================================================
+ * Round 3 "create" lane: canvas focus ring, context menu.
+ * ========================================================================== */
+
+/* Focus the pointer gave the canvas draws no ring (see useCanvasKeyboard). */
+.stage-canvas[data-pointer-focus]:focus-visible {
+  outline: none;
+}
+
+/* Canvas context menu: the toolbar menus' look, one line per command. */
+.context-menu {
+  min-width: 200px;
+  z-index: 40;
+}
+
+.context-menu button {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.context-menu button:focus-visible {
+  background: #f2f1ff;
+}
+
+.context-menu button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.context-menu button[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.context-menu .menu-label {
+  font-weight: 500;
+}
+
+.context-menu .context-shortcut {
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+}
+
+.context-menu .context-danger .menu-label {
+  color: var(--danger, #b42318);
+}

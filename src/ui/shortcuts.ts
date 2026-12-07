@@ -42,6 +42,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "`Ctrl/Cmd+A`", action: "Select all", section: "Select" },
   { keys: "`Shift`+click", action: "Add/remove from selection", section: "Select" },
   { keys: "`Escape`", action: "Deselect", section: "Select" },
+  {
+    keys: "Right-click, `Shift+F10` or `Menu`",
+    action: "Commands for the selection",
+    section: "Select",
+  },
   { keys: "Arrow keys", action: "Nudge by one device pixel", section: "Move & arrange" },
   { keys: "`Shift` + arrows", action: "Nudge by ten", section: "Move & arrange" },
   {
@@ -76,10 +81,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
     section: "Move & arrange",
   },
   { keys: "`V`", action: "Select/move tool", section: "Tools" },
-  { keys: "`T`", action: "Add text", section: "Tools" },
+  { keys: "`T`", action: "Add text and type it", section: "Tools" },
   { keys: "`R` / `O`", action: "Rectangle / ellipse", section: "Tools" },
   { keys: "`L` / `A`", action: "Line / arrow", section: "Tools" },
   { keys: "`P`", action: "Freehand pen", section: "Tools" },
+  {
+    keys: "Click, or `Enter`, with a shape tool",
+    action: "Place a shape without dragging",
+    section: "Tools",
+  },
   { keys: "Scroll anywhere but selected text", action: "Pan the view", section: "View & help" },
   { keys: "`Shift`+scroll", action: "Pan sideways", section: "View & help" },
   { keys: "Hold `Space` and drag", action: "Pan the view", section: "View & help" },

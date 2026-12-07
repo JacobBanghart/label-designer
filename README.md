@@ -112,6 +112,7 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | `Ctrl/Cmd+A`                               | Select all                         |
 | `Shift`+click                              | Add/remove from selection          |
 | `Escape`                                   | Deselect                           |
+| Right-click, `Shift+F10` or `Menu`         | Commands for the selection         |
 | Arrow keys                                 | Nudge by one device pixel          |
 | `Shift` + arrows                           | Nudge by ten                       |
 | `Ctrl/Cmd+]` / `Ctrl/Cmd+[`                | Bring forward / send back          |
@@ -122,10 +123,11 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | `Alt+↑` / `Alt+↓` on a saved label         | Reorder the label list             |
 | `Alt+↑` / `Alt+↓` in Layers                | Bring forward / send back          |
 | `V`                                        | Select/move tool                   |
-| `T`                                        | Add text                           |
+| `T`                                        | Add text and type it               |
 | `R` / `O`                                  | Rectangle / ellipse                |
 | `L` / `A`                                  | Line / arrow                       |
 | `P`                                        | Freehand pen                       |
+| Click, or `Enter`, with a shape tool       | Place a shape without dragging     |
 | Scroll anywhere but selected text          | Pan the view                       |
 | `Shift`+scroll                             | Pan sideways                       |
 | Hold `Space` and drag                      | Pan the view                       |

@@ -23,6 +23,7 @@ import {
 import { documentGeometry } from "../core/label.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
+import { shapeAt } from "../editor/placement.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { TextNode } from "./TextNode.tsx";
@@ -30,7 +31,7 @@ import { ElementWarnings } from "./ElementWarnings.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
 import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
-import { elementAt } from "../editor/hitTest.ts";
+import { elementAt, topmostAt } from "../editor/hitTest.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { lockEdgeResize, useAspectLock } from "./aspectLock.ts";
 import { wheelMode, wheelPan, wheelZoom, type WheelSession } from "./wheelGesture.ts";
@@ -91,6 +92,9 @@ const ROTATION_SNAPS = Array.from({ length: 24 }, (_, i) => i * 15);
  */
 const ROTATION_SNAP_TOLERANCE = 5;
 
+/** A right press that moves no further than this is a click (menu), not a pan. */
+const RIGHT_CLICK_SLOP_PX = 4;
+
 /** null means the select/move tool. */
 export type Tool = ShapeKind | null;
 
@@ -113,6 +117,11 @@ interface Props {
   onPanBy: (dx: number, dy: number) => void;
   tool: Tool;
   onToolUsed: () => void;
+  /**
+   * A right-click that did not drag, at a screen point, on the topmost element
+   * there (null: empty space). Opens the context menu; a right-drag pans.
+   */
+  onContextMenuAt?: (clientX: number, clientY: number, hitId: string | null) => void;
   dispatch: (action: EditorAction) => void;
   /** The printer's 1-bit raster, laid over the artwork in "1-bit view". */
   monoImage?: HTMLCanvasElement | null;
@@ -156,6 +165,7 @@ export function LabelCanvas({
   onPanBy,
   tool,
   onToolUsed,
+  onContextMenuAt,
   dispatch,
   monoImage,
   multiSelect = false,
@@ -214,6 +224,8 @@ export function LabelCanvas({
    * it needs to trigger a render -- the pan itself lives in the parent.
    */
   const panning = useRef<{ x: number; y: number } | null>(null);
+  /** Where a right-button press began, to tell a right-click from a right-drag pan. */
+  const rightPress = useRef<{ x: number; y: number } | null>(null);
   const [panActive, setPanActive] = useState(false);
 
   // Space + left-drag pans too (see useSpaceHeld for when Space is claimed).
@@ -398,14 +410,17 @@ export function LabelCanvas({
     const points = draft;
     setDraft(null);
 
-    const element =
+    const drawn =
       tool === "rect" || tool === "ellipse"
         ? boxElementFromDrag(doc, tool, points)
         : polylineFromPoints(doc, tool, points);
 
-    // A click without a drag produces a degenerate element; drop it rather than
-    // leaving an invisible zero-size shape on the label.
-    if (element) dispatch({ type: "addElement", element });
+    // A click without a drag places a default-size shape at the click, so
+    // nothing needs a drag (WCAG 2.5.7). The pen has no default stroke: a
+    // click with it places nothing and keeps the pen.
+    const element = drawn ?? shapeAt(doc, tool, { x: points[0]!, y: points[1]! });
+    if (!element) return;
+    dispatch({ type: "addElement", element });
     onToolUsed();
   }
 
@@ -681,6 +696,8 @@ export function LabelCanvas({
         // does nothing else: it must not draw, select, or clear the selection.
         if (event.evt.button === 2 || event.evt.button === 1 || spaceHeld) {
           event.evt.preventDefault();
+          rightPress.current =
+            event.evt.button === 2 ? { x: event.evt.clientX, y: event.evt.clientY } : null;
           panning.current = { x: event.evt.clientX, y: event.evt.clientY };
           setPanActive(true);
           return;
@@ -713,6 +730,16 @@ export function LabelCanvas({
         if (panning.current) {
           panning.current = null;
           setPanActive(false);
+          const press = rightPress.current;
+          rightPress.current = null;
+          if (press && event.evt.button === 2 && onContextMenuAt) {
+            const { clientX, clientY } = event.evt;
+            if (Math.hypot(clientX - press.x, clientY - press.y) <= RIGHT_CLICK_SLOP_PX) {
+              const point = pointerInLabelSpace();
+              const hit = point && topmostAt(doc.elements, point[0], point[1]);
+              onContextMenuAt(clientX, clientY, hit ? hit.id : null);
+            }
+          }
           return;
         }
         handleDrawEnd();
@@ -720,6 +747,7 @@ export function LabelCanvas({
       }}
       onMouseLeave={() => {
         panning.current = null;
+        rightPress.current = null;
         setPanActive(false);
         handleDrawEnd();
         setMarquee(null);

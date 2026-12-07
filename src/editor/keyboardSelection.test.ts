@@ -68,6 +68,31 @@ describe("describeElement", () => {
       "Code 128 barcode 'BIN-001'",
     );
     expect(describeElement(createBarcodeElement(doc, "qr"))).toMatch(/^QR code /);
+    // 12 digits are a UPC-A, 13 an EAN-13: the one symbology covers both.
+    expect(describeElement(createBarcodeElement(doc, "ean13"))).toBe(
+      "UPC-A barcode '012345678905'",
+    );
+    expect(describeElement({ ...createBarcodeElement(doc, "ean13"), value: "4006381333931" })).toBe(
+      "EAN-13 barcode '4006381333931'",
+    );
+  });
+
+  it("names an image by its file when it has one", () => {
+    const image = {
+      id: "i",
+      kind: "image",
+      x: 0,
+      y: 0,
+      widthPx: 1,
+      heightPx: 1,
+      rotation: 0,
+      src: "data:,",
+      halftone: "threshold",
+      threshold: 128,
+      invert: false,
+    } as const;
+    expect(describeElement(image)).toBe("Image");
+    expect(describeElement({ ...image, name: "logo.png" })).toBe("Image 'logo.png'");
   });
 
   it("names every shape kind", () => {

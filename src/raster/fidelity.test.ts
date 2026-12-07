@@ -283,6 +283,41 @@ describe("overlapping artwork", () => {
     expect(getPixel(alone, 180, 150)).toBe(false); // nothing beneath: white
   });
 
+  // Reported: a logo PNG with a transparent background erased what was under it.
+  it("a transparent-background logo leaves the ink beneath, threshold or dither", async () => {
+    const canvas = createCanvas(100, 100);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(40, 40, 20, 20); // the logo; everything else alpha 0
+    const src = canvas.toDataURL("image/png");
+    const under = rect({ id: "under", x: 0, y: 0, widthPx: 300, heightPx: 300 });
+    for (const halftone of ["threshold", "dither"] as const) {
+      const image: Element = {
+        id: "logo",
+        kind: "image",
+        x: 100,
+        y: 100,
+        widthPx: 100,
+        heightPx: 100,
+        rotation: 0,
+        src,
+        halftone,
+        threshold: 128,
+        invert: false,
+      };
+      const r = await render(doc([under, image]));
+      for (const [x, y] of [
+        [105, 105],
+        [195, 195],
+        [120, 150],
+        [180, 150],
+      ]) {
+        expect(getPixel(r, x!, y!), `${halftone} ${x},${y}`).toBe(true);
+      }
+      expect(getPixel(r, 150, 150)).toBe(true); // the logo itself
+    }
+  });
+
   it("paint order decides: artwork above a barcode still prints", async () => {
     const el = barcode({ x: 100, y: 100, widthPx: 501, heightPx: 150 });
     const over = rect({ id: "over", x: 100, y: 100, widthPx: 20, heightPx: 20 });

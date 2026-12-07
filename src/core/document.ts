@@ -119,6 +119,12 @@ export interface ImageElement extends ElementBase {
   threshold: number;
   /** Swap black and white, for light-on-dark artwork. */
   invert: boolean;
+  /**
+   * The imported file's name ("logo.png"), to tell images apart in the layers
+   * list. Optional: images saved before it existed, and pasted ones with no
+   * real name, are numbered "Image 1", "Image 2" as before.
+   */
+  name?: string;
 }
 
 /*

@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 
 import type { LabelDocument } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
-import { dropIndex, layerRows, reorderTargets, type LayerIcon } from "./layers.ts";
+import { dropIndex, layerName, layerRows, reorderTargets, type LayerIcon } from "./layers.ts";
 import { rovingIndex } from "./rovingIndex.ts";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 
@@ -182,7 +182,7 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
                     }}
                     type="button"
                     aria-pressed={row.selected}
-                    aria-label={`${row.kindName}: ${row.label}${row.clipped ? ", outside the label" : ""}`}
+                    aria-label={layerName(row)}
                     tabIndex={row.id === tabStop ? 0 : -1}
                     title={row.label}
                     onFocus={() => setFocusId(row.id)}
