@@ -838,3 +838,99 @@ input[type="number"] {
 .merge-panel .field-row input[type="text"] + button {
   flex: none;
 }
+
+/* ==========================================================================
+ * Lane: status, preview and fidelity
+ * ========================================================================== */
+
+/* ---- status messages ---- */
+
+/* Empty live regions take no room; only a region with a message is spaced. */
+.stage-messages {
+  gap: 0;
+}
+
+.stage-messages > * + *:not(:empty) {
+  margin-top: 6px;
+}
+
+.status-region {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 8px;
+  border: 1px solid;
+  font-size: 13px;
+  box-shadow: 0 2px 8px rgba(20, 22, 26, 0.08);
+}
+
+.status-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: currentColor;
+}
+
+/* The glyph sits on its own coloured disc; the disc takes the text colour. */
+.status-icon {
+  -webkit-text-fill-color: #fff;
+}
+
+.status-text {
+  flex: 1;
+}
+
+.status-dismiss {
+  flex: none;
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0 6px;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 4px;
+}
+
+.status-dismiss:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Each pair is 4.5:1 or better, text on background. */
+.status-info {
+  background: #eef0ff;
+  border-color: #c9ccf7;
+  color: #3730a3;
+}
+
+.status-success {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #05603a;
+}
+
+.status-warning {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #93370d;
+}
+
+.status-error {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}

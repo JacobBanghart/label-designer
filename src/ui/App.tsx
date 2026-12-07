@@ -53,6 +53,8 @@ import { ExportMenu } from "./ExportMenu.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
+import { useStatus } from "./status.ts";
+import { StatusBar } from "./StatusBar.tsx";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
@@ -106,7 +108,7 @@ export function App() {
   const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
     useEditor(initialDoc);
   const [copies, setCopies] = useState(1);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, showStatus, clearStatus] = useStatus(doc.id);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -219,10 +221,10 @@ export function App() {
     async (files: FileList | File[]) => {
       for (const file of Array.from(files)) {
         if (isPdfFile(file)) {
-          setStatus(`Rendering ${file.name}...`);
+          showStatus("info", `Rendering ${file.name}...`, { sticky: true });
           const imported = await readPdfFile(file, doc).catch(() => null);
           if (!imported) {
-            setStatus(`Could not read ${file.name}, or its first page is blank.`);
+            showStatus("error", `Could not read ${file.name}, or its first page is blank.`);
             continue;
           }
           dispatch({ type: "addElement", element: createPdfElement(doc, imported) });
@@ -230,22 +232,23 @@ export function App() {
             imported.pageCount > 1 ? `imported page 1 of ${imported.pageCount}` : null,
             imported.rotated ? "turned 90° to fit the label" : null,
           ].filter(Boolean);
-          setStatus(notes.length ? `${file.name}: ${notes.join(", ")}.` : null);
+          if (notes.length) showStatus("info", `${file.name}: ${notes.join(", ")}.`);
+          else clearStatus();
           continue;
         }
         if (!file.type.startsWith("image/")) {
-          setStatus(`${file.name} is not an image or PDF.`);
+          showStatus("error", `${file.name} is not an image or PDF.`);
           continue;
         }
         const imported = await readImageFile(file);
         if (!imported) {
-          setStatus(`Could not read ${file.name}.`);
+          showStatus("error", `Could not read ${file.name}.`);
           continue;
         }
         dispatch({ type: "addElement", element: createImageElement(doc, imported) });
       }
     },
-    [dispatch, doc],
+    [dispatch, doc, showStatus, clearStatus],
   );
 
   /*
@@ -342,7 +345,6 @@ export function App() {
       if (!flushAutosave()) return;
       setActiveId(next.id);
       dispatch({ type: "load", doc: next });
-      setStatus(null);
     },
     [dispatch, doc.id, flushAutosave],
   );
@@ -395,7 +397,7 @@ export function App() {
     // OS driver, and every layer that has caused a printing bug here.
     const transport = getTransport(usbConnected ? "webusb" : "pdf");
     if (!transport) {
-      setStatus("No print transport registered.");
+      showStatus("error", "No print transport registered.");
       return;
     }
     /*
@@ -409,31 +411,30 @@ export function App() {
     const problems = merging ? validateDataset(doc, dataset) : [];
     if (problems.length > 0) {
       const rows = new Set(problems.map((p) => p.row));
-      setStatus(
+      showStatus(
+        "error",
         `Not printing: ${rows.size} of ${dataset.records.length} records have a barcode that will not encode. See the Data tab.`,
       );
       setSidebarTab("data");
       return;
     }
 
-    setStatus(merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...");
+    showStatus("info", merging ? `Rendering ${dataset.records.length} labels...` : "Rendering...", {
+      sticky: true,
+    });
     try {
       const docs = merging ? dataset.records.map((r) => resolveDocument(doc, r)) : [resolvedDoc];
       const rasters = [];
       for (const each of docs) rasters.push(await rasterizeDocument(each));
 
       const result = await printAll(transport, rasters, { copies });
-      setStatus(
-        result.ok
-          ? merging
-            ? `Sent ${rasters.length} labels.`
-            : "Sent to print dialog."
-          : `Print failed: ${result.message ?? "unknown"}`,
-      );
+      if (result.ok)
+        showStatus("success", merging ? `Sent ${rasters.length} labels.` : "Sent to print dialog.");
+      else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
     } catch (err) {
-      setStatus(`Print failed: ${err instanceof Error ? err.message : String(err)}`);
+      showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [doc, resolvedDoc, dataset, copies, usbConnected]);
+  }, [doc, resolvedDoc, dataset, copies, usbConnected, showStatus]);
 
   return (
     <div className="app">
@@ -563,12 +564,15 @@ export function App() {
                 label: "PDF",
                 hint: "Print-ready, exact physical size",
                 run: async () => {
-                  setStatus("Exporting PDF...");
+                  showStatus("info", "Exporting PDF...", { sticky: true });
                   try {
                     await exportPdf(resolvedDoc);
-                    setStatus(null);
+                    showStatus("success", "PDF exported.");
                   } catch (err) {
-                    setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+                    showStatus(
+                      "error",
+                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
+                    );
                   }
                 },
               },
@@ -577,12 +581,15 @@ export function App() {
                 label: "PNG",
                 hint: "1-bit, native resolution",
                 run: async () => {
-                  setStatus("Exporting PNG...");
+                  showStatus("info", "Exporting PNG...", { sticky: true });
                   try {
                     await exportPng(resolvedDoc);
-                    setStatus(null);
+                    showStatus("success", "PNG exported.");
                   } catch (err) {
-                    setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+                    showStatus(
+                      "error",
+                      `Export failed: ${err instanceof Error ? err.message : String(err)}`,
+                    );
                   }
                 },
               },
@@ -613,9 +620,8 @@ export function App() {
                   return;
                 }
                 dispatch({ type: "load", doc: parsed });
-                setStatus(null);
               } else {
-                setStatus("That file is not a valid label design.");
+                showStatus("error", "That file is not a valid label design.");
               }
               event.target.value = "";
             }}
@@ -780,8 +786,13 @@ export function App() {
                 </button>
               </div>
             )}
-            {status && <p className="status">{status}</p>}
-            {saveError && <p className="error">{saveError}</p>}
+            <StatusBar message={status} onDismiss={clearStatus} />
+            <StatusBar
+              message={
+                saveError ? { id: 0, severity: "error", text: saveError, autoClearMs: null } : null
+              }
+              onDismiss={() => setSaveError(null)}
+            />
           </div>
         </main>
 
