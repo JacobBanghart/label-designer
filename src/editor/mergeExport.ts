@@ -42,6 +42,12 @@ export interface MergeExportOptions {
   signal?: AbortSignal;
   /** Injected in Node tests. */
   rasterize?: RasterizeOptions;
+  /**
+   * Only these records (indices into the dataset), e.g. the valid ones when the
+   * user chose to skip rows whose barcode will not encode. PNG files keep the
+   * names they would have in the full run, so record 7 is still ...-007.png.
+   */
+  rows?: readonly number[];
   /** Hands control back to the browser between records. */
   yieldToBrowser?: () => Promise<void>;
   /** Timestamp for zip entries; defaults to now. */
@@ -57,15 +63,6 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 /** "all 20 records", or "1 record" -- for menu labels and messages. */
 export function recordCountLabel(count: number): string {
   return count === 1 ? "1 record" : `all ${count} records`;
-}
-
-/**
- * The message for a run refused by validation, worded like Print's so the two
- * read as the same rule.
- */
-export function blockedRunMessage(problems: readonly RecordProblem[], total: number): string {
-  const rows = new Set(problems.map((p) => p.row)).size;
-  return `Not exporting: ${rows} of ${total} records have a barcode that will not encode.`;
 }
 
 /**
@@ -136,10 +133,14 @@ export async function renderMergeRun(
   dataset: Dataset,
   options: MergeExportOptions,
 ): Promise<MergeExportResult> {
-  const problems = validateDataset(doc, dataset);
+  const rows = options.rows ?? dataset.records.map((_, i) => i);
+  const records = rows.map((row) => dataset.records[row]!).filter(Boolean);
+  const problems = validateDataset(doc, { ...dataset, records }).map((p) => ({
+    ...p,
+    row: rows[p.row]!,
+  }));
   if (problems.length > 0) return { ok: false, problems };
 
-  const { records } = dataset;
   const total = records.length;
   if (total === 0) throw new Error("There are no records to export.");
 
@@ -149,8 +150,11 @@ export async function renderMergeRun(
   const stem = fileStem(doc);
 
   const pdf = options.format === "pdf" ? await createPdfPages() : null;
-  const names =
-    options.format === "png-zip" ? recordFileNames(records, options.nameColumn ?? null, stem) : [];
+  const allNames =
+    options.format === "png-zip"
+      ? recordFileNames(dataset.records, options.nameColumn ?? null, stem)
+      : [];
+  const names = rows.map((row) => allNames[row]!);
   const entries: ZipEntry[] = [];
 
   for (const [i, record] of records.entries()) {

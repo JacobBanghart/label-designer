@@ -2,20 +2,19 @@
  * Exporting a whole merge run, wired into the Export menu.
  *
  * Kept out of App so the menu only gains two entries and one dialog. The
- * dialog carries every state a run can be in: choosing how PNGs are named,
- * rendering (with progress and Cancel), and refused because some records would
- * not print -- listing them with the same jump-to-row links the Data tab uses.
- * Records that will print but probably not as meant (a blank or cut-off bound
- * field) are listed the same way before the run, as a warning, not a refusal.
+ * dialog carries every state a run can be in: asking first (how PNGs are named,
+ * and the run's problems -- the same list, with the same jump-to-row links, as
+ * the Data tab and the print confirmation), then rendering, with progress and
+ * Cancel. Rows whose barcode will not encode are never exported; when some
+ * can, the dialog offers the valid labels instead and says which rows it skips.
  */
 
 import { useRef, useState, type ReactNode } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import { boundNames, type Dataset, type RecordProblem } from "../core/merge.ts";
+import { boundNames, type Dataset } from "../core/merge.ts";
 import { download, fileStem } from "../editor/exporters.ts";
 import {
-  blockedRunMessage,
   defaultNameColumn,
   recordCountLabel,
   recordFileNames,
@@ -25,14 +24,20 @@ import {
 } from "../editor/mergeExport.ts";
 import type { ExportAction } from "./ExportMenu.tsx";
 import { Modal } from "./Modal.tsx";
-import { RecordWarnings, recordWarnings } from "./RecordWarnings.tsx";
+import {
+  hasProblems,
+  runGoLabel,
+  skippedNote,
+  skippedReport,
+  type RunProblems,
+} from "../editor/runProblems.ts";
+import { measuredRunProblems, RunProblemsList } from "./RunProblemsList.tsx";
 
 type DialogState =
   | { kind: "closed" }
-  | { kind: "options"; warnings: RecordProblem[] }
-  | { kind: "warnings"; warnings: RecordProblem[] }
-  | { kind: "running"; format: MergeExportFormat; progress: MergeExportProgress }
-  | { kind: "blocked"; problems: RecordProblem[]; total: number };
+  /** Before the run: PNG naming options, and the run's problems if any. */
+  | { kind: "ask"; format: MergeExportFormat; problems: RunProblems }
+  | { kind: "running"; format: MergeExportFormat; progress: MergeExportProgress };
 
 /** "" in the select means name by record number. */
 const BY_NUMBER = "";
@@ -60,27 +65,33 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
       ? nameColumn
       : (defaultNameColumn(doc, dataset) ?? BY_NUMBER);
 
-  async function run(format: MergeExportFormat) {
+  /** Run the export, leaving out the rows `problems` blocks (and saying so). */
+  async function run(format: MergeExportFormat, problems: RunProblems) {
+    const skipping = problems.blockedRows.length > 0;
+    const rows = skipping ? problems.validRows : undefined;
+    const total = rows?.length ?? count;
     const controller = new AbortController();
     abort.current = controller;
-    setState({ kind: "running", format, progress: { phase: "rendering", done: 0, total: count } });
+    setState({ kind: "running", format, progress: { phase: "rendering", done: 0, total } });
     onStatus(null);
     try {
       const result = await renderMergeRun(doc, dataset, {
         format,
         nameColumn: column === BY_NUMBER ? null : column,
+        rows,
         signal: controller.signal,
         onProgress: (progress) => setState({ kind: "running", format, progress }),
       });
       // Cancelled while the file was being assembled: still honour it.
       if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
       if (!result.ok) {
-        setState({ kind: "blocked", problems: result.problems, total: count });
+        // The data changed under the dialog: ask again, with the new problems.
+        setState({ kind: "ask", format, problems: measuredRunProblems(doc, dataset) });
         return;
       }
       download(result.bytes, result.filename, result.mimeType);
       setState({ kind: "closed" });
-      onStatus(`Exported ${result.count} labels to ${result.filename}.`);
+      onStatus(`Exported ${result.count} labels to ${result.filename}.${skippedReport(problems)}`);
     } catch (err) {
       setState({ kind: "closed" });
       onStatus(
@@ -115,76 +126,62 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
                 ? "One page per record"
                 : "Nothing is bound to data yet, so every page is the same",
             run: () => {
-              // Blank or cut-off bound text exports, but is asked about first.
-              const warnings = recordWarnings(doc, dataset);
-              if (warnings.length > 0) setState({ kind: "warnings", warnings });
-              else void run("pdf");
+              // Any problem -- a row that cannot print, or one that may not
+              // print as meant -- is listed and asked about first.
+              const problems = measuredRunProblems(doc, dataset);
+              if (hasProblems(problems)) setState({ kind: "ask", format: "pdf", problems });
+              else void run("pdf", problems);
             },
           },
           {
             id: "png-run",
             label: `PNGs (${recordCountLabel(count)}, .zip)`,
             hint: "1-bit, one file per record",
-            run: () => setState({ kind: "options", warnings: recordWarnings(doc, dataset) }),
+            run: () =>
+              setState({
+                kind: "ask",
+                format: "png-zip",
+                problems: measuredRunProblems(doc, dataset),
+              }),
           },
         ];
 
   const dialog =
     state.kind === "closed" ? null : (
       <RunDialog onClose={close} labelledBy="merge-export-title">
-        {state.kind === "options" && (
-          <form
-            method="dialog"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run("png-zip");
-            }}
+        {state.kind === "ask" && (
+          <AskBody
+            format={state.format}
+            problems={state.problems}
+            count={count}
+            onCancel={close}
+            onJump={jump}
+            onGo={() => void run(state.format, state.problems)}
           >
-            <h2 id="merge-export-title">Export {count} PNGs</h2>
-            <label className="field">
-              <span>Name files by</span>
-              <select value={column} onChange={(event) => setNameColumn(event.target.value)}>
-                <option value={BY_NUMBER}>Record number</option>
-                {dataset.names.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="hint">
-              For example{" "}
-              {recordFileNames(
-                dataset.records.slice(0, 2),
-                column === BY_NUMBER ? null : column,
-                fileStem(doc),
-              ).join(", ")}
-            </p>
-            <RecordWarnings problems={state.warnings} total={count} onJumpToRow={jump} />
-            <div className="run-dialog-actions">
-              <button type="button" onClick={close}>
-                Cancel
-              </button>
-              <button type="submit" className="primary">
-                {state.warnings.length > 0 ? "Export .zip anyway" : "Export .zip"}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {state.kind === "warnings" && (
-          <>
-            <h2 id="merge-export-title">Export {count} labels as PDF?</h2>
-            <RecordWarnings problems={state.warnings} total={count} onJumpToRow={jump} />
-            <div className="run-dialog-actions">
-              <button type="button" onClick={close}>
-                Cancel
-              </button>
-              <button type="button" className="primary" onClick={() => void run("pdf")}>
-                Export PDF anyway
-              </button>
-            </div>
-          </>
+            {state.format === "png-zip" && (
+              <>
+                <label className="field">
+                  <span>Name files by</span>
+                  <select value={column} onChange={(event) => setNameColumn(event.target.value)}>
+                    <option value={BY_NUMBER}>Record number</option>
+                    {dataset.names.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="hint">
+                  For example{" "}
+                  {recordFileNames(
+                    dataset.records.slice(0, 2),
+                    column === BY_NUMBER ? null : column,
+                    fileStem(doc),
+                  ).join(", ")}
+                </p>
+              </>
+            )}
+          </AskBody>
         )}
 
         {state.kind === "running" && (
@@ -209,41 +206,73 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
             </div>
           </>
         )}
-
-        {state.kind === "blocked" && (
-          <>
-            <h2 id="merge-export-title">Nothing exported</h2>
-            <div className="warning" role="alert">
-              <strong>{blockedRunMessage(state.problems, state.total)}</strong>
-              <ul>
-                {state.problems.slice(0, 5).map((problem, i) => (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        close();
-                        onJumpToRow(problem.row);
-                      }}
-                    >
-                      Row {problem.row + 1}
-                    </button>
-                    : {problem.message}
-                  </li>
-                ))}
-              </ul>
-              {state.problems.length > 5 && <p>…and {state.problems.length - 5} more.</p>}
-            </div>
-            <div className="run-dialog-actions">
-              <button type="button" onClick={close}>
-                Close
-              </button>
-            </div>
-          </>
-        )}
       </RunDialog>
     );
 
   return { actions, dialog };
+}
+
+/**
+ * Before a run: what it will make, its problems with links to their rows,
+ * and the way ahead -- everything, "anyway" past soft problems, or only the
+ * valid labels when some rows cannot print.
+ */
+function AskBody({
+  format,
+  problems,
+  count,
+  children,
+  onCancel,
+  onJump,
+  onGo,
+}: {
+  format: MergeExportFormat;
+  problems: RunProblems;
+  count: number;
+  children?: ReactNode;
+  onCancel: () => void;
+  onJump: (row: number) => void;
+  onGo: () => void;
+}) {
+  const what = format === "pdf" ? "PDF" : ".zip";
+  const go = runGoLabel(problems, "Export", `Export ${what}`);
+  const note = skippedNote(problems);
+  const firstBlocked = problems.blockedRows[0];
+  return (
+    <form
+      method="dialog"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (go) onGo();
+      }}
+    >
+      <h2 id="merge-export-title">
+        {!go
+          ? "Nothing to export"
+          : format === "pdf"
+            ? `Export ${count} labels as PDF?`
+            : `Export ${count} PNGs`}
+      </h2>
+      {children}
+      <RunProblemsList problems={problems} onJumpToRow={onJump} />
+      {note && <p className="hint">{note}</p>}
+      <div className="run-dialog-actions">
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        {firstBlocked !== undefined && (
+          <button type="button" onClick={() => onJump(firstBlocked)}>
+            Go to row {firstBlocked + 1}
+          </button>
+        )}
+        {go && (
+          <button type="submit" className="primary">
+            {go}
+          </button>
+        )}
+      </div>
+    </form>
+  );
 }
 
 /**

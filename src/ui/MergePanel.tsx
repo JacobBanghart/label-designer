@@ -19,15 +19,10 @@
 import { useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import {
-  boundNames,
-  missingNames,
-  validateDataset,
-  type Dataset,
-  type MergeRecord,
-} from "../core/merge.ts";
+import { boundNames, missingNames, type Dataset, type MergeRecord } from "../core/merge.ts";
 import { insertRecord, readCsvFile, removeRecord, replacedMessage } from "../editor/mergeData.ts";
 import { NumberInput } from "./NumberInput.tsx";
+import { RunProblemsList, useRunProblems } from "./RunProblemsList.tsx";
 import type { ReplaceDataset } from "./useDatasetUndo.ts";
 
 interface Props {
@@ -62,8 +57,8 @@ export function MergePanel({
 
   const bound = boundNames(doc);
   const missing = missingNames(doc, dataset);
-  const problems = validateDataset(doc, dataset);
-  const problemRows = new Set(problems.map((p) => p.row));
+  // The same list the export dialog and the print confirmation show.
+  const problems = useRunProblems(doc, dataset);
   const current = dataset.records[recordIndex];
 
   function importCsv(file: File) {
@@ -315,24 +310,7 @@ export function MergePanel({
             </div>
           )}
 
-          {problems.length > 0 && (
-            <div className="warning">
-              <strong>
-                {problemRows.size} of {dataset.records.length} records will not print.
-              </strong>
-              <ul>
-                {problems.slice(0, 5).map((problem, i) => (
-                  <li key={i}>
-                    <button type="button" onClick={() => onRecordIndexChange(problem.row)}>
-                      Row {problem.row + 1}
-                    </button>
-                    : {problem.message}
-                  </li>
-                ))}
-              </ul>
-              {problems.length > 5 && <p>…and {problems.length - 5} more.</p>}
-            </div>
-          )}
+          <RunProblemsList problems={problems} onJumpToRow={onRecordIndexChange} />
         </>
       )}
     </div>

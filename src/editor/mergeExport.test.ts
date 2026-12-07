@@ -13,7 +13,6 @@ import {
   createTextElement,
 } from "./operations.ts";
 import {
-  blockedRunMessage,
   defaultNameColumn,
   recordCountLabel,
   recordFileNames,
@@ -151,9 +150,31 @@ describe("renderMergeRun", () => {
     if (result.ok) throw new Error("expected the run to be refused");
     expect(result.problems.map((p) => p.row)).toEqual([1, 2]);
     expect(progressed).toBe(false);
-    expect(blockedRunMessage(result.problems, 3)).toBe(
-      "Not exporting: 2 of 3 records have a barcode that will not encode.",
-    );
+  });
+
+  it("exports only the given rows, keeping each file's full-run name", async () => {
+    let doc = createDocument("2x1", "portrait");
+    doc = addElement(doc, { ...createBarcodeElement(doc, "ean13"), binding: "upc" });
+    const dataset: Dataset = {
+      names: ["upc"],
+      records: [{ upc: "not a number" }, { upc: "012345678905" }, { upc: "036000291452" }],
+    };
+    const result = await renderMergeRun(doc, dataset, {
+      format: "png-zip",
+      rows: [1, 2],
+      ...fast,
+    });
+    if (!result.ok) throw new Error("expected the valid rows to export");
+    expect(result.count).toBe(2);
+    expect(zipNames(result.bytes).names).toEqual([
+      "untitled-label-002.png",
+      "untitled-label-003.png",
+    ]);
+
+    // A bad row named in `rows` is still refused, reported by its dataset row.
+    const refused = await renderMergeRun(doc, dataset, { format: "pdf", rows: [0, 2], ...fast });
+    if (refused.ok) throw new Error("expected a refusal");
+    expect(refused.problems.map((p) => p.row)).toEqual([0]);
   });
 });
 
