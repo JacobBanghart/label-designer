@@ -11,7 +11,9 @@
  * - Escape, or a click on the backdrop, closes it;
  * - focus returns to whatever opened it. Without that, a keyboard user who
  *   closes a dialog lands at the top of the page and has to tab all the way
- *   back.
+ *   back;
+ * - a dialog too long for the screen fades at the edge it continues past
+ *   (data-scroll, see modalScroll.ts), so its actions are not missed.
  *
  * Every key pressed inside is kept from the editor's window-level shortcuts.
  * An inert background does not stop a keydown inside the dialog bubbling to
@@ -22,6 +24,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { FOCUSABLE_SELECTOR, trapTarget } from "./focusTrap.ts";
+import { scrollCue } from "./modalScroll.ts";
+
+function updateScrollCue(dialog: HTMLElement) {
+  const cue = scrollCue(dialog.scrollTop, dialog.scrollHeight, dialog.clientHeight);
+  if ((dialog.dataset.scroll ?? "") === cue) return;
+  dialog.dataset.scroll = cue;
+  // The fade is sticky within the padding; these pull it out to the edge.
+  const style = getComputedStyle(dialog);
+  dialog.style.setProperty("--modal-pad-top", style.paddingTop);
+  dialog.style.setProperty("--modal-pad-bottom", style.paddingBottom);
+}
 
 interface Props {
   /** Heading for the standard header, which also carries a Close button. */
@@ -68,6 +81,19 @@ export function Modal({ title, labelledBy, describedBy, onClose, children, class
     (focusables(dialog)[0] ?? dialog).focus();
   });
 
+  // The scroll cue: after every render (the content may have grown), on
+  // scroll, and when the window -- and so the dialog's room -- changes size.
+  useEffect(() => {
+    if (ref.current) updateScrollCue(ref.current);
+  });
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const update = () => updateScrollCue(dialog);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+
   const outside = (event: { clientX: number; clientY: number }) => {
     const box = ref.current?.getBoundingClientRect();
     if (!box) return false;
@@ -94,6 +120,7 @@ export function Modal({ title, labelledBy, describedBy, onClose, children, class
       // A click on the backdrop lands on the dialog element, outside its box.
       // Only when the press began there too: a drag that starts inside is not
       // a dismissal.
+      onScroll={(event) => updateScrollCue(event.currentTarget)}
       onPointerDown={(event) => {
         pressedOutside.current = event.target === event.currentTarget && outside(event);
       }}

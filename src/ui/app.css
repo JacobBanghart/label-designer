@@ -2914,3 +2914,42 @@ dialog.more-sheet::backdrop {
   margin-top: 8px;
   min-height: 40px;
 }
+
+/* ---- dialogs: one title style, and a scroll cue on long ones ---- */
+
+/* The shortcuts and 1-bit view titles were small, muted and uppercase, like a
+   sidebar section label; every other dialog title is 16px text. */
+dialog.modal .modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+}
+
+/* A fade at the edge a long dialog continues past (data-scroll from Modal.tsx).
+   Sticky inside the dialog's own scrollport; the negative margin keeps it from
+   taking room. */
+dialog.modal[data-scroll~="up"]::before,
+dialog.modal[data-scroll~="down"]::after {
+  content: "";
+  display: block;
+  position: sticky;
+  z-index: 1;
+  height: 28px;
+  /* Some dialogs are flex columns, which would shrink it to nothing. */
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+dialog.modal[data-scroll~="up"]::before {
+  top: calc(-1 * var(--modal-pad-top, 0px));
+  margin-bottom: -28px;
+  background: linear-gradient(var(--panel), transparent);
+}
+
+dialog.modal[data-scroll~="down"]::after {
+  bottom: calc(-1 * var(--modal-pad-bottom, 0px));
+  margin-top: -28px;
+  background: linear-gradient(transparent, var(--panel));
+}
