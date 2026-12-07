@@ -859,3 +859,48 @@ input[type="number"] {
     display: none;
   }
 }
+
+/*
+ * Touch targets: 44px, the size a fingertip can hit without aiming (WCAG 2.5.5,
+ * Apple HIG). Only on a coarse pointer, so the desktop keeps its density.
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  input[type="number"],
+  input[type="text"],
+  .doc-name {
+    min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 22px;
+    height: 22px;
+  }
+
+  input[type="range"] {
+    min-height: 44px;
+  }
+
+  .zoom-controls button,
+  .menu-items button,
+  .segmented button,
+  .sidebar-tabs button,
+  .panel-head button,
+  .warning button,
+  .variable-list button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* These were text-sized links; give them a real button's footprint. */
+  .warning button,
+  .variable-list button {
+    padding: 0 10px;
+  }
+}
