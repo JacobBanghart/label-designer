@@ -290,19 +290,22 @@ export function reorderElement(
 }
 
 /**
- * Change label size, rescaling element positions proportionally.
+ * Change label size, scaling the design uniformly to fit and centring it.
  *
  * Without rescaling, switching a 4x6 design to 2x1 would leave every element
- * off-canvas. Proportional mapping keeps the layout recognisable.
+ * off-canvas. The scale is the SAME on both axes -- the largest that fits the
+ * old label inside the new one -- because stretching each axis to its own
+ * ratio turned circles into ovals, squashed logos, and shrank text boxes more
+ * than their type, so names that fitted were suddenly cut off. Whatever room
+ * is left over on the other axis is shared equally either side.
  */
 export function setLabelSize(doc: LabelDocument, sizeId: LabelSizeId): LabelDocument {
   if (sizeId === doc.sizeId) return doc;
   const from = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
   const to = resolveGeometry(sizeId, doc.orientation, doc.dpi);
-  const scaleX = to.widthPx / from.widthPx;
-  const scaleY = to.heightPx / from.heightPx;
-  // Uniform scale for font size so text does not distort.
-  const scaleFont = Math.min(scaleX, scaleY);
+  const scale = Math.min(to.widthPx / from.widthPx, to.heightPx / from.heightPx);
+  const offsetX = (to.widthPx - from.widthPx * scale) / 2;
+  const offsetY = (to.heightPx - from.heightPx * scale) / 2;
 
   return {
     ...doc,
@@ -310,19 +313,18 @@ export function setLabelSize(doc: LabelDocument, sizeId: LabelSizeId): LabelDocu
     elements: doc.elements.map((el) => {
       const scaled = {
         ...el,
-        x: Math.round(el.x * scaleX),
-        y: Math.round(el.y * scaleY),
-        widthPx: Math.round(el.widthPx * scaleX),
-        heightPx: Math.round(el.heightPx * scaleY),
+        x: Math.round(el.x * scale + offsetX),
+        y: Math.round(el.y * scale + offsetY),
+        widthPx: Math.round(el.widthPx * scale),
+        heightPx: Math.round(el.heightPx * scale),
       };
-      // Font size and stroke width are thicknesses, not extents -- scale them
-      // uniformly so they do not distort, and floor them so they survive 1-bit
-      // thresholding after a big downscale.
+      // Font size and stroke width are thicknesses, not extents. Floor them
+      // so they survive 1-bit thresholding after a big downscale.
       if (el.kind === "text") {
-        return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scaleFont)) };
+        return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scale)) };
       }
       if (isShapeElement(el)) {
-        return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scaleFont)) };
+        return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scale)) };
       }
       return scaled;
     }),
