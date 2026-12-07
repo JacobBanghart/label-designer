@@ -194,15 +194,30 @@ function trim(value: number, places: number): string {
 }
 
 /**
- * Dimensions as a person would write them: inches where the stock is sold in
- * inches, millimetres where it was measured in them (50 x 30 mm, not
- * 1.969" x 1.181").
+ * The unit a stock is best described in, and its sides in that unit: inches
+ * where it is sold in inches, millimetres where it was measured in them.
+ */
+export function stockDimensions(
+  widthIn: number,
+  heightIn: number,
+): { unit: "in" | "mm"; width: string; height: string } {
+  if (isInchy(widthIn) && isInchy(heightIn)) {
+    return { unit: "in", width: trim(widthIn, 2), height: trim(heightIn, 2) };
+  }
+  return {
+    unit: "mm",
+    width: trim(widthIn * MM_PER_INCH, 1),
+    height: trim(heightIn * MM_PER_INCH, 1),
+  };
+}
+
+/**
+ * Dimensions as a person would write them: 4" x 6", or 50 x 30 mm for stock
+ * measured in millimetres rather than 1.969" x 1.181".
  */
 export function formatDimensions(widthIn: number, heightIn: number): string {
-  if (isInchy(widthIn) && isInchy(heightIn)) {
-    return `${trim(widthIn, 2)}" x ${trim(heightIn, 2)}"`;
-  }
-  return `${trim(widthIn * MM_PER_INCH, 1)} x ${trim(heightIn * MM_PER_INCH, 1)} mm`;
+  const { unit, width, height } = stockDimensions(widthIn, heightIn);
+  return unit === "in" ? `${width}" x ${height}"` : `${width} x ${height} mm`;
 }
 
 /**

@@ -58,6 +58,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: "Reorder the label list",
     section: "Move & arrange",
   },
+  {
+    keys: "`Alt+↑` / `Alt+↓` in Layers",
+    action: "Bring forward / send back",
+    section: "Move & arrange",
+  },
   { keys: "`V`", action: "Select/move tool", section: "Tools" },
   { keys: "`T`", action: "Add text", section: "Tools" },
   { keys: "`R` / `O`", action: "Rectangle / ellipse", section: "Tools" },

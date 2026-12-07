@@ -28,6 +28,8 @@ export interface ToastAction {
 export interface ToastOptions {
   message: string;
   action?: ToastAction;
+  /** A second, lesser action, drawn as a link: "Recently deleted". */
+  secondary?: ToastAction;
   /** How long it stays up. Defaults to longer when there is something to do. */
   durationMs?: number;
 }
@@ -169,6 +171,19 @@ export function Toast({ toast, dismiss }: Pick<ToastController, "toast" | "dismi
               }}
             >
               {toast.action.label}
+            </button>
+          )}
+          {toast.secondary && (
+            <button
+              type="button"
+              className="toast-secondary"
+              onClick={() => {
+                const run = toast.secondary?.run;
+                dismiss();
+                run?.();
+              }}
+            >
+              {toast.secondary.label}
             </button>
           )}
           <button
