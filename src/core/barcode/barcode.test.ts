@@ -157,6 +157,21 @@ describe("layout", () => {
     }
   });
 
+  it("centres the symbol on whole pixels, so no bar edge falls between two dots", () => {
+    // An odd amount of spare width used to centre the symbol on a half pixel:
+    // every bar edge between two dots, some bars printing a dot too wide.
+    for (const widthPx of [406, 407, 473]) {
+      const result = layoutBarcode(spec, { widthPx, heightPx: 61 });
+      if (!result.ok) throw new Error(result.error);
+      expect(Number.isInteger(result.layout.offsetX)).toBe(true);
+      expect(Number.isInteger(result.layout.offsetY)).toBe(true);
+    }
+    const qr = layoutBarcode({ ...spec, symbology: "qr" }, { widthPx: 401, heightPx: 333 });
+    if (!qr.ok) throw new Error(qr.error);
+    expect(Number.isInteger(qr.layout.offsetX)).toBe(true);
+    expect(Number.isInteger(qr.layout.offsetY)).toBe(true);
+  });
+
   it("fails rather than shrinking below one pixel per module", () => {
     const result = layoutBarcode(spec, { widthPx: 40, heightPx: 40 });
     expect(result.ok).toBe(false);

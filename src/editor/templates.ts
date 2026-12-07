@@ -11,7 +11,7 @@
 import { SCHEMA_VERSION, type Element, type LabelDocument } from "../core/document.ts";
 import type { LabelSizeId, Orientation } from "../core/label.ts";
 import { DPI } from "../core/units.ts";
-import { nextId } from "./operations.ts";
+import { nextId, setDocumentDpi } from "./operations.ts";
 
 export interface LabelTemplate {
   id: string;
@@ -272,7 +272,9 @@ export const TEMPLATES: readonly LabelTemplate[] = [
  * that is still a default "Untitled" one.
  */
 export function applyTemplate(current: LabelDocument, template: LabelTemplate): LabelDocument {
-  const built = template.build();
+  // Templates are drawn at 203 DPI; on a 300 DPI label, convert rather than
+  // silently switching the label back to 203.
+  const built = setDocumentDpi(template.build(), current.dpi);
   const untitled = current.name.trim().startsWith("Untitled") || current.name.trim() === "";
   return { ...built, id: current.id, name: untitled ? built.name : current.name };
 }

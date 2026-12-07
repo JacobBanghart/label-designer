@@ -15,14 +15,20 @@
 import { useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import type { MergeRecord } from "../core/merge.ts";
+import { sampleRecord } from "../editor/mergeData.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { applyTemplate, TEMPLATES } from "../editor/templates.ts";
 
 interface Props {
   doc: LabelDocument;
   dispatch: (action: EditorAction) => void;
-  /** Merge variables a template binds to, to offer in the Data tab. */
-  onVariables: (names: readonly string[]) => void;
+  /**
+   * Merge variables a template binds to, to offer in the Data tab, with a first
+   * row holding what the template shows -- so Add row and the record stepper
+   * are there from the start rather than a Data tab with no way forward.
+   */
+  onVariables: (names: readonly string[], sample: MergeRecord) => void;
   onImportFiles: (files: FileList) => void | Promise<void>;
 }
 
@@ -60,8 +66,11 @@ export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props)
             key={template.id}
             type="button"
             onClick={() => {
-              dispatch({ type: "replace", doc: applyTemplate(doc, template) });
-              if (template.variables.length) onVariables(template.variables);
+              const applied = applyTemplate(doc, template);
+              dispatch({ type: "replace", doc: applied });
+              if (template.variables.length) {
+                onVariables(template.variables, sampleRecord(applied, template.variables));
+              }
             }}
           >
             <span className="template-name">{template.name}</span>

@@ -10,18 +10,19 @@
  *
  * A tap on the label's title opens the same sheet with the name field focused:
  * the title is ellipsized to fit the toolbar, and renaming happens here in a
- * field as wide as the screen.
+ * field as wide as the screen. Under it are the header Labels menu's entries
+ * (hidden on phones), so the title is also where you switch labels.
  */
 
 import { useEffect, useId, useRef } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import { LABEL_SIZES, type LabelSizeId } from "../core/label.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
 import type { ExportAction } from "./ExportMenu.tsx";
 import { Modal } from "./Modal.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
+import { SizePicker } from "./SizePicker.tsx";
 
 interface Props {
   doc: LabelDocument;
@@ -31,6 +32,8 @@ interface Props {
   copies: number;
   onCopiesChange: (copies: number) => void;
   exportActions: readonly ExportAction[];
+  /** Switch, new, duplicate, all labels: the header Labels menu's entries. */
+  labelActions: readonly ExportAction[];
   /** Opens the file picker; called from the tap, so the browser allows it. */
   onImport: () => void;
   onHelp: () => void;
@@ -47,6 +50,7 @@ export function MoreSheet({
   copies,
   onCopiesChange,
   exportActions,
+  labelActions,
   onImport,
   onHelp,
   focusName,
@@ -93,22 +97,28 @@ export function MoreSheet({
         />
       </label>
 
+      <h3 id={`${id}-labels`}>Labels</h3>
+      <div className="more-sheet-actions" role="group" aria-labelledby={`${id}-labels`}>
+        {labelActions.map((action) => (
+          <button key={action.id} type="button" onClick={then(action.run)}>
+            <span className="more-sheet-action">{action.label}</span>
+            <span className="more-sheet-hint">{action.hint}</span>
+          </button>
+        ))}
+      </div>
+
+      <h3>This label</h3>
       <div className="more-sheet-grid">
-        <label className="field">
-          <span>Size</span>
-          <select
-            value={doc.sizeId}
-            onChange={(event) =>
-              dispatch({ type: "setSize", sizeId: event.target.value as LabelSizeId })
-            }
-          >
-            {LABEL_SIZES.map((size) => (
-              <option key={size.id} value={size.id}>
-                {size.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* The toolbar's own picker, Custom size / DPI dialog and all. */}
+        <div className="field more-sheet-size">
+          <SizePicker
+            id={`${id}-size`}
+            doc={doc}
+            unit={unit}
+            onPreset={(sizeId) => dispatch({ type: "setSize", sizeId })}
+            onStock={(size, dpi) => dispatch({ type: "setStock", size, dpi })}
+          />
+        </div>
         <div className="field">
           <span>Orientation</span>
           <OrientationToggle

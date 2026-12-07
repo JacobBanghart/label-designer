@@ -1,15 +1,40 @@
 /**
  * Label stock sizes and orientation.
  *
- * MVP supports 4x6 and 2x1 only. "Canvas rotation" is an orientation toggle:
- * it swaps width and height, so 4x6 becomes 6x4. It changes the *output*
- * dimensions, not just the editing view.
+ * A document's stock is either a named preset (`sizeId`) or, with sizeId
+ * "custom", whatever the user measured (`customSize`). Both reduce to the same
+ * description -- shape plus nominal inches -- so everything downstream asks
+ * documentGeometry() and never cares which kind it was.
+ *
+ * "Canvas rotation" is an orientation toggle: it swaps width and height, so 4x6
+ * becomes 6x4. It changes the *output* dimensions, not just the editing view.
  */
 
 import { DPI, inToPx } from "./units.ts";
 
-export type LabelSizeId = "4x6" | "2x1" | "round108" | "round144";
+export type LabelSizeId =
+  | "4x6"
+  | "4x4"
+  | "4x3"
+  | "3x2"
+  | "2.25x1.25"
+  | "2x1"
+  | "1.5x1"
+  | "1x1"
+  | "round108"
+  | "round144";
 export type Orientation = "portrait" | "landscape";
+
+/** sizeId of a document whose stock is described by its `customSize`. */
+export const CUSTOM_SIZE_ID = "custom" as const;
+
+/**
+ * What a document's `sizeId` may hold. Deliberately NOT accepted by
+ * resolveGeometry(): a custom id means nothing without its dimensions, so code
+ * holding a document must go through documentGeometry(), and the type checker
+ * says so.
+ */
+export type DocumentSizeId = LabelSizeId | typeof CUSTOM_SIZE_ID;
 
 /**
  * Round stock is still described by a bounding box -- the printer feeds a
@@ -19,13 +44,31 @@ export type Orientation = "portrait" | "landscape";
  */
 export type LabelShape = "rect" | "round";
 
-export interface LabelSize {
-  id: LabelSizeId;
-  label: string;
+/**
+ * Physical stock: the part of a size that is not a name.
+ *
+ * Dimensions are as the stock comes off the roll, i.e. in the "portrait"
+ * orientation: `widthIn` runs across the printhead.
+ */
+export interface StockSize {
   shape: LabelShape;
-  /** Nominal dimensions in inches, in portrait orientation. */
   widthIn: number;
   heightIn: number;
+  /**
+   * Die-cut corner radius of rectangular stock. Ink in the cut-away corners
+   * lands on the liner, so it is clipped like the outside of a round label.
+   * Absent or 0 means square corners; ignored for round stock.
+   */
+  cornerRadiusIn?: number;
+}
+
+/** Stock the user measured, stored on the document as `customSize`. */
+export type CustomLabelSize = StockSize;
+
+export interface LabelSize extends StockSize {
+  id: LabelSizeId;
+  /** Name in the nominal orientation. Prefer sizeName(), which follows orientation. */
+  label: string;
 }
 
 /**
@@ -34,18 +77,45 @@ export interface LabelSize {
  * reading is inferred from the option names and has NOT been checked against
  * physical stock -- verify with calipers before trusting it for a real print
  * run, and correct the numbers here if they are wrong.
+ *
+ * The rectangular presets are the common thermal stocks, width across the
+ * printhead first, the way suppliers list them. Their ids are persisted in
+ * saved documents: never rename or remove one.
  */
 export const LABEL_SIZES: readonly LabelSize[] = [
   { id: "4x6", label: '4" x 6"', shape: "rect", widthIn: 4, heightIn: 6 },
+  { id: "4x4", label: '4" x 4"', shape: "rect", widthIn: 4, heightIn: 4 },
+  { id: "4x3", label: '4" x 3"', shape: "rect", widthIn: 4, heightIn: 3 },
+  { id: "3x2", label: '3" x 2"', shape: "rect", widthIn: 3, heightIn: 2 },
+  { id: "2.25x1.25", label: '2.25" x 1.25"', shape: "rect", widthIn: 2.25, heightIn: 1.25 },
   { id: "2x1", label: '2" x 1"', shape: "rect", widthIn: 2, heightIn: 1 },
+  { id: "1.5x1", label: '1.5" x 1"', shape: "rect", widthIn: 1.5, heightIn: 1 },
+  { id: "1x1", label: '1" x 1"', shape: "rect", widthIn: 1, heightIn: 1 },
   { id: "round108", label: '1.08" round', shape: "round", widthIn: 1.08, heightIn: 1.08 },
   { id: "round144", label: '1.44" round', shape: "round", widthIn: 1.44, heightIn: 1.44 },
 ];
+
+export function isLabelSizeId(value: unknown): value is LabelSizeId {
+  return LABEL_SIZES.some((s) => s.id === value);
+}
 
 export function getLabelSize(id: LabelSizeId): LabelSize {
   const size = LABEL_SIZES.find((s) => s.id === id);
   if (!size) throw new Error(`Unknown label size: ${id}`);
   return size;
+}
+
+/** The fields of a document that say what stock it is for. */
+export interface SizedDocument {
+  sizeId: DocumentSizeId;
+  customSize?: CustomLabelSize;
+}
+
+/** The stock a document is for, preset or custom. */
+export function documentStock(doc: SizedDocument): StockSize {
+  if (doc.sizeId !== CUSTOM_SIZE_ID) return getLabelSize(doc.sizeId);
+  if (!doc.customSize) throw new Error('Document has sizeId "custom" but no customSize');
+  return doc.customSize;
 }
 
 /** Resolved physical + pixel geometry for a label at a given orientation. */
@@ -56,6 +126,12 @@ export interface LabelGeometry {
   heightPx: number;
   dpi: number;
   shape: LabelShape;
+  /** Die-cut corner radius in device pixels; 0 for square corners and round stock. */
+  cornerRadiusPx: number;
+}
+
+function stockOf(size: LabelSizeId | StockSize): StockSize {
+  return typeof size === "string" ? getLabelSize(size) : size;
 }
 
 /**
@@ -65,26 +141,230 @@ export interface LabelGeometry {
  * contents while the page stays identical -- confusing rather than useful, so
  * the UI hides it.
  */
-export function supportsOrientation(id: LabelSizeId): boolean {
-  const size = getLabelSize(id);
-  return size.shape !== "round" && size.widthIn !== size.heightIn;
+export function supportsOrientation(size: LabelSizeId | StockSize): boolean {
+  const stock = stockOf(size);
+  return stock.shape !== "round" && stock.widthIn !== stock.heightIn;
 }
 
 export function resolveGeometry(
-  id: LabelSizeId,
+  size: LabelSizeId | StockSize,
   orientation: Orientation,
   dpi: number = DPI,
 ): LabelGeometry {
-  const size = getLabelSize(id);
+  const stock = stockOf(size);
   const swap = orientation === "landscape";
-  const widthIn = swap ? size.heightIn : size.widthIn;
-  const heightIn = swap ? size.widthIn : size.heightIn;
+  const widthIn = swap ? stock.heightIn : stock.widthIn;
+  const heightIn = swap ? stock.widthIn : stock.heightIn;
+  const widthPx = inToPx(widthIn, dpi);
+  const heightPx = inToPx(heightIn, dpi);
+  const radiusIn = stock.shape === "rect" ? (stock.cornerRadiusIn ?? 0) : 0;
   return {
     widthIn,
     heightIn,
-    widthPx: inToPx(widthIn, dpi),
-    heightPx: inToPx(heightIn, dpi),
+    widthPx,
+    heightPx,
     dpi,
-    shape: size.shape,
+    shape: stock.shape,
+    cornerRadiusPx: Math.min(inToPx(radiusIn, dpi), Math.floor(Math.min(widthPx, heightPx) / 2)),
+  };
+}
+
+/** Geometry of the label a document is for, at its orientation and DPI. */
+export function documentGeometry(
+  doc: SizedDocument & { orientation: Orientation; dpi: number },
+): LabelGeometry {
+  return resolveGeometry(documentStock(doc), doc.orientation, doc.dpi);
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Names.
+ * ---------------------------------------------------------------------------
+ */
+
+const MM_PER_INCH = 25.4;
+
+/** Whole hundredths of an inch, as stock is sold in inches. */
+function isInchy(inches: number): boolean {
+  return Math.abs(inches * 100 - Math.round(inches * 100)) < 1e-6;
+}
+
+function trim(value: number, places: number): string {
+  return String(Number(value.toFixed(places)));
+}
+
+/**
+ * The unit a stock is best described in, and its sides in that unit: inches
+ * where it is sold in inches, millimetres where it was measured in them.
+ */
+export function stockDimensions(
+  widthIn: number,
+  heightIn: number,
+): { unit: "in" | "mm"; width: string; height: string } {
+  if (isInchy(widthIn) && isInchy(heightIn)) {
+    return { unit: "in", width: trim(widthIn, 2), height: trim(heightIn, 2) };
+  }
+  return {
+    unit: "mm",
+    width: trim(widthIn * MM_PER_INCH, 1),
+    height: trim(heightIn * MM_PER_INCH, 1),
+  };
+}
+
+/**
+ * Dimensions as a person would write them: 4" x 6", or 50 x 30 mm for stock
+ * measured in millimetres rather than 1.969" x 1.181".
+ */
+export function formatDimensions(widthIn: number, heightIn: number): string {
+  const { unit, width, height } = stockDimensions(widthIn, heightIn);
+  return unit === "in" ? `${width}" x ${height}"` : `${width} x ${height} mm`;
+}
+
+/**
+ * The name of a stock as it will be on screen: a 4x6 turned wide reads
+ * 6" x 4", never 4" x 6". Round stock reads by its diameter.
+ */
+export function sizeName(size: LabelSizeId | StockSize, orientation: Orientation): string {
+  const stock = stockOf(size);
+  if (stock.shape === "round") {
+    return isInchy(stock.widthIn)
+      ? `${trim(stock.widthIn, 2)}" round`
+      : `${trim(stock.widthIn * MM_PER_INCH, 1)} mm round`;
+  }
+  const swap = orientation === "landscape";
+  const name = formatDimensions(
+    swap ? stock.heightIn : stock.widthIn,
+    swap ? stock.widthIn : stock.heightIn,
+  );
+  const radius = stock.cornerRadiusIn ?? 0;
+  return radius > 0 ? `${name}, rounded` : name;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Custom sizes.
+ * ---------------------------------------------------------------------------
+ */
+
+/**
+ * Limits on custom stock. Each side 0.5-12 in, and the short side no more than
+ * 8 in, the widest printhead in common use: the stock has to fit across the
+ * printer one way round or the other.
+ */
+export const CUSTOM_SIZE_LIMITS = {
+  minIn: 0.5,
+  maxIn: 12,
+  maxShortIn: 8,
+} as const;
+
+export type CustomSizeResult = { ok: true; size: CustomLabelSize } | { ok: false; reason: string };
+
+function finite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * Check a custom size, from the dialog or from an untrusted file.
+ *
+ * Returns a canonical copy -- only the known fields, a round label square, and
+ * a zero radius dropped -- so two equal sizes compare equal.
+ */
+export function validateCustomSize(raw: unknown): CustomSizeResult {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return { ok: false, reason: "the custom size is missing or not an object." };
+  }
+  const value = raw as Record<string, unknown>;
+  const { minIn, maxIn, maxShortIn } = CUSTOM_SIZE_LIMITS;
+
+  if (value.shape !== "rect" && value.shape !== "round") {
+    return { ok: false, reason: 'the custom size\'s shape must be "rect" or "round".' };
+  }
+  if (!finite(value.widthIn) || !finite(value.heightIn)) {
+    return { ok: false, reason: "the custom size needs a numeric width and height in inches." };
+  }
+
+  const widthIn = value.widthIn;
+  const heightIn = value.shape === "round" ? widthIn : value.heightIn;
+  if (value.shape === "round" && widthIn !== value.heightIn) {
+    return { ok: false, reason: "a round label's width and height must be equal." };
+  }
+  for (const side of [widthIn, heightIn]) {
+    if (side < minIn || side > maxIn) {
+      return {
+        ok: false,
+        reason: `each side must be between ${minIn} and ${maxIn} in (got ${trim(side, 3)} in).`,
+      };
+    }
+  }
+  if (Math.min(widthIn, heightIn) > maxShortIn) {
+    return {
+      ok: false,
+      reason: `one side must be ${maxShortIn} in or less, to fit across a printer.`,
+    };
+  }
+
+  const size: CustomLabelSize = { shape: value.shape, widthIn, heightIn };
+  if (value.cornerRadiusIn !== undefined && value.shape === "rect") {
+    const radius = value.cornerRadiusIn;
+    if (!finite(radius) || radius < 0 || radius > Math.min(widthIn, heightIn) / 2) {
+      return {
+        ok: false,
+        reason: "the corner radius must be between 0 and half the shorter side.",
+      };
+    }
+    if (radius > 0) size.cornerRadiusIn = radius;
+  }
+  return { ok: true, size };
+}
+
+function same(a: number, b: number): boolean {
+  return Math.abs(a - b) < 1e-6;
+}
+
+export function sameStock(a: StockSize, b: StockSize): boolean {
+  return (
+    a.shape === b.shape &&
+    same(a.widthIn, b.widthIn) &&
+    same(a.heightIn, b.heightIn) &&
+    same(a.cornerRadiusIn ?? 0, b.cornerRadiusIn ?? 0)
+  );
+}
+
+/** What a document's size fields become for a chosen stock. */
+export interface SizeChoice {
+  sizeId: DocumentSizeId;
+  customSize?: CustomLabelSize;
+  orientation: Orientation;
+}
+
+/**
+ * Turn stock as seen on screen -- `widthIn` x `heightIn` at `orientation` --
+ * into the fields a document stores.
+ *
+ * A custom size that is really a preset becomes that preset, turned whichever
+ * way makes it match: entering 6 x 4 on a tall 4x6 label is choosing 4x6 wide,
+ * not inventing a second 4x6. The current orientation wins a tie.
+ */
+export function chooseStock(onScreen: StockSize, orientation: Orientation): SizeChoice {
+  const other: Orientation = orientation === "portrait" ? "landscape" : "portrait";
+  for (const candidate of [orientation, other]) {
+    const swap = candidate === "landscape";
+    const stock: StockSize = {
+      ...onScreen,
+      widthIn: swap ? onScreen.heightIn : onScreen.widthIn,
+      heightIn: swap ? onScreen.widthIn : onScreen.heightIn,
+    };
+    const preset = LABEL_SIZES.find((size) => sameStock(size, stock));
+    if (preset) return { sizeId: preset.id, orientation: candidate };
+  }
+  const swap = orientation === "landscape";
+  return {
+    sizeId: CUSTOM_SIZE_ID,
+    customSize: {
+      ...onScreen,
+      widthIn: swap ? onScreen.heightIn : onScreen.widthIn,
+      heightIn: swap ? onScreen.widthIn : onScreen.heightIn,
+    },
+    orientation,
   };
 }

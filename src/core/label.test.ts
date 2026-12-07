@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  CUSTOM_SIZE_ID,
+  LABEL_SIZES,
+  chooseStock,
+  documentGeometry,
+  formatDimensions,
+  resolveGeometry,
+  sizeName,
+  supportsOrientation,
+  validateCustomSize,
+} from "./label.ts";
+
+describe("presets", () => {
+  it("keeps every id older documents were saved with", () => {
+    const ids = LABEL_SIZES.map((size) => size.id);
+    for (const id of ["4x6", "2x1", "round108", "round144"]) expect(ids).toContain(id);
+  });
+
+  it("offers the common thermal stocks", () => {
+    const names = LABEL_SIZES.map((size) => sizeName(size, "portrait"));
+    expect(names).toEqual([
+      '4" x 6"',
+      '4" x 4"',
+      '4" x 3"',
+      '3" x 2"',
+      '2.25" x 1.25"',
+      '2" x 1"',
+      '1.5" x 1"',
+      '1" x 1"',
+      '1.08" round',
+      '1.44" round',
+    ]);
+  });
+
+  it("every preset is itself a valid custom size, so the limits admit real stock", () => {
+    for (const size of LABEL_SIZES) {
+      const { id: _id, label: _label, ...stock } = size;
+      expect(validateCustomSize(stock).ok).toBe(true);
+    }
+  });
+});
+
+describe("resolveGeometry", () => {
+  it("converts at the requested DPI, keeping physical size", () => {
+    const at203 = resolveGeometry("4x6", "portrait", 203);
+    const at300 = resolveGeometry("4x6", "portrait", 300);
+    expect([at203.widthPx, at203.heightPx]).toEqual([812, 1218]);
+    expect([at300.widthPx, at300.heightPx]).toEqual([1200, 1800]);
+    expect(at300.widthIn).toBe(4);
+    expect(at300.dpi).toBe(300);
+  });
+
+  it("resolves a custom stock, corner radius included", () => {
+    const geometry = resolveGeometry(
+      { shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: 0.125 },
+      "landscape",
+      300,
+    );
+    expect([geometry.widthPx, geometry.heightPx]).toEqual([600, 900]);
+    expect(geometry.cornerRadiusPx).toBe(38); // 0.125 in at 300 DPI, rounded
+  });
+
+  it("has no corner radius on presets or round stock", () => {
+    expect(resolveGeometry("4x6", "portrait").cornerRadiusPx).toBe(0);
+    expect(
+      resolveGeometry({ shape: "round", widthIn: 2, heightIn: 2, cornerRadiusIn: 0.5 }, "portrait")
+        .cornerRadiusPx,
+    ).toBe(0);
+  });
+});
+
+describe("documentGeometry", () => {
+  it("reads a preset document exactly as resolveGeometry always did", () => {
+    const doc = { sizeId: "2x1" as const, orientation: "portrait" as const, dpi: 203 };
+    expect(documentGeometry(doc)).toEqual(resolveGeometry("2x1", "portrait", 203));
+  });
+
+  it("reads a custom document from its customSize", () => {
+    const doc = {
+      sizeId: CUSTOM_SIZE_ID,
+      customSize: { shape: "rect" as const, widthIn: 2.5, heightIn: 1.5 },
+      orientation: "portrait" as const,
+      dpi: 300,
+    };
+    expect(documentGeometry(doc)).toMatchObject({ widthPx: 750, heightPx: 450, dpi: 300 });
+  });
+
+  it("refuses a custom id without dimensions rather than guessing", () => {
+    expect(() =>
+      documentGeometry({ sizeId: CUSTOM_SIZE_ID, orientation: "portrait", dpi: 203 }),
+    ).toThrow(/customSize/);
+  });
+});
+
+describe("names", () => {
+  it("names a size as it is on screen, so a 4x6 turned wide reads 6 x 4", () => {
+    expect(sizeName("4x6", "portrait")).toBe('4" x 6"');
+    expect(sizeName("4x6", "landscape")).toBe('6" x 4"');
+    expect(sizeName("2x1", "landscape")).toBe('1" x 2"');
+    expect(sizeName("round144", "landscape")).toBe('1.44" round');
+  });
+
+  it("names metric stock in millimetres, not 1.969 in", () => {
+    const fifty = 50 / 25.4;
+    const thirty = 30 / 25.4;
+    expect(formatDimensions(fifty, thirty)).toBe("50 x 30 mm");
+    expect(sizeName({ shape: "round", widthIn: fifty, heightIn: fifty }, "portrait")).toBe(
+      "50 mm round",
+    );
+  });
+
+  it("says when the corners are rounded", () => {
+    expect(
+      sizeName({ shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: 0.1 }, "portrait"),
+    ).toBe('3" x 2", rounded');
+  });
+});
+
+describe("supportsOrientation", () => {
+  it("is off for round and square stock, on for oblong custom stock", () => {
+    expect(supportsOrientation("round108")).toBe(false);
+    expect(supportsOrientation("4x4")).toBe(false);
+    expect(supportsOrientation({ shape: "rect", widthIn: 3, heightIn: 1 })).toBe(true);
+  });
+});
+
+describe("validateCustomSize", () => {
+  const ok = (value: unknown) => validateCustomSize(value).ok;
+
+  it("accepts sizes within the limits", () => {
+    expect(ok({ shape: "rect", widthIn: 0.5, heightIn: 12 })).toBe(true);
+    expect(ok({ shape: "rect", widthIn: 8, heightIn: 12 })).toBe(true);
+    expect(ok({ shape: "round", widthIn: 2, heightIn: 2 })).toBe(true);
+    expect(ok({ shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: 1 })).toBe(true);
+  });
+
+  it("rejects nonsense", () => {
+    for (const value of [
+      null,
+      "4x6",
+      [],
+      {},
+      { shape: "hexagon", widthIn: 2, heightIn: 2 },
+      { shape: "rect", widthIn: "2", heightIn: 2 },
+      { shape: "rect", widthIn: Number.NaN, heightIn: 2 },
+      { shape: "rect", widthIn: 0, heightIn: 2 },
+      { shape: "rect", widthIn: -3, heightIn: 2 },
+      { shape: "rect", widthIn: 0.4, heightIn: 2 },
+      { shape: "rect", widthIn: 2, heightIn: 12.5 },
+      { shape: "rect", widthIn: 9, heightIn: 10 }, // neither side fits across a printer
+      { shape: "round", widthIn: 2, heightIn: 3 },
+      { shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: 1.5 },
+      { shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: -1 },
+      { shape: "rect", widthIn: 3, heightIn: 2, cornerRadiusIn: "big" },
+    ]) {
+      expect(ok(value), JSON.stringify(value)).toBe(false);
+    }
+  });
+
+  it("returns a canonical copy: known fields only, zero radius dropped", () => {
+    const result = validateCustomSize({
+      shape: "rect",
+      widthIn: 3,
+      heightIn: 2,
+      cornerRadiusIn: 0,
+      extra: "<script>",
+    });
+    expect(result).toEqual({ ok: true, size: { shape: "rect", widthIn: 3, heightIn: 2 } });
+  });
+});
+
+describe("chooseStock", () => {
+  it("keeps a genuinely custom size, stored the way the stock runs", () => {
+    expect(chooseStock({ shape: "rect", widthIn: 3, heightIn: 1.5 }, "landscape")).toEqual({
+      sizeId: "custom",
+      customSize: { shape: "rect", widthIn: 1.5, heightIn: 3 },
+      orientation: "landscape",
+    });
+  });
+
+  it("turns a size that is really a preset into that preset", () => {
+    expect(chooseStock({ shape: "rect", widthIn: 4, heightIn: 6 }, "portrait")).toEqual({
+      sizeId: "4x6",
+      orientation: "portrait",
+    });
+    // 6 x 4 entered on a tall label is 4x6 turned wide.
+    expect(chooseStock({ shape: "rect", widthIn: 6, heightIn: 4 }, "portrait")).toEqual({
+      sizeId: "4x6",
+      orientation: "landscape",
+    });
+    expect(chooseStock({ shape: "round", widthIn: 1.44, heightIn: 1.44 }, "portrait")).toEqual({
+      sizeId: "round144",
+      orientation: "portrait",
+    });
+  });
+
+  it("does not treat rounded corners as the square-cornered preset", () => {
+    const choice = chooseStock(
+      { shape: "rect", widthIn: 4, heightIn: 6, cornerRadiusIn: 0.1 },
+      "portrait",
+    );
+    expect(choice.sizeId).toBe("custom");
+  });
+});

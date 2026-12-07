@@ -12,7 +12,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { resolveGeometry, type LabelGeometry } from "../core/label.ts";
+import { documentGeometry, type LabelGeometry } from "../core/label.ts";
 import { boundingBox } from "./snapping.ts";
 
 /**
@@ -59,12 +59,28 @@ export function isOutOfBounds(element: Element, geometry: LabelGeometry): boolea
     });
   }
 
+  // Rounded die-cut corners: the same corner test against each quarter circle.
+  const r = geometry.cornerRadiusPx;
+  if (r > 0) {
+    const corners: [number, number][] = [
+      [box.left, box.top],
+      [box.right, box.top],
+      [box.left, box.bottom],
+      [box.right, box.bottom],
+    ];
+    return corners.some(([x, y]) => {
+      const cx = Math.min(Math.max(x, r), geometry.widthPx - r);
+      const cy = Math.min(Math.max(y, r), geometry.heightPx - r);
+      return Math.hypot(x - cx, y - cy) > r + TOLERANCE_PX;
+    });
+  }
+
   return false;
 }
 
 /** Ids of every element that would be clipped on print. */
 export function outOfBoundsIds(doc: LabelDocument): string[] {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   return doc.elements.filter((el) => isOutOfBounds(el, geometry)).map((el) => el.id);
 }
 
@@ -81,7 +97,7 @@ export function outOfBoundsIds(doc: LabelDocument): string[] {
  * than the label ends up pinned to the top-left, still flagged.
  */
 export function clampIntoBounds(doc: LabelDocument, ids: readonly string[]): LabelDocument {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
 
   /*
    * For round stock, aim at the largest centred square that fits inside the

@@ -10,8 +10,15 @@
  */
 
 import { SCHEMA_VERSION, type LabelDocument } from "../core/document.ts";
-import { LABEL_SIZES } from "../core/label.ts";
-import { DPI } from "../core/units.ts";
+import {
+  CUSTOM_SIZE_ID,
+  LABEL_SIZES,
+  isLabelSizeId,
+  validateCustomSize,
+  type CustomLabelSize,
+  type DocumentSizeId,
+} from "../core/label.ts";
+import { DPI, SUPPORTED_DPIS, isSupportedDpi } from "../core/units.ts";
 import { nextId } from "../editor/operations.ts";
 
 export function migrate(raw: unknown): LabelDocument | null {
@@ -21,14 +28,28 @@ export function migrate(raw: unknown): LabelDocument | null {
   if (typeof doc.id !== "string" || !Array.isArray(doc.elements)) return null;
 
   // Reject sizes this build does not know about rather than rendering a label
-  // at the wrong physical dimensions.
-  const sizeId = LABEL_SIZES.some((s) => s.id === doc.sizeId) ? doc.sizeId! : "4x6";
+  // at the wrong physical dimensions. A custom size counts as known only with
+  // dimensions that pass the same checks as the Custom size dialog.
+  let sizeId: DocumentSizeId = isLabelSizeId(doc.sizeId) ? doc.sizeId : "4x6";
+  let customSize: CustomLabelSize | undefined;
+  if (doc.sizeId === CUSTOM_SIZE_ID) {
+    const custom = validateCustomSize(doc.customSize);
+    if (custom.ok) {
+      sizeId = CUSTOM_SIZE_ID;
+      customSize = custom.size;
+    }
+  }
   const orientation = doc.orientation === "landscape" ? "landscape" : "portrait";
 
   const version = typeof doc.schemaVersion === "number" ? doc.schemaVersion : 0;
   if (version > SCHEMA_VERSION) return null; // written by a newer build
 
   // v0 -> v1 was the introduction of schemaVersion itself; no field changes.
+  //
+  // customSize (with sizeId "custom") and a dpi other than 203 were added
+  // without a bump for the same reason as verticalAlign below: every document
+  // written before them is a preset-sized 203 DPI design, which is exactly how
+  // it still loads.
   //
   // verticalAlign was added later without a schema bump because its absence is
   // unambiguous: "top" is exactly how those documents already rendered, so
@@ -46,8 +67,9 @@ export function migrate(raw: unknown): LabelDocument | null {
     id: doc.id,
     name: typeof doc.name === "string" ? doc.name : "Untitled label",
     sizeId,
+    ...(customSize ? { customSize } : {}),
     orientation,
-    dpi: typeof doc.dpi === "number" && doc.dpi > 0 ? doc.dpi : DPI,
+    dpi: isSupportedDpi(doc.dpi) ? doc.dpi : DPI,
     elements,
   };
 }
@@ -112,10 +134,24 @@ export function parseLabelFile(text: string): LabelFileResult {
     };
   }
 
-  if (doc.sizeId !== undefined && !LABEL_SIZES.some((size) => size.id === doc.sizeId)) {
+  if (doc.sizeId === CUSTOM_SIZE_ID) {
+    const custom = validateCustomSize(doc.customSize);
+    if (!custom.ok) {
+      return { ok: false, reason: `it is for a custom label size, but ${custom.reason}` };
+    }
+  } else if (doc.sizeId !== undefined && !isLabelSizeId(doc.sizeId)) {
     return {
       ok: false,
-      reason: `it is for a label size this version does not know (${JSON.stringify(doc.sizeId)}). Known sizes: ${LABEL_SIZES.map((size) => size.id).join(", ")}.`,
+      reason: `it is for a label size this version does not know (${JSON.stringify(doc.sizeId)}). Known sizes: ${LABEL_SIZES.map((size) => size.id).join(", ")}, or "custom" with a customSize.`,
+    };
+  }
+
+  // Every pixel in the file is at this resolution, so a value this build does
+  // not offer cannot be quietly replaced the way storage falls back.
+  if (doc.dpi !== undefined && !isSupportedDpi(doc.dpi)) {
+    return {
+      ok: false,
+      reason: `it is for a printer resolution this version does not support (${JSON.stringify(doc.dpi)} DPI). Supported: ${SUPPORTED_DPIS.join(" and ")} DPI.`,
     };
   }
 

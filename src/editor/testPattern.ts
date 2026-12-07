@@ -16,8 +16,7 @@ import {
   type ImageElement,
   type LabelDocument,
 } from "../core/document.ts";
-import { resolveGeometry, type LabelSizeId, type Orientation } from "../core/label.ts";
-import { DPI } from "../core/units.ts";
+import { documentGeometry } from "../core/label.ts";
 import { nextId } from "./operations.ts";
 
 /** Number of discrete patches in the step wedge. */
@@ -69,7 +68,7 @@ export function createTestPatternElement(doc: LabelDocument): ImageElement | nul
   const src = renderTestPattern();
   if (!src) return null;
 
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const widthPx = Math.round(geometry.widthPx * 0.8);
   const heightPx = Math.round(widthPx * (300 / 700));
 
@@ -100,8 +99,10 @@ export function createTestPatternElement(doc: LabelDocument): ImageElement | nul
  *   - corner ticks at a known inset show registration offset
  *   - a small tonal ramp shows whether darkness is in a usable range
  */
-export function createAlignmentDoc(sizeId: LabelSizeId, orientation: Orientation): LabelDocument {
-  const geometry = resolveGeometry(sizeId, orientation, DPI);
+export function createAlignmentDoc(
+  stock: Pick<LabelDocument, "sizeId" | "customSize" | "orientation" | "dpi">,
+): LabelDocument {
+  const geometry = documentGeometry(stock);
   const { widthPx: W, heightPx: H, dpi } = geometry;
   const inset = Math.round(dpi * 0.1);
   const tick = Math.max(2, Math.round(dpi * 0.012));
@@ -125,8 +126,9 @@ export function createAlignmentDoc(sizeId: LabelSizeId, orientation: Orientation
     schemaVersion: SCHEMA_VERSION,
     id: nextId("doc"),
     name: "Printer alignment",
-    sizeId,
-    orientation,
+    sizeId: stock.sizeId,
+    ...(stock.customSize ? { customSize: stock.customSize } : {}),
+    orientation: stock.orientation,
     dpi,
     elements: [
       // Bar hard against the top edge: the single clearest flip indicator.

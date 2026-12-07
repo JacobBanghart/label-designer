@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { createDocument, setCustomLabelSize, setOrientation } from "../editor/operations.ts";
+import {
+  CUSTOM_OPTION,
+  RECENT_SIZES_LIMIT,
+  formFromDocument,
+  parseRecentSizes,
+  readSizeForm,
+  readSizeMenu,
+  rememberSize,
+  sizeMenu,
+  sizeUnitFor,
+  type SizeForm,
+} from "./sizeForm.ts";
+
+const form = (patch: Partial<SizeForm>): SizeForm => ({
+  shape: "rect",
+  width: "3",
+  height: "2",
+  radius: "0",
+  dpi: 203,
+  ...patch,
+});
+
+describe("the Custom size dialog", () => {
+  it("opens on the label as it is on screen", () => {
+    const wide = setOrientation(createDocument("4x6"), "landscape");
+    expect(formFromDocument(wide, "in")).toEqual({
+      shape: "rect",
+      width: "6",
+      height: "4",
+      radius: "0",
+      dpi: 203,
+    });
+    expect(formFromDocument(createDocument("2x1"), "mm")).toMatchObject({
+      width: "50.8",
+      height: "25.4",
+    });
+    expect(formFromDocument(createDocument("round144"), "in")).toMatchObject({
+      shape: "round",
+      width: "1.44",
+    });
+  });
+
+  it("enters sizes in inches or millimetres, never printer dots", () => {
+    expect(sizeUnitFor("in")).toBe("in");
+    expect(sizeUnitFor("mm")).toBe("mm");
+    expect(sizeUnitFor("px")).toBe("in");
+  });
+
+  it("reads millimetres into inches", () => {
+    const result = readSizeForm(form({ width: "50", height: "30", radius: "2" }), "mm");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.size.widthIn * 25.4).toBeCloseTo(50, 9);
+    expect(result.size.heightIn * 25.4).toBeCloseTo(30, 9);
+    expect(result.size.cornerRadiusIn! * 25.4).toBeCloseTo(2, 9);
+  });
+
+  it("takes a round label's diameter from one field", () => {
+    expect(readSizeForm(form({ shape: "round", width: "2", height: "9" }), "in")).toEqual({
+      ok: true,
+      size: { shape: "round", widthIn: 2, heightIn: 2 },
+    });
+  });
+
+  it("accepts the limits exactly, in either unit", () => {
+    expect(readSizeForm(form({ width: "0.5", height: "12" }), "in").ok).toBe(true);
+    expect(readSizeForm(form({ width: "12.7", height: "304.8" }), "mm").ok).toBe(true);
+  });
+
+  it("explains what to fix, in the unit being typed", () => {
+    const why = (patch: Partial<SizeForm>, unit: "in" | "mm" = "in") => {
+      const result = readSizeForm(form(patch), unit);
+      return result.ok ? "" : result.reason;
+    };
+    expect(why({ width: "" })).toBe("Width and height must be numbers.");
+    expect(why({ width: "abc" })).toBe("Width and height must be numbers.");
+    expect(why({ width: "0.2" })).toBe("Width and height must be between 0.5 in and 12 in.");
+    expect(why({ width: "5", height: "400" }, "mm")).toBe(
+      "Width and height must be between 12.7 mm and 304.8 mm.",
+    );
+    expect(why({ shape: "round", width: "13" })).toBe(
+      "The diameter must be between 0.5 in and 12 in.",
+    );
+    expect(why({ width: "9", height: "10" })).toBe(
+      "One side must be 8 in or less, to fit across a printer.",
+    );
+    expect(why({ radius: "1.5" })).toBe(
+      "Corner radius must be between 0 and 1 in (half the shorter side).",
+    );
+    expect(why({ radius: "-1" })).toMatch(/^Corner radius/);
+  });
+});
+
+describe("recently used custom sizes", () => {
+  const a = { shape: "rect" as const, widthIn: 3, heightIn: 1.5 };
+  const b = { shape: "round" as const, widthIn: 2, heightIn: 2 };
+
+  it("puts the latest first, without duplicates, and caps the list", () => {
+    expect(rememberSize([a, b], b)).toEqual([b, a]);
+    let list: (typeof a | typeof b)[] = [];
+    for (let i = 0; i < 9; i++) list = rememberSize(list, { ...a, widthIn: 1 + i / 10 });
+    expect(list).toHaveLength(RECENT_SIZES_LIMIT);
+    expect(list[0]!.widthIn).toBeCloseTo(1.8);
+  });
+
+  it("drops whatever in storage is not a valid size", () => {
+    expect(parseRecentSizes([a, { shape: "rect", widthIn: -1, heightIn: 2 }, "x", b])).toEqual([
+      a,
+      b,
+    ]);
+    expect(parseRecentSizes("nonsense")).toEqual([]);
+  });
+});
+
+describe("the Size menu", () => {
+  it("names presets as they would be on screen", () => {
+    const wide = setOrientation(createDocument("4x6"), "landscape");
+    const menu = sizeMenu(wide, []);
+    expect(menu.value).toBe("4x6");
+    expect(menu.presets.find((o) => o.value === "4x6")!.label).toBe('6" x 4"');
+    expect(menu.presets.find((o) => o.value === "2x1")!.label).toBe('1" x 2"');
+  });
+
+  it("lists recent custom sizes, and selects the open one among them", () => {
+    const stock = { shape: "rect" as const, widthIn: 3, heightIn: 1.5 };
+    const doc = setCustomLabelSize(createDocument("4x6"), stock);
+    const menu = sizeMenu(doc, [{ shape: "round", widthIn: 2, heightIn: 2 }, stock]);
+    expect(menu.custom).toEqual([
+      { value: "recent:0", label: '2" round' },
+      { value: "recent:1", label: '3" x 1.5"' },
+    ]);
+    expect(menu.value).toBe("recent:1");
+  });
+
+  it("always shows the open label's own custom size, remembered or not", () => {
+    const doc = setCustomLabelSize(createDocument("4x6"), {
+      shape: "rect",
+      widthIn: 3,
+      heightIn: 1.5,
+    });
+    const menu = sizeMenu(doc, []);
+    expect(menu.value).toBe("current");
+    expect(menu.custom).toEqual([{ value: "current", label: '3" x 1.5"' }]);
+  });
+
+  it("reads a choice back", () => {
+    const stock = { shape: "rect" as const, widthIn: 3, heightIn: 1.5 };
+    expect(readSizeMenu("2x1", [])).toEqual({ kind: "preset", sizeId: "2x1" });
+    expect(readSizeMenu("recent:0", [stock])).toEqual({ kind: "custom", stock });
+    expect(readSizeMenu(CUSTOM_OPTION, [])).toEqual({ kind: "dialog" });
+    expect(readSizeMenu("current", [])).toEqual({ kind: "none" });
+    expect(readSizeMenu("recent:5", [stock])).toEqual({ kind: "none" });
+  });
+});
