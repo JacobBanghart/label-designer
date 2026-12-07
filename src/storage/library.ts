@@ -156,6 +156,13 @@ export function saveToLibrary(doc: LabelDocument): void {
   const library = loadLibrary();
   // Keep an existing position; a new label goes to the end.
   const existing = library[doc.id];
+  // Opening a label autosaves it unchanged. Rewriting it then made "updated"
+  // say "just now" for a label nobody had touched, so the list stopped
+  // answering "which one did I last change?".
+  if (existing && JSON.stringify(existing.doc) === JSON.stringify(doc)) {
+    write(ACTIVE_KEY, doc.id);
+    return;
+  }
   const order = existing?.order ?? nextOrder(library);
   library[doc.id] = { doc, updatedAt: Date.now(), order };
 

@@ -66,6 +66,19 @@ describe("saveToLibrary", () => {
     expect(Object.keys(loadLibrary()).sort()).toEqual(["a", "b"]);
   });
 
+  it("keeps the updated time of a label saved again unchanged", () => {
+    saveToLibrary(doc("a"));
+    const raw = JSON.parse(store.get("label-designer:library")!);
+    raw.a.updatedAt = 1000;
+    store.set("label-designer:library", JSON.stringify(raw));
+
+    saveToLibrary(doc("a"));
+    expect(loadLibrary().a!.updatedAt).toBe(1000);
+
+    saveToLibrary(doc("a", "edited"));
+    expect(loadLibrary().a!.updatedAt).toBeGreaterThan(1000);
+  });
+
   it("overwrites in place rather than duplicating", () => {
     saveToLibrary(doc("a", "first"));
     saveToLibrary(doc("a", "renamed"));
