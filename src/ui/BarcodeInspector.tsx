@@ -114,6 +114,29 @@ export function BarcodeInspector({ element, unit, dpi, variables, dispatch }: Pr
       )}
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
+
+      <div className="field-row">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "reorder", id: element.id, direction: "backward" })}
+        >
+          Send back
+        </button>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "reorder", id: element.id, direction: "forward" })}
+        >
+          Bring forward
+        </button>
+      </div>
+
+      <button
+        type="button"
+        className="danger"
+        onClick={() => dispatch({ type: "remove", ids: [element.id] })}
+      >
+        Delete element
+      </button>
     </div>
   );
 }
