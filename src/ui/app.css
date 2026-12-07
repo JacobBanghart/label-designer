@@ -838,3 +838,17 @@ input[type="number"] {
 .merge-panel .field-row input[type="text"] + button {
   flex: none;
 }
+
+/* --------------------------------------------------------------------------
+ * Touch and phone (touch lane)
+ *
+ * Desktop with a mouse is untouched by everything below: the phone layout is
+ * width-gated, the bigger targets are gated on a coarse pointer, and the two
+ * controls that only make sense on a phone are hidden otherwise.
+ * -------------------------------------------------------------------------- */
+
+/* Menus are placed in viewport coordinates by ExportMenu; never wider than it. */
+.menu-items {
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+}
