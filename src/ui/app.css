@@ -1769,3 +1769,51 @@ dialog.modal:not([open]) {
   border-color: #c9ccf7;
   background: #f2f1ff;
 }
+
+/* ---- notice dock and caption band (desktop and tablet) ---- */
+
+/*
+ * The canvas is sized to the stage area's content box, so this padding is
+ * room it never covers: a band on top for the size caption (the rotate handle
+ * of a top-edge element used to land on it), and a dock below for the zoom
+ * controls and the notices, which used to cover the label and its handles.
+ * The dock grows with the notices (useStageDock sets --dock-notices), so the
+ * fit makes room rather than letting a second notice land on the label.
+ */
+@media (min-width: 721px) {
+  .stage-area {
+    padding-top: 30px;
+    padding-bottom: max(56px, calc(var(--dock-notices, 0px) + 18px));
+  }
+
+  .stage-meta {
+    top: 6px;
+  }
+
+  .zoom-controls {
+    bottom: 10px;
+  }
+
+  .stage-messages {
+    left: 12px;
+    right: calc(var(--dock-zoom, 260px) + 24px);
+    bottom: 9px;
+    transform: none;
+    max-width: none;
+    align-items: center;
+  }
+
+  /* One line where it fits: text, then its buttons, not buttons on a row of their own. */
+  .stage-messages .warning {
+    flex-wrap: nowrap;
+    padding: 4px 6px 4px 12px;
+  }
+
+  .stage-messages .warning > span {
+    flex: 1 1 auto;
+  }
+
+  .stage-messages .warning > button {
+    flex: none;
+  }
+}

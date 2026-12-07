@@ -41,7 +41,7 @@ import {
 } from "../storage/library.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { Inspector } from "./Inspector.tsx";
-import { FIT_MARGIN_PX, LabelCanvas, type Tool } from "./LabelCanvas.tsx";
+import { LabelCanvas, type Tool } from "./LabelCanvas.tsx";
 import { ShapeInspector } from "./ShapeInspector.tsx";
 import { ImageInspector } from "./ImageInspector.tsx";
 import { MultiInspector } from "./MultiInspector.tsx";
@@ -78,6 +78,7 @@ import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 import { useViewKeys } from "./useViewKeys.ts";
+import { useStageDock } from "./useStageDock.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -450,10 +451,12 @@ export function App() {
    * no events at all, and any fixed padding is an arbitrary guess about how far
    * outside a gesture might go. The whole panel is the drawable area.
    */
+  // Notices and the caption sit in bands outside the canvas (useStageDock).
+  const stageDock = useStageDock(stageRef);
   const fitScale = fitScaleFor(
     stageSize,
     { width: geometry.widthPx, height: geometry.heightPx },
-    FIT_MARGIN_PX,
+    stageDock.fitMargin,
     FALLBACK_SCALE,
   );
 

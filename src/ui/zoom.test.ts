@@ -27,6 +27,16 @@ describe("fitScale", () => {
     );
   });
 
+  it("takes a separate margin per axis", () => {
+    const margin = { x: 48, y: 96 };
+    expect(
+      fitScale({ width: 1160, height: 800 }, { width: 812, height: 1218 }, margin, 0.4),
+    ).toBeCloseTo((800 - 96) / 1218, 5);
+    expect(
+      fitScale({ width: 600, height: 4000 }, { width: 812, height: 1218 }, margin, 0.4),
+    ).toBeCloseTo((600 - 48) / 812, 5);
+  });
+
   it("uses the fallback before the panel is measured", () => {
     expect(fitScale({ width: 0, height: 0 }, { width: 812, height: 1218 }, 48, 0.4)).toBe(0.4);
   });

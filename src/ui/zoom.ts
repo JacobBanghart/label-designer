@@ -23,13 +23,20 @@ interface Size {
   height: number;
 }
 
+/** Screen pixels kept free around the label, in total per axis. */
+export type FitMargin = number | { x: number; y: number };
+
 /**
  * The scale that fits `label` inside `panel` with `margin` screen pixels to
- * spare, or `fallback` before the panel has been measured.
+ * spare (split evenly either side), or `fallback` before the panel has been
+ * measured. A margin can differ per axis: the rotate handle needs more room
+ * above the label than anything needs beside it.
  */
-export function fitScale(panel: Size, label: Size, margin: number, fallback: number): number {
-  const byWidth = panel.width > 0 ? (panel.width - margin) / label.width : fallback;
-  const byHeight = panel.height > 0 ? (panel.height - margin) / label.height : fallback;
+export function fitScale(panel: Size, label: Size, margin: FitMargin, fallback: number): number {
+  const marginX = typeof margin === "number" ? margin : margin.x;
+  const marginY = typeof margin === "number" ? margin : margin.y;
+  const byWidth = panel.width > 0 ? (panel.width - marginX) / label.width : fallback;
+  const byHeight = panel.height > 0 ? (panel.height - marginY) / label.height : fallback;
   // A panel narrower than the margin would otherwise give a zero or negative
   // scale, which flips or collapses the whole canvas.
   return Math.max(MIN_FIT_SCALE, Math.min(MAX_FIT_SCALE, byWidth, byHeight));

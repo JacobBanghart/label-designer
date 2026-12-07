@@ -53,12 +53,6 @@ import {
 /** Magnetic pull radius, in SCREEN pixels; divided by scale at use. */
 const SNAP_SCREEN_PX = 7;
 
-/**
- * Breathing room kept around the label when it is scaled to fit, in screen px.
- * Only used to compute the fit scale; the drawable area is the whole panel.
- */
-export const FIT_MARGIN_PX = 48;
-
 /** Transformer handle size and rotate-handle distance, in screen pixels. */
 const HANDLE_SIZE_PX = 12;
 const ROTATE_HANDLE_OFFSET_PX = 28;
