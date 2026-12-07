@@ -50,6 +50,7 @@ import { LibraryPanel } from "./LibraryPanel.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu } from "./ExportMenu.tsx";
+import { useMergeExport } from "./MergeExport.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
@@ -157,6 +158,15 @@ export function App() {
   const record = dataset.records[recordIndex];
   const resolvedDoc = useMemo(() => (record ? resolveDocument(doc, record) : doc), [doc, record]);
   const recordIndexSafe = Math.min(recordIndex, Math.max(0, dataset.records.length - 1));
+  const mergeExport = useMergeExport({
+    doc,
+    dataset,
+    onStatus: setStatus,
+    onJumpToRow: (row) => {
+      setRecordIndex(row);
+      setSidebarTab("data");
+    },
+  });
 
   /*
    * Single-key tool switching, the way every drawing app works.
@@ -593,8 +603,10 @@ export function App() {
                 // The design itself, bindings intact -- not the previewed record.
                 run: () => exportJson(doc),
               },
+              ...mergeExport.actions,
             ]}
           />
+          {mergeExport.dialog}
           <button type="button" onClick={() => fileRef.current?.click()} title="Open a .json label">
             Import
           </button>
