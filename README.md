@@ -50,8 +50,13 @@ Currently supported:
 - Export as **PDF** (print-ready, exact physical size), **PNG** (1-bit at native
   resolution), or **JSON** (the design, for re-import). All three go through the
   same rasterizer as printing, so an exported file is what the printer receives
-- A library of named labels — create, duplicate, switch, delete. Autosaved
-  continuously, so there is no save button to forget. Plus JSON export/import
+- A library of named labels — create, duplicate, switch, delete — in its own
+  Labels tab with thumbnails and a filter, and a Labels menu in the header for
+  switching from anywhere. Autosaved continuously, so there is no save button
+  to forget. Deleted labels stay in **Recently deleted**, with their data, until
+  ten more go. Plus JSON export/import
+- A **Layers** list of every element, top of the stack first: pick ones that
+  are covered or too small to click, and drag to change their order
 - **Direct USB printing** for TSPL printers (Chrome/Edge) — no print dialog, no
   CUPS, no vendor driver, with darkness, speed, rotation and registration offset
   under your control. See [docs/direct-usb.md](docs/direct-usb.md)
@@ -103,6 +108,7 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | Hold `Alt` while dragging                  | Suspend snapping                   |
 | Hold `Shift` while rotating                | Rotate freely, without 15° steps   |
 | `Alt+↑` / `Alt+↓` on a saved label         | Reorder the label list             |
+| `Alt+↑` / `Alt+↓` in Layers                | Bring forward / send back          |
 | `V`                                        | Select/move tool                   |
 | `T`                                        | Add text                           |
 | `R` / `O`                                  | Rectangle / ellipse                |
