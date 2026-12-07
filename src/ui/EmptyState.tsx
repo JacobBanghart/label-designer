@@ -19,6 +19,7 @@ import type { MergeRecord } from "../core/merge.ts";
 import { sampleRecord } from "../editor/mergeData.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { applyTemplate, TEMPLATES } from "../editor/templates.ts";
+import { useDockedCardHeight } from "./useDockedCardHeight.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -36,10 +37,12 @@ export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props)
   const pdfRef = useRef<HTMLInputElement>(null);
   /** The label it was closed on; a different label shows it again. */
   const [closedFor, setClosedFor] = useState<string | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  useDockedCardHeight(cardRef);
   if (closedFor === doc.id) return null;
 
   return (
-    <section className="empty-state" aria-labelledby="empty-state-title">
+    <section ref={cardRef} className="empty-state" aria-labelledby="empty-state-title">
       <button
         type="button"
         className="empty-state-close"

@@ -2861,3 +2861,131 @@ dialog.more-sheet::backdrop {
     display: none;
   }
 }
+
+/* ==========================================================================
+ * Phone lane (round 3): the sidebar as a bottom sheet with a grab handle
+ * (useBottomSheet.ts, bottomSheet.ts). The heights mirror snapHeights() there.
+ * ========================================================================== */
+
+.sheet-handle {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .sidebar {
+    padding-top: 0;
+    border-top: none;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -4px 18px rgb(20 22 26 / 0.1);
+    transition: flex-basis 180ms ease-out;
+  }
+
+  .sidebar.dragging {
+    transition: none;
+  }
+
+  /* The handle and the tabs: the label gets the rest of the screen. */
+  .sidebar[data-sheet="peek"] {
+    flex-basis: calc(88px + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+
+  .sidebar[data-sheet="half"] {
+    flex-basis: 48%;
+  }
+
+  /* A strip of the label stays in sight above it. */
+  .sidebar[data-sheet="full"] {
+    flex-basis: calc(100% - 120px);
+  }
+
+  /* That strip is all label: no zoom row under it. */
+  .body:has(> .sidebar[data-sheet="full"]) .zoom-controls {
+    display: none;
+  }
+
+  .body:has(> .sidebar[data-sheet="full"]) .stage-area {
+    padding-bottom: 8px;
+  }
+
+  /* Notices dock above a peeking sheet rather than over its tabs. */
+  .body:has(> .sidebar[data-sheet="peek"]) .stage-messages {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(100% + 24px);
+    height: 32px;
+    min-height: 0;
+    margin: 0 -12px;
+    padding: 0;
+    border: none;
+    border-radius: 14px 14px 0 0;
+    background: var(--panel);
+    cursor: grab;
+    /* The finger drags the sheet, not the page. */
+    touch-action: none;
+  }
+
+  .sheet-handle > span {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: #9aa1ab;
+  }
+
+  .sheet-handle:hover > span,
+  .sheet-handle:focus-visible > span {
+    background: var(--muted);
+  }
+
+  .sheet-handle:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The tabs stick under the handle now, not to the panel's top. */
+  .sidebar-tabs {
+    top: 32px;
+    margin-top: 0;
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+/*
+ * The empty label's template card docks over the sheet on a phone. The sheet
+ * takes the card's height (useDockedCardHeight.ts), so the label fits above
+ * the card, and what is under the card is hidden rather than peeking out
+ * above it or taking Tab stops nobody can see. Closing the card brings the
+ * sheet back; the More sheet switches labels meanwhile.
+ */
+@media (max-width: 720px) {
+  .body:has(.empty-state) > .sidebar[data-sheet] {
+    flex-basis: var(--docked-card-height, 45dvh);
+    overflow: hidden;
+    box-shadow: none;
+  }
+
+  .body:has(.empty-state) > .sidebar > * {
+    visibility: hidden;
+  }
+
+  .body:has(.empty-state) .stage-area {
+    padding-bottom: 8px;
+  }
+
+  .body:has(.empty-state) .zoom-controls {
+    display: none;
+  }
+}
