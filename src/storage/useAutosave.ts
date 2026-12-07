@@ -13,7 +13,7 @@
  * fires.
  */
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 
@@ -24,49 +24,104 @@ export interface AutosaveResult {
   error: string | null;
 }
 
+export interface Autosaver<T> {
+  /** Remember `value` as the newest unsaved state and (re)start the debounce. */
+  schedule(value: T): void;
+  /** Write the pending value now, if there is one. */
+  flush(): void;
+  /** Drop the timer without saving. */
+  cancel(): void;
+}
+
+/**
+ * The debounce itself, free of React so it can be tested with fake timers.
+ *
+ * `flush` matters as much as the debounce: anything that replaces the open
+ * document (opening another label, New, Duplicate, importing) must flush first.
+ * Otherwise the replacement reschedules the timer with the new document and the
+ * last edits to the old one -- anything inside the debounce window -- are never
+ * written.
+ */
+export function createAutosaver<T>(
+  save: (value: T) => void,
+  onResult: (result: AutosaveResult) => void,
+  delayMs = DEBOUNCE_MS,
+): Autosaver<T> {
+  let pending: { value: T } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+
+  const flush = () => {
+    cancel();
+    if (!pending) return;
+    const { value } = pending;
+    pending = null;
+    try {
+      save(value);
+      onResult({ error: null });
+    } catch (err) {
+      onResult({ error: err instanceof Error ? err.message : "Could not save." });
+    }
+  };
+
+  return {
+    schedule(value) {
+      pending = { value };
+      cancel();
+      timer = setTimeout(flush, delayMs);
+    },
+    flush,
+    cancel,
+  };
+}
+
+/**
+ * Autosave `doc` with a debounce, flushing on page hide and unmount.
+ *
+ * Returns `flush`, which callers must invoke before swapping in a different
+ * document -- see createAutosaver.
+ */
 export function useAutosave(
   doc: LabelDocument,
   save: (doc: LabelDocument) => void,
   onResult: (result: AutosaveResult) => void,
-): void {
-  // Refs so the flush handler always sees the newest values without needing to
-  // be torn down and rebuilt on every keystroke.
-  const pending = useRef<LabelDocument | null>(null);
+): () => void {
+  // Refs so the saver always sees the newest callbacks without needing to be
+  // torn down and rebuilt on every keystroke.
   const saveRef = useRef(save);
   const resultRef = useRef(onResult);
   saveRef.current = save;
   resultRef.current = onResult;
 
-  const flush = useRef(() => {
-    const next = pending.current;
-    if (!next) return;
-    pending.current = null;
-    try {
-      saveRef.current(next);
-      resultRef.current({ error: null });
-    } catch (err) {
-      resultRef.current({ error: err instanceof Error ? err.message : "Could not save." });
-    }
-  });
+  const saver = useRef<Autosaver<LabelDocument> | null>(null);
+  saver.current ??= createAutosaver<LabelDocument>(
+    (next) => saveRef.current(next),
+    (result) => resultRef.current(result),
+  );
 
   useEffect(() => {
-    pending.current = doc;
-    const timer = setTimeout(() => flush.current(), DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    saver.current?.schedule(doc);
   }, [doc]);
 
   // Flush on hide, and on unmount, so a debounced edit is never the one lost.
   useEffect(() => {
+    const flush = () => saver.current?.flush();
     const onHide = () => {
-      if (document.visibilityState === "hidden") flush.current();
+      if (document.visibilityState === "hidden") flush();
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", flush.current);
+    window.addEventListener("pagehide", flush);
 
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", flush.current);
-      flush.current();
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
   }, []);
+
+  return useCallback(() => saver.current?.flush(), []);
 }

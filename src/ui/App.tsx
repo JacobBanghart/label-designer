@@ -205,7 +205,7 @@ export function App() {
 
   const onSaveResult = useCallback(({ error }: AutosaveResult) => setSaveError(error), []);
 
-  useAutosave(doc, persist, onSaveResult);
+  const flushAutosave = useAutosave(doc, persist, onSaveResult);
 
   /** Import dropped, pasted or selected files: images, or page 1 of a PDF. */
   const importImages = useCallback(
@@ -313,20 +313,26 @@ export function App() {
   const offsetY = (stageHeight / scale - geometry.heightPx) / 2 + pan.y / scale;
 
   /*
-   * Switching labels autosaves first (the effect above already wrote the
-   * current doc), so there is no explicit save button to forget. Opening is
-   * therefore always safe.
+   * Switching labels saves the current one first, so there is no explicit save
+   * button to forget. Autosave is debounced, so every path that replaces the
+   * open document flushes it before doing so -- otherwise edits made in the
+   * last moment before the switch are silently dropped.
    */
   const handleOpen = useCallback(
     (next: LabelDocument) => {
+      // Re-opening the open label would load its last saved copy, which can be
+      // behind the editor, and would wipe the undo history for nothing.
+      if (next.id === doc.id) return;
+      flushAutosave();
       setActiveId(next.id);
       dispatch({ type: "load", doc: next });
       setStatus(null);
     },
-    [dispatch],
+    [dispatch, doc.id, flushAutosave],
   );
 
   const handleNew = useCallback(() => {
+    flushAutosave();
     const fresh = {
       ...createDocument(doc.sizeId, doc.orientation),
       name: nextUntitledName(loadLibrary()),
@@ -334,16 +340,17 @@ export function App() {
     saveToLibrary(fresh);
     setLibrary(loadLibrary());
     dispatch({ type: "load", doc: fresh });
-  }, [dispatch, doc.sizeId, doc.orientation]);
+  }, [dispatch, doc.sizeId, doc.orientation, flushAutosave]);
 
   const handleDuplicate = useCallback(() => {
+    flushAutosave();
     // New id and a distinct name, otherwise the copy overwrites the original
     // on the next autosave.
     const copy = { ...doc, id: nextId("doc"), name: `${doc.name} copy` };
     saveToLibrary(copy);
     setLibrary(loadLibrary());
     dispatch({ type: "load", doc: copy });
-  }, [dispatch, doc]);
+  }, [dispatch, doc, flushAutosave]);
 
   const handleDelete = useCallback(
     (id: string) => {
@@ -575,6 +582,7 @@ export function App() {
               if (!file) return;
               const parsed = importJson(await file.text());
               if (parsed) {
+                flushAutosave();
                 dispatch({ type: "load", doc: parsed });
                 setStatus(null);
               } else {
