@@ -26,6 +26,7 @@ import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
+import { elementAt } from "../editor/hitTest.ts";
 
 /** Magnetic pull radius, in SCREEN pixels; divided by scale at use. */
 const SNAP_SCREEN_PX = 7;
@@ -254,6 +255,32 @@ export function LabelCanvas({
     if (element) dispatch({ type: "addElement", element });
     onToolUsed();
   }
+
+  /*
+   * Double-click to edit text, from the browser's own dblclick rather than
+   * Konva's. Konva only reports a double-click when both clicks hit the same
+   * shape, and the first click on unselected text brings up the transformer,
+   * whose handles can then take the second click. The document decides instead.
+   */
+  const onDoubleClick = useRef<(event: MouseEvent) => void>(() => {});
+  onDoubleClick.current = (event) => {
+    const stage = stageRef.current;
+    if (tool || !stage) return;
+    stage.setPointersPositions(event);
+    const point = pointerInLabelSpace();
+    const hit = point && elementAt(doc.elements, point[0], point[1]);
+    if (hit && isTextElement(hit)) {
+      dispatch({ type: "select", id: hit.id });
+      onEditStart(hit.id);
+    }
+  };
+  useEffect(() => {
+    const container = stageRef.current?.container();
+    if (!container) return;
+    const listener = (event: MouseEvent) => onDoubleClick.current(event);
+    container.addEventListener("dblclick", listener);
+    return () => container.removeEventListener("dblclick", listener);
+  }, []);
 
   // Attach the transformer to whichever node is selected.
   useEffect(() => {
@@ -606,6 +633,8 @@ function ElementNode({
       draggable
       onMouseDown={(event) => onSelect(event.evt.shiftKey)}
       onTap={() => onSelect(false)}
+      // Also handled on the stage container (see onDoubleClick), which catches
+      // the double-clicks this misses; opening the same editor twice is harmless.
       onDblClick={() => {
         if (isTextElement(element)) onEditStart(element.id);
       }}
