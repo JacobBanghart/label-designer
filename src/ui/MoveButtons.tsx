@@ -40,6 +40,10 @@ export function MoveButtons({ name, moves, onMove }: Props) {
     onMove(direction);
   };
 
+  // A list of one (or a filtered label list) has nowhere to move it: no pair
+  // of dead buttons.
+  if (!moves.up && !moves.down) return null;
+
   return (
     <span className="move-buttons">
       <button
