@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Dataset } from "../core/merge.ts";
-import { describeImport, insertRecord, isCsvFile, readCsvFile, removeRecord } from "./mergeData.ts";
+import { resolveDocument } from "../core/merge.ts";
+import {
+  addVariables,
+  describeImport,
+  insertRecord,
+  isCsvFile,
+  readCsvFile,
+  removeRecord,
+  replacedMessage,
+  sampleRecord,
+} from "./mergeData.ts";
+import { createDocument } from "./operations.ts";
+import { applyTemplate, TEMPLATES } from "./templates.ts";
 
 const data: Dataset = {
   names: ["name"],
@@ -56,5 +68,48 @@ describe("removeRecord / insertRecord", () => {
     expect(insertRecord(removeRecord(data, 1), 1, removed)).toEqual(data);
     expect(insertRecord(removeRecord(data, 2), 2, data.records[2]!)).toEqual(data);
     expect(insertRecord({ names: ["name"], records: [] }, 5, removed).records).toEqual([removed]);
+  });
+});
+
+describe("replacedMessage", () => {
+  const twenty: Dataset = { names: ["name"], records: Array.from({ length: 20 }, () => ({})) };
+
+  // The first import after the Name badge template said "Replaced 0 rows".
+  it("says loaded when there were no rows before", () => {
+    expect(replacedMessage({ names: ["name", "company"], records: [] }, twenty, "a.csv")).toBe(
+      "Loaded 20 rows from a.csv.",
+    );
+  });
+
+  it("says replaced, with both counts, when there were", () => {
+    expect(replacedMessage(data, twenty, "a.csv")).toBe("Replaced 3 rows with 20 rows from a.csv.");
+  });
+});
+
+describe("addVariables", () => {
+  const badge = applyTemplate(createDocument(), TEMPLATES.find((t) => t.id === "badge")!);
+
+  it("seeds one example row from what the template shows", () => {
+    const sample = sampleRecord(badge, ["name", "company"]);
+    expect(sample.name).toBeTruthy();
+    expect(sample.company).toBeTruthy();
+    const next = addVariables({ names: [], records: [] }, ["name", "company"], sample);
+    expect(next).toEqual({ names: ["name", "company"], records: [sample] });
+    // The label looks the same with the row as without it.
+    expect(resolveDocument(badge, next.records[0]!)).toEqual(badge);
+  });
+
+  it("keeps existing rows, giving them the new variables", () => {
+    const next = addVariables(data, ["name", "price"], { name: "x", price: "1" });
+    expect(next.names).toEqual(["name", "price"]);
+    expect(next.records).toEqual([
+      { name: "a", price: "" },
+      { name: "b", price: "" },
+      { name: "c", price: "" },
+    ]);
+  });
+
+  it("adds no row without a sample", () => {
+    expect(addVariables({ names: [], records: [] }, ["a"])).toEqual({ names: ["a"], records: [] });
   });
 });

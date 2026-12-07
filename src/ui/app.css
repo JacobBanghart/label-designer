@@ -1034,17 +1034,6 @@ input[type="number"] {
   border-color: #e5c9c6;
 }
 
-.record-undo {
-  margin: 0.4rem 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.record-undo button {
-  padding: 2px 10px;
-  font-size: 12px;
-}
-
 /* ==========================================================================
  * Lane: status, preview and fidelity
  * ========================================================================== */
@@ -1743,6 +1732,241 @@ dialog.modal:not([open]) {
 
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
+}
+
+/* ==========================================================================
+ * Lane: data & print flow (round 2)
+ * ========================================================================== */
+
+/* ---- print checklist: popover, reminder dialog, Printer tab ---- */
+
+/* One grid for the whole list, so every value starts in the same column. */
+.print-checklist dl {
+  margin: 6px 0 8px;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.print-checklist dl > div {
+  display: contents;
+}
+
+.print-checklist dt {
+  font-weight: 600;
+}
+
+.print-checklist dd {
+  margin: 0;
+}
+
+.print-checklist .hint {
+  margin: 0;
+}
+
+.print-tips {
+  position: relative;
+}
+
+.print-tips-button {
+  min-width: 32px;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.print-tips-panel {
+  z-index: 20;
+  width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.16);
+  padding: 10px 12px 12px;
+  font-size: 13px;
+}
+
+.print-tips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.print-tips-head h2 {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.print-tips-head button {
+  border: none;
+  background: none;
+  padding: 2px 8px;
+  font-size: 16px;
+}
+
+.print-reminder {
+  max-width: min(92vw, 420px);
+}
+
+.print-reminder .print-checklist {
+  margin: 10px 0 12px;
+  font-size: 13px;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+/* The sidebar is too narrow for two columns: each setting reads as one line. */
+.print-guide .print-checklist dl {
+  display: block;
+}
+
+.print-guide .print-checklist dl > div {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.print-guide .print-checklist dt,
+.print-guide .print-checklist dd {
+  display: inline;
+}
+
+.print-guide .print-checklist dt::after {
+  content: ": ";
+}
+
+.print-guide label.check {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+/* ---- Printer tab: route choice ---- */
+
+.print-route {
+  border: none;
+  margin: 4px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.print-route legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- Data tab ---- */
+
+.bind-hint button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  font: inherit;
+}
+
+.record-empty {
+  margin-top: 12px;
+}
+
+.record-empty .hint {
+  margin: 0 0 6px;
+}
+
+/* "Data (20)" wrapped onto two lines; the tab strip stays one row. */
+.sidebar-tabs button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+/* ---- PDF page picker ---- */
+
+.pdf-page-picker {
+  max-width: min(92vw, 560px);
+}
+
+.pdf-pages {
+  border: none;
+  margin: 12px 0 0;
+  padding: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+.pdf-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pdf-page.active {
+  border-color: var(--accent);
+  background: #f2f1ff;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.pdf-page:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pdf-page-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 104px;
+  background: #fff;
+}
+
+.pdf-page-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+}
+
+.pdf-page-thumb > span {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.pdf-page-picker .confirm-dialog-actions {
+  flex-wrap: wrap;
+}
+
+/*
+ * Phone toolbar: no room for the tips button beside Print (it pushed More
+ * onto a second row). The Printer tab and the reminder before the first
+ * dialog print carry the same checklist there.
+ */
+@media (max-width: 720px) {
+  .print-tips {
+    display: none;
+  }
 }
 
 /* ==========================================================================

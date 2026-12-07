@@ -108,6 +108,22 @@ export async function requestDevice(): Promise<USBDevice | null> {
   }
 }
 
+/**
+ * Revoke this site's access to a printer, so it stops being the Print target.
+ *
+ * Only re-pairing (Connect printer, a user gesture) gives it back. Returns
+ * false where the browser cannot forget a device (Chrome before 101).
+ */
+export async function forgetDevice(device: USBDevice): Promise<boolean> {
+  if (typeof device.forget !== "function") return false;
+  try {
+    await device.forget();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface Endpoint {
   interfaceNumber: number;
   endpointNumber: number;
