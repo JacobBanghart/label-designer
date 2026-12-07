@@ -1,0 +1,57 @@
+/**
+ * The header's "Labels" menu: switch to another label, or make a new one,
+ * without leaving whatever the sidebar is showing.
+ *
+ * The full list -- filter, reorder, delete, recently deleted -- is the
+ * sidebar's Labels tab; this is the quick way to the labels you use most.
+ * Hidden on phone widths, where the toolbar has no room and the Labels tab is
+ * always on screen under the canvas.
+ */
+
+import type { LabelDocument } from "../core/document.ts";
+import type { Library } from "../storage/library.ts";
+import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
+import { elementCount, sizeDescription, switcherEntries, UNTITLED } from "./libraryModel.ts";
+
+interface Props {
+  library: Library;
+  live: LabelDocument;
+  onOpen: (doc: LabelDocument) => void;
+  onNew: () => void;
+  onDuplicate: () => void;
+  /** Show the full list in the sidebar. */
+  onShowAll: () => void;
+}
+
+export function LabelSwitcher({ library, live, onOpen, onNew, onDuplicate, onShowAll }: Props) {
+  const entries = switcherEntries(library, live);
+  const total = Object.keys(library).length;
+
+  const actions: ExportAction[] = [
+    ...entries.map(({ doc }) => ({
+      id: `open-${doc.id}`,
+      label: doc.name || UNTITLED,
+      hint: `${doc.id === live.id ? "Open now · " : ""}${sizeDescription(doc)} · ${elementCount(doc)}`,
+      run: () => onOpen(doc),
+    })),
+    { id: "new", label: "New label", hint: "Blank, at this size", run: onNew },
+    {
+      id: "duplicate",
+      label: "Duplicate this label",
+      hint: `A copy of “${live.name || UNTITLED}”, with its data`,
+      run: onDuplicate,
+    },
+    {
+      id: "all",
+      label: total > entries.length ? `All ${total} labels…` : "All labels…",
+      hint: "Filter, reorder, delete, recently deleted",
+      run: onShowAll,
+    },
+  ];
+
+  return (
+    <div className="label-switcher">
+      <ExportMenu label="Labels" ariaLabel="Labels: switch, new or duplicate" actions={actions} />
+    </div>
+  );
+}

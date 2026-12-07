@@ -1750,6 +1750,16 @@ dialog.modal:not([open]) {
  * Layers list, recently deleted, editable-title affordance.
  * ========================================================================== */
 
+/* Four tabs share the 280px sidebar now; they keep to one line. */
+.sidebar-tabs {
+  gap: 2px;
+}
+
+.sidebar-tabs button {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
 /*
  * The name reads as a heading, so it needs a visible "you can edit this": a
  * pencil after the text, and the existing border on hover and focus.
@@ -1774,6 +1784,13 @@ dialog.modal:not([open]) {
     field-sizing: content;
     min-width: 6ch;
     max-width: 320px;
+  }
+}
+
+/* The header's Labels menu: on phones the Labels tab under the canvas does its job. */
+@media (max-width: 720px) {
+  .toolbar .label-switcher {
+    display: none;
   }
 }
 
@@ -1882,4 +1899,74 @@ dialog.modal:not([open]) {
   flex: none;
   font-size: 12px;
   color: var(--danger);
+}
+
+/* ---- labels tab: filter and recently deleted ---- */
+
+/* A narrower delete column, so a row's details fit on one line. */
+.library-list .remove {
+  padding: 0 7px;
+}
+
+.library-filter {
+  width: 100%;
+  margin-top: 0;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+
+.trash {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.trash > .disclosure {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.trash-list {
+  list-style: none;
+  margin: 8px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trash-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trash-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-text .name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-text .meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The undo notice's second way out, lesser than Undo: a link-styled button. */
+.toast .toast-secondary {
+  border-color: transparent;
+  background: transparent;
+  color: #c7d2fe;
+  text-decoration: underline;
+  flex: none;
 }

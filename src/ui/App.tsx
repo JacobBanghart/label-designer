@@ -28,18 +28,21 @@ import {
   loadActive,
   loadLibrary,
   nextUntitledName,
+  placeAfter,
   planImport,
   removeFromLibrary,
   reorderLibrary,
   restoreLabel,
   saveToLibrary,
   setActiveId,
+  snapshotFromTrash,
   snapshotLabel,
   type Library,
   type LabelSnapshot,
   uniqueName,
 } from "../storage/library.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
+import { loadTrash, pushToTrash, removeFromTrash, type TrashItem } from "../storage/trash.ts";
 import { Inspector } from "./Inspector.tsx";
 import { FIT_MARGIN_PX, LabelCanvas, type Tool } from "./LabelCanvas.tsx";
 import { ShapeInspector } from "./ShapeInspector.tsx";
@@ -47,8 +50,9 @@ import { ImageInspector } from "./ImageInspector.tsx";
 import { MultiInspector } from "./MultiInspector.tsx";
 import { BarcodeInspector } from "./BarcodeInspector.tsx";
 import { MergePanel } from "./MergePanel.tsx";
-import { LibraryPanel } from "./LibraryPanel.tsx";
+import { LibraryPanel, type LibraryReveal } from "./LibraryPanel.tsx";
 import { LayersPanel } from "./LayersPanel.tsx";
+import { LabelSwitcher } from "./LabelSwitcher.tsx";
 import { DocNameField } from "./DocNameField.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
 import { MonoPreview } from "./MonoPreview.tsx";
@@ -80,7 +84,7 @@ import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 
-const SIDEBAR_TABS = ["design", "data", "printer"] as const;
+const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
@@ -151,7 +155,7 @@ export function App() {
     setZoom("fit");
     setPan({ x: 0, y: 0 });
   }, [viewKey]);
-  const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  const [sidebarTab, setSidebarTab] = useState<(typeof SIDEBAR_TABS)[number]>("design");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useShortcutsKey(useCallback(() => setShortcutsOpen(true), []));
   useClipboardShortcuts({ selectedElements, dispatch });
@@ -188,6 +192,12 @@ export function App() {
   const [dataset, setDataset] = useState<Dataset>(() => loadDataset(initialDoc?.id ?? ""));
   const [recordIndex, setRecordIndex] = useState(0);
   const [library, setLibrary] = useState<Library>(() => loadLibrary());
+  const [trash, setTrash] = useState<TrashItem[]>(() => loadTrash());
+  const [libraryReveal, setLibraryReveal] = useState<LibraryReveal | null>(null);
+  const showLibrary = useCallback((target: LibraryReveal["target"]) => {
+    setSidebarTab("labels");
+    setLibraryReveal({ target, n: Date.now() });
+  }, []);
 
   // Switching labels swaps in that label's own data.
   const loadedFor = useRef(doc.id);
@@ -521,10 +531,10 @@ export function App() {
     // New id and a distinct name, otherwise the copy overwrites the original
     // on the next autosave. The data goes too: a copy that has lost its
     // variables' values prints its placeholders instead.
-    createAndOpen(
-      { ...doc, id: nextId("doc"), name: uniqueName(loadLibrary(), `${doc.name} copy`) },
-      dataset,
-    );
+    const copy = { ...doc, id: nextId("doc"), name: uniqueName(loadLibrary(), `${doc.name} copy`) };
+    createAndOpen(copy, dataset);
+    // Next to its original, not at the far end of the list.
+    setLibrary(placeAfter(copy.id, doc.id));
   }, [createAndOpen, dataset, doc, flushAutosave]);
 
   /** Open a .json label design as a label of its own, never over an existing one. */
@@ -553,14 +563,17 @@ export function App() {
     [createAndOpen, flushAutosave, handleOpen, toast.show, showStatus, clearStatus],
   );
 
-  /** Undo a delete: put the label back and, if it was open, reopen it. */
+  /**
+   * Undo a delete: put the label back and, if it was open, reopen it. Returns
+   * whether it was put back.
+   */
   const restoreDeleted = useCallback(
     (snapshot: LabelSnapshot, reopen: boolean, placeholderId: string | null) => {
       try {
         restoreLabel(snapshot);
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : "Could not save.");
-        return;
+        return false;
       }
       const current = docRef.current;
       if (reopen && current.id !== snapshot.entry.doc.id) {
@@ -570,14 +583,26 @@ export function App() {
           removeFromLibrary(current.id);
         } else if (!flushAutosave()) {
           setLibrary(loadLibrary());
-          return;
+          return true;
         }
         setActiveId(snapshot.entry.doc.id);
         dispatch({ type: "load", doc: snapshot.entry.doc });
       }
       setLibrary(loadLibrary());
+      return true;
     },
     [dispatch, flushAutosave],
+  );
+
+  /** Bring a label back from Recently deleted, and open it. */
+  const restoreFromTrash = useCallback(
+    (item: TrashItem) => {
+      const snapshot = snapshotFromTrash(loadLibrary(), item);
+      if (!restoreDeleted(snapshot, true, null)) return;
+      setTrash(removeFromTrash(item.entry.doc.id));
+      toast.show({ message: `Restored “${snapshot.entry.doc.name || "Untitled label"}”.` });
+    },
+    [restoreDeleted, toast.show],
   );
 
   const handleDelete = useCallback(
@@ -598,13 +623,23 @@ export function App() {
       }
 
       if (snapshot) {
+        // Recovery after the notice has gone: see storage/trash.ts.
+        setTrash(pushToTrash({ ...snapshot, deletedAt: Date.now() }));
         toast.show({
           message: `Deleted “${snapshot.entry.doc.name || "Untitled label"}”.`,
-          action: { label: "Undo", run: () => restoreDeleted(snapshot, wasOpen, placeholderId) },
+          action: {
+            label: "Undo",
+            run: () => {
+              if (restoreDeleted(snapshot, wasOpen, placeholderId)) {
+                setTrash(removeFromTrash(id));
+              }
+            },
+          },
+          secondary: { label: "Recently deleted", run: () => showLibrary("trash") },
         });
       }
     },
-    [dispatch, doc, restoreDeleted, toast.show],
+    [dispatch, doc, restoreDeleted, showLibrary, toast.show],
   );
 
   const handlePrint = useCallback(
@@ -711,6 +746,14 @@ export function App() {
         }}
       >
         <h1 className="visually-hidden">Label Designer</h1>
+        <LabelSwitcher
+          library={library}
+          live={doc}
+          onOpen={handleOpen}
+          onNew={handleNew}
+          onDuplicate={handleDuplicate}
+          onShowAll={() => showLibrary("list")}
+        />
         <DocNameField name={doc.name} dispatch={dispatch} />
         <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
 
@@ -1211,10 +1254,35 @@ export function App() {
             >
               Printer
             </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-labels"
+              aria-controls="sidebar-panel"
+              aria-selected={sidebarTab === "labels"}
+              tabIndex={sidebarTab === "labels" ? 0 : -1}
+              className={sidebarTab === "labels" ? "active" : ""}
+              onClick={() => setSidebarTab("labels")}
+            >
+              Labels
+            </button>
           </div>
 
           <div role="tabpanel" id="sidebar-panel" aria-labelledby={`tab-${sidebarTab}`}>
-            {sidebarTab === "data" ? (
+            {sidebarTab === "labels" ? (
+              <LibraryPanel
+                library={library}
+                live={doc}
+                trash={trash}
+                onOpen={handleOpen}
+                onNew={handleNew}
+                onDuplicate={handleDuplicate}
+                onDelete={handleDelete}
+                onReorder={(ids) => setLibrary(reorderLibrary(ids))}
+                onRestore={restoreFromTrash}
+                reveal={libraryReveal}
+              />
+            ) : sidebarTab === "data" ? (
               <MergePanel
                 doc={doc}
                 dataset={dataset}
@@ -1274,15 +1342,6 @@ export function App() {
                     </p>
                   </div>
                 )}
-                <LibraryPanel
-                  library={library}
-                  activeId={doc.id}
-                  onOpen={handleOpen}
-                  onNew={handleNew}
-                  onDuplicate={handleDuplicate}
-                  onDelete={handleDelete}
-                  onReorder={(ids) => setLibrary(reorderLibrary(ids))}
-                />
               </>
             ) : (
               <>
