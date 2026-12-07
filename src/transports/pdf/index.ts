@@ -7,8 +7,6 @@
  * resampling.
  */
 
-import { PDFDocument } from "pdf-lib";
-
 import type { MonoRaster } from "../../core/raster.ts";
 import { assertValidRaster } from "../../core/raster.ts";
 import { DPI, inToPt } from "../../core/units.ts";
@@ -43,6 +41,12 @@ export async function buildPdf(raster: MonoRaster, options?: PrintOptions): Prom
   const widthPt = inToPt(raster.widthPx / raster.dpi);
   const heightPt = inToPt(raster.heightPx / raster.dpi);
 
+  /*
+   * Loaded on demand. pdf-lib (with its pako dependency) is about 40% of the
+   * app's JavaScript, and only PDF export needs it -- printing goes through
+   * HTML (see printRasterViaHtml), so first paint should not pay for it.
+   */
+  const { PDFDocument } = await import("pdf-lib");
   const pdfDoc = await PDFDocument.create();
   const pngBytes = await encodeMonoRasterAsPng(raster);
   const embeddedImage = await pdfDoc.embedPng(pngBytes);
