@@ -55,6 +55,8 @@ import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
 import { StatusBar } from "./StatusBar.tsx";
+import { usePersistentFlag } from "./usePersistentFlag.ts";
+import { useMonoView } from "./MonoOverlay.tsx";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
@@ -111,7 +113,8 @@ export function App() {
   const [status, showStatus, clearStatus] = useStatus(doc.id);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showPreview, setShowPreview] = usePersistentFlag("label-designer:show-preview", true);
+  const [monoView, setMonoView] = usePersistentFlag("label-designer:mono-view", false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [stageRef, stageSize] = useElementSize<HTMLElement>();
   const imageRef = useRef<HTMLInputElement>(null);
@@ -321,6 +324,7 @@ export function App() {
   );
 
   const scale = zoom === "fit" ? fitScale : zoom;
+  const monoImage = useMonoView(resolvedDoc, monoView, scale);
 
   /*
    * The stage is always exactly the panel. Zooming in moves the view by panning
@@ -673,6 +677,7 @@ export function App() {
           <div className="stage-meta">
             {geometry.widthIn}&Prime; &times; {geometry.heightIn}&Prime; &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
+            {monoView && <> &middot; showing 1-bit print output</>}
           </div>
           {/*
             Wrapper sized to the scaled label so the inline text editor can be
@@ -697,6 +702,7 @@ export function App() {
               tool={tool}
               onToolUsed={() => setTool(null)}
               dispatch={dispatch}
+              monoImage={monoImage}
             />
             {editingElement && (
               <InlineTextEditor
@@ -718,6 +724,15 @@ export function App() {
           </div>
 
           <div className="zoom-controls">
+            <button
+              type="button"
+              className={monoView ? "mono-toggle active" : "mono-toggle"}
+              aria-pressed={monoView}
+              onClick={() => setMonoView((on) => !on)}
+              title="Show the label exactly as the printer will burn it: 1 bit, dithered, at the printer's resolution"
+            >
+              1-bit view
+            </button>
             <button
               type="button"
               // Functional update: clicking quickly otherwise reads the same
