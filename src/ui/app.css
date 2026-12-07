@@ -825,3 +825,16 @@ input[type="number"] {
     border-top: 1px solid var(--border);
   }
 }
+
+/*
+ * A text input's intrinsic width (about 20 characters) does not shrink in a
+ * flex row, which pushed the Add button past the sidebar's edge.
+ */
+.merge-panel .field-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.merge-panel .field-row input[type="text"] + button {
+  flex: none;
+}
