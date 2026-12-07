@@ -44,7 +44,7 @@ describe("createAutosaver", () => {
     saver.schedule("label A, renamed");
     vi.advanceTimersByTime(100);
 
-    saver.flush();
+    expect(saver.flush()).toBe(true);
     saver.schedule("label B");
     vi.advanceTimersByTime(400);
 
@@ -61,9 +61,29 @@ describe("createAutosaver", () => {
 
   it("is a no-op to flush with nothing pending", () => {
     const { saver, saved, results } = setup();
-    saver.flush();
+    expect(saver.flush()).toBe(true);
     expect(saved).toEqual([]);
     expect(results).toEqual([]);
+  });
+
+  it("keeps a value whose save failed, so the next flush retries it", () => {
+    let full = true;
+    const saved: string[] = [];
+    const saver = createAutosaver<string>(
+      (value) => {
+        if (full) throw new Error("Browser storage is full.");
+        saved.push(value);
+      },
+      () => {},
+      400,
+    );
+    saver.schedule("unsaved edit");
+    expect(saver.flush()).toBe(false);
+
+    // The user deletes another label to make room, then switches away.
+    full = false;
+    expect(saver.flush()).toBe(true);
+    expect(saved).toEqual(["unsaved edit"]);
   });
 
   it("reports a failed save instead of throwing, and clears the error on the next success", () => {
@@ -77,11 +97,18 @@ describe("createAutosaver", () => {
       400,
     );
     saver.schedule("a");
+    // Flush says so, so a caller about to replace the document can stay put.
+    expect(saver.flush()).toBe(false);
+    saver.schedule("a");
     vi.advanceTimersByTime(400);
     full = false;
     saver.schedule("b");
-    saver.flush();
+    expect(saver.flush()).toBe(true);
 
-    expect(results).toEqual([{ error: "Browser storage is full." }, { error: null }]);
+    expect(results).toEqual([
+      { error: "Browser storage is full." },
+      { error: "Browser storage is full." },
+      { error: null },
+    ]);
   });
 });

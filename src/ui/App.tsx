@@ -337,7 +337,9 @@ export function App() {
       // Re-opening the open label would load its last saved copy, which can be
       // behind the editor, and would wipe the undo history for nothing.
       if (next.id === doc.id) return;
-      flushAutosave();
+      // If the open label cannot be saved (storage full), leaving it would
+      // throw its unsaved edits away. Stay; the save error is already shown.
+      if (!flushAutosave()) return;
       setActiveId(next.id);
       dispatch({ type: "load", doc: next });
       setStatus(null);
@@ -345,26 +347,35 @@ export function App() {
     [dispatch, doc.id, flushAutosave],
   );
 
+  /** Save a newly made label and open it, or report why it could not be. */
+  const createAndOpen = useCallback(
+    (next: LabelDocument) => {
+      try {
+        saveToLibrary(next);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Could not save.");
+        return;
+      }
+      setLibrary(loadLibrary());
+      dispatch({ type: "load", doc: next });
+    },
+    [dispatch],
+  );
+
   const handleNew = useCallback(() => {
-    flushAutosave();
-    const fresh = {
+    if (!flushAutosave()) return;
+    createAndOpen({
       ...createDocument(doc.sizeId, doc.orientation),
       name: nextUntitledName(loadLibrary()),
-    };
-    saveToLibrary(fresh);
-    setLibrary(loadLibrary());
-    dispatch({ type: "load", doc: fresh });
-  }, [dispatch, doc.sizeId, doc.orientation, flushAutosave]);
+    });
+  }, [createAndOpen, doc.sizeId, doc.orientation, flushAutosave]);
 
   const handleDuplicate = useCallback(() => {
-    flushAutosave();
+    if (!flushAutosave()) return;
     // New id and a distinct name, otherwise the copy overwrites the original
     // on the next autosave.
-    const copy = { ...doc, id: nextId("doc"), name: `${doc.name} copy` };
-    saveToLibrary(copy);
-    setLibrary(loadLibrary());
-    dispatch({ type: "load", doc: copy });
-  }, [dispatch, doc, flushAutosave]);
+    createAndOpen({ ...doc, id: nextId("doc"), name: `${doc.name} copy` });
+  }, [createAndOpen, doc, flushAutosave]);
 
   const handleDelete = useCallback(
     (id: string) => {
@@ -597,7 +608,10 @@ export function App() {
               if (!file) return;
               const parsed = importJson(await file.text());
               if (parsed) {
-                flushAutosave();
+                if (!flushAutosave()) {
+                  event.target.value = "";
+                  return;
+                }
                 dispatch({ type: "load", doc: parsed });
                 setStatus(null);
               } else {

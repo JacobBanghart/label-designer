@@ -27,8 +27,11 @@ export interface AutosaveResult {
 export interface Autosaver<T> {
   /** Remember `value` as the newest unsaved state and (re)start the debounce. */
   schedule(value: T): void;
-  /** Write the pending value now, if there is one. */
-  flush(): void;
+  /**
+   * Write the pending value now, if there is one. False when that write
+   * failed -- the caller must not discard the value, it is not saved anywhere.
+   */
+  flush(): boolean;
   /** Drop the timer without saving. */
   cancel(): void;
 }
@@ -57,14 +60,20 @@ export function createAutosaver<T>(
 
   const flush = () => {
     cancel();
-    if (!pending) return;
+    if (!pending) return true;
     const { value } = pending;
     pending = null;
     try {
       save(value);
       onResult({ error: null });
+      return true;
     } catch (err) {
+      // Still unsaved, so keep it pending: the next flush (switching labels
+      // after freeing space, or hiding the page) retries rather than finding
+      // nothing to do and letting the document be replaced.
+      pending ??= { value };
       onResult({ error: err instanceof Error ? err.message : "Could not save." });
+      return false;
     }
   };
 
@@ -83,13 +92,14 @@ export function createAutosaver<T>(
  * Autosave `doc` with a debounce, flushing on page hide and unmount.
  *
  * Returns `flush`, which callers must invoke before swapping in a different
- * document -- see createAutosaver.
+ * document -- see createAutosaver -- and whose false result means the current
+ * document is not saved and must not be swapped out.
  */
 export function useAutosave(
   doc: LabelDocument,
   save: (doc: LabelDocument) => void,
   onResult: (result: AutosaveResult) => void,
-): () => void {
+): () => boolean {
   // Refs so the saver always sees the newest callbacks without needing to be
   // torn down and rebuilt on every keystroke.
   const saveRef = useRef(save);
@@ -123,5 +133,5 @@ export function useAutosave(
     };
   }, []);
 
-  return useCallback(() => saver.current?.flush(), []);
+  return useCallback(() => saver.current?.flush() ?? true, []);
 }
