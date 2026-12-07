@@ -33,7 +33,7 @@ export function EmptyState({ doc, dispatch, onVariables, onImportFiles }: Props)
         </li>
         <li>Drop or paste an image or PDF straight onto the label.</li>
         <li>
-          Press <kbd>?</kbd> for every shortcut. Right-drag pans the view.
+          Press <kbd>?</kbd> for every shortcut. Scroll to pan, <kbd>Ctrl</kbd>+scroll to zoom.
         </li>
       </ul>
 

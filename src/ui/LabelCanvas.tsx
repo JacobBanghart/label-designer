@@ -31,10 +31,13 @@ import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
 import { elementAt } from "../editor/hitTest.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { lockEdgeResize, useAspectLock } from "./aspectLock.ts";
+import { wheelMode, wheelPan, wheelZoom, type WheelSession } from "./wheelGesture.ts";
+import { useSpaceHeld } from "./useSpaceHeld.ts";
 import {
   LONG_PRESS_MS,
   TAP_SLOP_PX,
   distance,
+  clampZoom,
   midpoint,
   movedBeyondSlop,
   panToPin,
@@ -210,6 +213,85 @@ export function LabelCanvas({
    */
   const panning = useRef<{ x: number; y: number } | null>(null);
   const [panActive, setPanActive] = useState(false);
+
+  // Space + left-drag pans too (see useSpaceHeld for when Space is claimed).
+  const spaceHeld = useSpaceHeld(
+    () => stageRef.current?.container() ?? null,
+    () => stageRef.current?.container().closest(".stage-area") ?? null,
+  );
+
+  /** The scroll in progress, so it keeps one meaning throughout (wheelGesture.ts). */
+  const wheelSession = useRef<WheelSession | null>(null);
+
+  /** The single selected text element, if the pointer is over it. */
+  function selectedTextUnderPointer() {
+    if (selectedIds.length !== 1) return null;
+    const element = doc.elements.find((el) => el.id === selectedIds[0]);
+    if (!element || !isTextElement(element)) return null;
+    const point = pointerInLabelSpace();
+    if (!point) return null;
+    const box = boundingBox(element);
+    const inside =
+      point[0] >= box.left &&
+      point[0] <= box.right &&
+      point[1] >= box.top &&
+      point[1] <= box.bottom;
+    return inside ? element : null;
+  }
+
+  function handleWheel(evt: WheelEvent) {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.setPointersPositions(evt);
+    const textUnder = selectedTextUnderPointer();
+    const mode = wheelMode({
+      zoomKey: evt.ctrlKey || evt.metaKey,
+      overSelectedText: textUnder !== null,
+      now: evt.timeStamp,
+      last: wheelSession.current,
+    });
+    wheelSession.current = { mode, at: evt.timeStamp };
+    // Never the page's own scroll or the browser's Ctrl+wheel page zoom.
+    evt.preventDefault();
+
+    if (mode === "zoom") {
+      const pointer = stage.getPointerPosition();
+      if (!pointer || !onViewChange) return;
+      const zoom = clampZoom(wheelZoom(scale, evt));
+      // The label point under the pointer stays under it.
+      const anchor = screenToLabel(pointer, scale, { x: offsetX, y: offsetY });
+      onViewChange(
+        zoom,
+        panToPin(
+          anchor,
+          pointer,
+          zoom,
+          { width: stageWidth, height: stageHeight },
+          { width: geometry.widthPx, height: geometry.heightPx },
+        ),
+      );
+      return;
+    }
+
+    if (mode === "resizeText") {
+      // The scroll began on the selected text; it keeps resizing that text
+      // even if the type grows out from under the pointer.
+      const element = doc.elements.find((el) => el.id === selectedIds[0]);
+      if (!element || !isTextElement(element) || selectedIds.length !== 1) return;
+      // Proportional so big type changes fast and small type stays adjustable.
+      const step = Math.max(1, Math.round(element.fontSizePx * 0.06));
+      const delta = evt.deltaY < 0 ? step : -step;
+      dispatch({
+        type: "update",
+        id: element.id,
+        patch: { fontSizePx: Math.max(4, element.fontSizePx + delta) },
+      });
+      return;
+    }
+
+    const { dx, dy } = wheelPan(evt);
+    onPanBy(dx, dy);
+  }
 
   /*
    * Snap an element being dragged, and record the guides to draw.
@@ -591,9 +673,9 @@ export function LabelCanvas({
         // Touch raises the drag threshold to absorb finger wobble; a mouse is
         // precise, and moves the moment it drags.
         stageRef.current?.dragDistance(0);
-        // Right or middle button starts a pan and does nothing else: it must not
-        // draw, select, or clear the selection.
-        if (event.evt.button === 2 || event.evt.button === 1) {
+        // Right or middle button, or any button with Space held, starts a pan and
+        // does nothing else: it must not draw, select, or clear the selection.
+        if (event.evt.button === 2 || event.evt.button === 1 || spaceHeld) {
           event.evt.preventDefault();
           panning.current = { x: event.evt.clientX, y: event.evt.clientY };
           setPanActive(true);
@@ -638,39 +720,7 @@ export function LabelCanvas({
         handleDrawEnd();
         setMarquee(null);
       }}
-      onWheel={(event) => {
-        /*
-         * Wheel over a selected text element resizes its type.
-         *
-         * Deliberately narrow: it only fires when exactly one text element is
-         * selected AND the pointer is over it. Hijacking the wheel any more
-         * broadly would steal scrolling from a zoomed-in canvas, which is the
-         * other thing the wheel is for here.
-         */
-        if (selectedIds.length !== 1) return;
-        const element = doc.elements.find((el) => el.id === selectedIds[0]);
-        if (!element || !isTextElement(element)) return;
-
-        const point = pointerInLabelSpace();
-        if (!point) return;
-        const box = boundingBox(element);
-        const inside =
-          point[0] >= box.left &&
-          point[0] <= box.right &&
-          point[1] >= box.top &&
-          point[1] <= box.bottom;
-        if (!inside) return;
-
-        event.evt.preventDefault();
-        // Proportional so big type changes fast and small type stays adjustable.
-        const step = Math.max(1, Math.round(element.fontSizePx * 0.06));
-        const delta = event.evt.deltaY < 0 ? step : -step;
-        dispatch({
-          type: "update",
-          id: element.id,
-          patch: { fontSizePx: Math.max(4, element.fontSizePx + delta) },
-        });
-      }}
+      onWheel={(event) => handleWheel(event.evt)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -678,7 +728,7 @@ export function LabelCanvas({
       style={{
         // The workspace, not the label. The label itself is drawn inside.
         background: "transparent",
-        cursor: panActive ? "grabbing" : tool ? "crosshair" : "default",
+        cursor: panActive ? "grabbing" : spaceHeld ? "grab" : tool ? "crosshair" : "default",
         // Every touch gesture here is the canvas's own; the browser must not
         // also scroll or zoom the page. Only the stage, so the rest of the page
         // still scrolls normally.
@@ -744,12 +794,13 @@ export function LabelCanvas({
                 // Hidden while its DOM editor is open, so the text is not drawn twice.
                 hidden={element.id === editingId}
                 // While drawing, a stroke that starts on an element must draw,
-                // not drag the element along with it.
-                draggable={!tool}
+                // not drag the element along with it; with Space held it pans.
+                draggable={!tool && !spaceHeld}
                 dispatch={dispatch}
-                onSelect={(additive) =>
-                  dispatch(selectionOnPress(element.id, selectedIds, additive))
-                }
+                onSelect={(additive) => {
+                  if (spaceHeld) return;
+                  dispatch(selectionOnPress(element.id, selectedIds, additive));
+                }}
                 onTouchSelect={(dragging) => {
                   if (suppressTap.current) return;
                   // Dragging something already selected in multi-select mode
@@ -851,8 +902,9 @@ export function LabelCanvas({
             borderStroke={SELECTION_COLOR}
             anchorStroke={SELECTION_COLOR}
             // While a draw tool is active a stroke that starts on a handle must
-            // draw, not resize whatever happens to be selected.
-            listening={!tool}
+            // draw, not resize whatever happens to be selected. Nor resize while
+            // Space is held for a pan.
+            listening={!tool && !spaceHeld}
             rotateEnabled
             keepRatio={imageLocked}
             shiftBehavior={imageLocked ? "inverted" : "default"}

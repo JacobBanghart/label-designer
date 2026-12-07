@@ -36,6 +36,10 @@ Currently supported:
   other elements' edges and centres. Hold `Alt` while dragging to suspend it
 - Multi-select by shift-click or rubber-band drag, with align and distribute
 - Undo/redo, with drag gestures collapsed into a single history step
+- Zoom and pan the way design tools do: `Ctrl/Cmd`+scroll or a trackpad pinch
+  zooms at the pointer; scrolling, a two-finger drag or `Space`+drag pans. A
+  scroll that starts on the selected text resizes its type instead, and keeps
+  doing so until the wheel rests, so a pan never turns into a resize halfway
 - A live 1-bit preview showing exactly what the printer will burn
 - A built-in **Test pattern** — a tonal ramp plus an 11-step wedge, for checking
   how greys survive 1-bit conversion at your printer's darkness setting
@@ -112,7 +116,12 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 | `R` / `O`                                  | Rectangle / ellipse                |
 | `L` / `A`                                  | Line / arrow                       |
 | `P`                                        | Freehand pen                       |
+| Scroll anywhere but selected text          | Pan the view                       |
+| `Shift`+scroll                             | Pan sideways                       |
+| Hold `Space` and drag                      | Pan the view                       |
 | Right- or middle-drag                      | Pan the view                       |
+| `Ctrl/Cmd`+scroll, or pinch                | Zoom at the pointer                |
+| `Ctrl/Cmd++` / `Ctrl/Cmd+-` / `Ctrl/Cmd+0` | Zoom in / out / fit                |
 | `?`                                        | Show these shortcuts               |
 
 ## Self-hosting

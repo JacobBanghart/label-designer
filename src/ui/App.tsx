@@ -77,6 +77,7 @@ import { EmptyState } from "./EmptyState.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
+import { useViewKeys } from "./useViewKeys.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
 
@@ -457,6 +458,13 @@ export function App() {
   );
 
   const scale = zoom === "fit" ? fitScale : zoom;
+  // Ctrl/Cmd + "+" / "-" / "0", the same steps as the zoom buttons.
+  useViewKeys(stageRef, (key) => {
+    if (key === "fit") {
+      setZoom("fit");
+      setPan({ x: 0, y: 0 });
+    } else setZoom((prev) => (key === "in" ? zoomIn : zoomOut)(prev === "fit" ? fitScale : prev));
+  });
   const monoImage = useMonoView(resolvedDoc, monoView, scale);
 
   /*

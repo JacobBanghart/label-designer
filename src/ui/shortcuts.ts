@@ -31,6 +31,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "`Ctrl/Cmd+D`", action: "Duplicate selection", section: "Edit" },
   { keys: "`Delete` / `Backspace`", action: "Delete selection", section: "Edit" },
   { keys: "`Enter` on the canvas", action: "Edit the selected text", section: "Edit" },
+  // A scroll that starts on the selected text resizes it; anywhere else it pans
+  // (see wheelGesture.ts for why a scroll keeps the meaning it started with).
   { keys: "Scroll over selected text", action: "Resize the type", section: "Edit" },
   {
     keys: "`Tab` / `Shift+Tab` on the canvas",
@@ -73,7 +75,16 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "`R` / `O`", action: "Rectangle / ellipse", section: "Tools" },
   { keys: "`L` / `A`", action: "Line / arrow", section: "Tools" },
   { keys: "`P`", action: "Freehand pen", section: "Tools" },
+  { keys: "Scroll anywhere but selected text", action: "Pan the view", section: "View & help" },
+  { keys: "`Shift`+scroll", action: "Pan sideways", section: "View & help" },
+  { keys: "Hold `Space` and drag", action: "Pan the view", section: "View & help" },
   { keys: "Right- or middle-drag", action: "Pan the view", section: "View & help" },
+  { keys: "`Ctrl/Cmd`+scroll, or pinch", action: "Zoom at the pointer", section: "View & help" },
+  {
+    keys: "`Ctrl/Cmd++` / `Ctrl/Cmd+-` / `Ctrl/Cmd+0`",
+    action: "Zoom in / out / fit",
+    section: "View & help",
+  },
   { keys: "`?`", action: "Show these shortcuts", section: "View & help" },
 ];
 
