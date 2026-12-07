@@ -55,6 +55,8 @@ import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
+import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
+import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
@@ -123,6 +125,19 @@ export function App() {
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  const startEditing = useCallback(
+    (id: string) => {
+      dispatch({ type: "beginGesture" });
+      setEditingId(id);
+    },
+    [dispatch],
+  );
+  const canvasKeys = useCanvasKeyboard({
+    doc,
+    selectedIds,
+    dispatch,
+    onEditStart: startEditing,
+  });
 
   /*
    * The merge dataset, loaded per label and held outside the document.
@@ -671,16 +686,22 @@ export function App() {
             Wrapper sized to the scaled label so the inline text editor can be
             absolutely positioned over the exact Konva coordinates.
           */}
-          <div className="stage-canvas" style={{ width: stageWidth, height: stageHeight }}>
+          <div
+            ref={canvasKeys.ref}
+            className="stage-canvas"
+            style={{ width: stageWidth, height: stageHeight }}
+            tabIndex={0}
+            role="application"
+            aria-label="Label canvas"
+            aria-describedby="canvas-help"
+            onKeyDown={canvasKeys.onKeyDown}
+          >
             <LabelCanvas
               doc={resolvedDoc}
               selectedIds={selectedIds}
               clippedIds={clippedIds}
               editingId={editingId}
-              onEditStart={(id) => {
-                dispatch({ type: "beginGesture" });
-                setEditingId(id);
-              }}
+              onEditStart={startEditing}
               scale={scale}
               stageWidth={stageWidth}
               stageHeight={stageHeight}
@@ -705,10 +726,19 @@ export function App() {
                     transient: true,
                   })
                 }
-                onCommit={() => setEditingId(null)}
+                onCommit={() => {
+                  setEditingId(null);
+                  canvasKeys.refocus();
+                }}
               />
             )}
           </div>
+
+          <p id="canvas-help" className="visually-hidden">
+            Tab and Shift+Tab select elements, arrow keys move them, Enter edits text. Press
+            question mark for all shortcuts.
+          </p>
+          <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
 
           <div className="zoom-controls">
             <button

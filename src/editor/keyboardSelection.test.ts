@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import type { Element, LabelDocument } from "../core/document.ts";
+import { cycleSelection, describeElement, describeSelection } from "./keyboardSelection.ts";
+import {
+  createBarcodeElement,
+  createDocument,
+  createShapeElement,
+  createTextElement,
+} from "./operations.ts";
+
+describe("cycleSelection", () => {
+  const ids = ["a", "b", "c"];
+
+  it("starts at the first element going forward and the last going back", () => {
+    expect(cycleSelection(ids, [], false)).toBe("a");
+    expect(cycleSelection(ids, [], true)).toBe("c");
+  });
+
+  it("steps through paint order", () => {
+    expect(cycleSelection(ids, ["a"], false)).toBe("b");
+    expect(cycleSelection(ids, ["c"], true)).toBe("b");
+  });
+
+  it("returns null past either end, so Tab can leave the canvas", () => {
+    expect(cycleSelection(ids, ["c"], false)).toBeNull();
+    expect(cycleSelection(ids, ["a"], true)).toBeNull();
+  });
+
+  it("anchors a multiple selection on its most recent member", () => {
+    expect(cycleSelection(ids, ["c", "a"], false)).toBe("b");
+  });
+
+  it("has nothing to select on an empty label", () => {
+    expect(cycleSelection([], [], false)).toBeNull();
+  });
+
+  it("restarts from an end when the anchor no longer exists", () => {
+    expect(cycleSelection(ids, ["gone"], false)).toBe("a");
+  });
+});
+
+describe("describeElement", () => {
+  const doc = createDocument();
+
+  it("quotes text, collapsing whitespace and truncating long content", () => {
+    const text = createTextElement(doc, "Widget");
+    expect(describeElement(text)).toBe("Text 'Widget'");
+    expect(describeElement({ ...text, text: "  two\n lines " })).toBe("Text 'two lines'");
+    const long = describeElement({ ...text, text: "x".repeat(100) });
+    expect(long.length).toBeLessThan(50);
+    expect(long).toContain("…");
+    expect(describeElement({ ...text, text: "  " })).toBe("Empty text");
+  });
+
+  it("names a bound variable", () => {
+    const text = createTextElement(doc, "Ada");
+    expect(describeElement({ ...text, binding: "name" })).toBe("Text 'Ada', variable name");
+  });
+
+  it("names barcodes by symbology", () => {
+    expect(describeElement(createBarcodeElement(doc, "code128"))).toBe(
+      "Code 128 barcode 'BIN-001'",
+    );
+    expect(describeElement(createBarcodeElement(doc, "qr"))).toMatch(/^QR code /);
+  });
+
+  it("names every shape kind", () => {
+    expect(describeElement(createShapeElement(doc, "rect"))).toBe("Rectangle");
+    const rect = createShapeElement(doc, "rect") as Extract<Element, { kind: "rect" }>;
+    expect(describeElement({ ...rect, filled: true })).toBe("Filled rectangle");
+    expect(describeElement(createShapeElement(doc, "ellipse"))).toBe("Ellipse");
+    expect(describeElement(createShapeElement(doc, "line"))).toBe("Line");
+    expect(describeElement(createShapeElement(doc, "arrow"))).toBe("Arrow");
+    expect(describeElement(createShapeElement(doc, "freehand"))).toBe("Pen stroke");
+  });
+});
+
+describe("describeSelection", () => {
+  const base = createDocument();
+  const a = createTextElement(base, "First");
+  const b = createTextElement(base, "Widget");
+  const c = createShapeElement(base, "rect");
+  const doc: LabelDocument = { ...base, elements: [a, b, c] };
+
+  it("gives the element and its position", () => {
+    expect(describeSelection(doc, [b.id])).toBe("Text 'Widget', 2 of 3");
+  });
+
+  it("counts a multiple selection", () => {
+    expect(describeSelection(doc, [a.id, c.id])).toBe("2 of 3 elements selected");
+  });
+
+  it("says when nothing is selected", () => {
+    expect(describeSelection(doc, [])).toBe("Nothing selected");
+  });
+});
