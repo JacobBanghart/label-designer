@@ -931,3 +931,16 @@ input[type="number"] {
   padding: 2px 10px;
   font-size: 12px;
 }
+
+/*
+ * On narrow screens the Export menu's button sits at the start of a wrapped
+ * toolbar row, so a right-anchored menu ran off the left edge (lane: merge
+ * export, whose longer entries made it worse).
+ */
+@media (max-width: 720px) {
+  .toolbar .group.right .menu-items {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 32px);
+  }
+}
