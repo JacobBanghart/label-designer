@@ -717,6 +717,7 @@ export function App() {
       setRecordIndex(row);
       setSidebarTab("data");
     },
+    onExportPdf: () => exportPdfNow(),
   });
   const handlePrint = printFlow.print;
 
@@ -761,6 +762,8 @@ export function App() {
     },
     ...mergeExport.actions,
   ];
+  /** The PDF export, offered beside the print checklist on phones and tablets. */
+  const exportPdfNow = () => void exportActions.find((action) => action.id === "pdf")?.run();
 
   // How many distinct labels a click on Print produces; copies multiply it.
   const printCount =
@@ -930,7 +933,7 @@ export function App() {
             value={copies}
             onChange={(event) => setCopies(Math.max(1, Number(event.target.value) || 1))}
           />
-          <PrintTips {...printGuide} />
+          <PrintTips {...printGuide} onExportPdf={() => exportPdfNow()} />
           <button
             type="button"
             className="primary"
@@ -1392,6 +1395,7 @@ export function App() {
                   checklist={printGuide}
                   reminder={printReminder.enabled}
                   onReminderChange={printReminder.setEnabled}
+                  onExportPdf={() => exportPdfNow()}
                 />
                 <div className="printer-panel">
                   <h2>Diagnostics</h2>

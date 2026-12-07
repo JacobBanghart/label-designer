@@ -1,11 +1,16 @@
 /**
  * The print checklist (see printChecklist.ts), as shown in the Print tips
- * popover, the reminder before a dialog print, and the Printer tab.
+ * popover, the print confirmation, and the Printer tab.
  */
 
 import { printChecklist, type PrintChecklistInput } from "./printChecklist.ts";
 
-export function PrintChecklist(props: PrintChecklistInput) {
+interface Props extends PrintChecklistInput {
+  /** Export the label as a PDF; offered on phones and tablets (see printChecklist). */
+  onExportPdf?: () => void;
+}
+
+export function PrintChecklist({ onExportPdf, ...props }: Props) {
   const list = printChecklist(props);
   return (
     <div className="print-checklist">
@@ -19,6 +24,11 @@ export function PrintChecklist(props: PrintChecklistInput) {
         ))}
       </dl>
       {list.alternative && <p className="hint">{list.alternative}</p>}
+      {list.exportPdf && onExportPdf && (
+        <button type="button" className="print-checklist-export" onClick={onExportPdf}>
+          Export PDF
+        </button>
+      )}
     </div>
   );
 }

@@ -55,6 +55,11 @@ export interface PrintChecklist {
   steps: readonly ChecklistStep[];
   /** A pointer to another route, when one would serve better. */
   alternative: string | null;
+  /**
+   * Offer an Export PDF button beside the advice: on a phone or tablet, where
+   * Export is tucked inside More and the PDF is the route that works.
+   */
+  exportPdf: boolean;
 }
 
 /**
@@ -100,6 +105,7 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
         { setting: "Faint or blotchy", value: "change Darkness" },
       ],
       alternative: null,
+      exportPdf: false,
     };
   }
   return {
@@ -113,5 +119,6 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
       ...resolutionStep(input.dpi),
     ],
     alternative: alternative(input),
+    exportPdf: !input.webUsb && input.touch === true,
   };
 }

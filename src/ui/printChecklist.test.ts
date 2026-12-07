@@ -45,6 +45,10 @@ describe("printChecklist, dialog route", () => {
     expect(printChecklist({ ...dialog, webUsb: false, touch: true }).alternative).toBe(
       "On a phone or tablet: export a PDF, then print it from your printer's app at 100%.",
     );
+    // With the button right there: Export is inside More on a phone.
+    expect(printChecklist({ ...dialog, webUsb: false, touch: true }).exportPdf).toBe(true);
+    expect(printChecklist({ ...dialog, webUsb: false, touch: false }).exportPdf).toBe(false);
+    expect(printChecklist(dialog).exportPdf).toBe(false);
   });
 
   // Desktop Firefox and Safari have no WebUSB, but they are not phones.

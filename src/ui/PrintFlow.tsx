@@ -67,6 +67,8 @@ interface Options {
   showStatus: ShowStatus;
   /** Show a record in the Data tab. */
   onJumpToRow: (row: number) => void;
+  /** Export a PDF instead, offered in the checklist on phones and tablets. */
+  onExportPdf?: () => void;
 }
 
 export function usePrintFlow(options: Options): {
@@ -199,6 +201,13 @@ export function usePrintFlow(options: Options): {
           answer(null);
           options.onJumpToRow(row);
         }}
+        onExportPdf={
+          options.onExportPdf &&
+          (() => {
+            answer(null);
+            options.onExportPdf?.();
+          })
+        }
       />
     </Modal>
   );
@@ -218,6 +227,7 @@ function PrintCheckBody({
   onFix,
   onSelect,
   onJumpToRow,
+  onExportPdf,
 }: {
   plan: PrintPlan;
   run: RunProblems | null;
@@ -230,6 +240,7 @@ function PrintCheckBody({
   onFix: (problem: LabelProblem, fix: LabelFix) => void;
   onSelect: (ids: readonly string[]) => void;
   onJumpToRow: (row: number) => void;
+  onExportPdf?: () => void;
 }) {
   const firstBlocked = run?.blockedRows[0];
   // The checklist alone, for a print nothing is wrong with (any more).
@@ -245,7 +256,7 @@ function PrintCheckBody({
       {plan.note && <p className="hint">{plan.note}</p>}
       {checklist && go && (
         <>
-          <PrintChecklist {...checklist} />
+          <PrintChecklist {...checklist} onExportPdf={onExportPdf} />
           <label className="check">
             <input
               type="checkbox"

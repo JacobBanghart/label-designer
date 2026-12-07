@@ -12,13 +12,14 @@ interface Props {
   /** Whether the checklist is shown before a print goes to the dialog. */
   reminder: boolean;
   onReminderChange: (on: boolean) => void;
+  onExportPdf?: () => void;
 }
 
-export function PrintGuide({ checklist, reminder, onReminderChange }: Props) {
+export function PrintGuide({ checklist, reminder, onReminderChange, onExportPdf }: Props) {
   return (
     <section className="printer-panel print-guide" aria-labelledby="print-guide-title">
       <h2 id="print-guide-title">Print checklist</h2>
-      <PrintChecklist {...checklist} inPrinterTab />
+      <PrintChecklist {...checklist} inPrinterTab onExportPdf={onExportPdf} />
       {checklist.route === "dialog" && (
         <label className="check">
           <input

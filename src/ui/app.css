@@ -2907,3 +2907,10 @@ dialog.more-sheet::backdrop {
 .print-tips-panel:focus:not(:focus-visible) {
   outline: none;
 }
+
+/* ---- Export PDF beside the phone/tablet print advice ---- */
+
+.print-checklist-export {
+  margin-top: 8px;
+  min-height: 40px;
+}

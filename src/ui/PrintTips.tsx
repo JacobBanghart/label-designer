@@ -22,7 +22,10 @@ import { placeMenu } from "./menuPlacement.ts";
 import { PrintChecklist } from "./PrintChecklist.tsx";
 import type { PrintChecklistInput } from "./printChecklist.ts";
 
-export function PrintTips(props: PrintChecklistInput) {
+export function PrintTips({
+  onExportPdf,
+  ...props
+}: PrintChecklistInput & { onExportPdf?: () => void }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -121,7 +124,16 @@ export function PrintTips(props: PrintChecklistInput) {
               ×
             </button>
           </div>
-          <PrintChecklist {...props} />
+          <PrintChecklist
+            {...props}
+            onExportPdf={
+              onExportPdf &&
+              (() => {
+                close();
+                onExportPdf();
+              })
+            }
+          />
         </div>
       )}
     </div>
