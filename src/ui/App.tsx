@@ -55,6 +55,7 @@ import { useElementSize } from "./useElementSize.ts";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
+import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
 import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
@@ -129,6 +130,8 @@ export function App() {
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useShortcutsKey(useCallback(() => setShortcutsOpen(true), []));
   useClipboardShortcuts({ selectedElements, dispatch });
   const startEditing = useCallback(
     (id: string) => {
@@ -665,6 +668,15 @@ export function App() {
           >
             {usbConnected ? "Print (USB)" : "Print"}
           </button>
+          <button
+            type="button"
+            className="help-button"
+            onClick={() => setShortcutsOpen(true)}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+          >
+            ?
+          </button>
         </div>
       </header>
 
@@ -1024,6 +1036,7 @@ export function App() {
           </div>
         </Modal>
       )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
     </div>
   );
 }

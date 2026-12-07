@@ -81,23 +81,34 @@ accumulates rounding drift.
 
 ### Keyboard
 
-| Key                               | Action                    |
-| --------------------------------- | ------------------------- |
-| `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | Undo / redo               |
-| `Ctrl/Cmd+D`                      | Duplicate selection       |
-| `Delete` / `Backspace`            | Delete selection          |
-| `Escape`                          | Deselect                  |
-| Scroll over selected text         | Resize the type           |
-| Arrow keys                        | Nudge by one device pixel |
-| `Shift` + arrows                  | Nudge by ten              |
-| `V`                               | Select/move tool          |
-| `T`                               | Add text                  |
-| `R` / `O`                         | Rectangle / ellipse       |
-| `L` / `A`                         | Line / arrow              |
-| `P`                               | Freehand pen              |
-| Hold `Alt` while dragging         | Suspend snapping          |
-| `Ctrl/Cmd+A`                      | Select all                |
-| `Shift`+click                     | Add/remove from selection |
+Press `?` in the app, or the `?` button in the toolbar, for the same list.
+
+| Key                                        | Action                             |
+| ------------------------------------------ | ---------------------------------- |
+| `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`          | Undo / redo                        |
+| `Ctrl/Cmd+C` / `Ctrl/Cmd+X` / `Ctrl/Cmd+V` | Copy / cut / paste elements        |
+| `Ctrl/Cmd+V` with an image or PDF copied   | Import it                          |
+| `Ctrl/Cmd+D`                               | Duplicate selection                |
+| `Delete` / `Backspace`                     | Delete selection                   |
+| `Enter` on the canvas                      | Edit the selected text             |
+| Scroll over selected text                  | Resize the type                    |
+| `Tab` / `Shift+Tab` on the canvas          | Select the next / previous element |
+| `Ctrl/Cmd+A`                               | Select all                         |
+| `Shift`+click                              | Add/remove from selection          |
+| `Escape`                                   | Deselect                           |
+| Arrow keys                                 | Nudge by one device pixel          |
+| `Shift` + arrows                           | Nudge by ten                       |
+| `Ctrl/Cmd+]` / `Ctrl/Cmd+[`                | Bring forward / send back          |
+| Hold `Alt` while dragging                  | Suspend snapping                   |
+| Hold `Shift` while rotating                | Rotate freely, without 15° steps   |
+| `Alt+↑` / `Alt+↓` on a saved label         | Reorder the label list             |
+| `V`                                        | Select/move tool                   |
+| `T`                                        | Add text                           |
+| `R` / `O`                                  | Rectangle / ellipse                |
+| `L` / `A`                                  | Line / arrow                       |
+| `P`                                        | Freehand pen                       |
+| Right- or middle-drag                      | Pan the view                       |
+| `?`                                        | Show these shortcuts               |
 
 ## Self-hosting
 

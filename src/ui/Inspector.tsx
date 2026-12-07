@@ -76,6 +76,11 @@ export function Inspector({ element, unit, dpi, variables, dispatch }: Props) {
           />
         </label>
       </div>
+      {/* The scroll and Enter gestures have no other on-screen trace. */}
+      <p className="hint">
+        Tip: scroll over the selected text to resize it; double-click it, or press Enter, to type on
+        the label.
+      </p>
 
       <label className="field">
         <span>Font</span>
