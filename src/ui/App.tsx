@@ -7,12 +7,7 @@ import {
   isTextElement,
   type LabelDocument,
 } from "../core/document.ts";
-import {
-  LABEL_SIZES,
-  resolveGeometry,
-  supportsOrientation,
-  type LabelSizeId,
-} from "../core/label.ts";
+import { LABEL_SIZES, resolveGeometry, type LabelSizeId } from "../core/label.ts";
 import { getTransport, printAll } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createDocument, nextId } from "../editor/operations.ts";
@@ -57,6 +52,7 @@ import { useStatus } from "./status.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
+import { OrientationToggle } from "./OrientationToggle.tsx";
 import { placeAt, placeFree } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
@@ -496,20 +492,10 @@ export function App() {
             ))}
           </select>
 
-          {supportsOrientation(doc.sizeId) && (
-            <button
-              type="button"
-              onClick={() =>
-                dispatch({
-                  type: "setOrientation",
-                  orientation: doc.orientation === "portrait" ? "landscape" : "portrait",
-                })
-              }
-              title="Rotate the whole label, taking its contents with it"
-            >
-              Rotate canvas ({doc.orientation})
-            </button>
-          )}
+          <OrientationToggle
+            doc={doc}
+            onChange={(orientation) => dispatch({ type: "setOrientation", orientation })}
+          />
         </div>
 
         <div className="group tools">

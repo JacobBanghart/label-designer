@@ -979,3 +979,24 @@ input[type="number"] {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* ---- orientation toggle (toolbar) ---- */
+
+.toolbar .orientation-toggle {
+  gap: 0;
+}
+
+.toolbar .orientation-toggle button {
+  font-size: 13px;
+  padding: 5px 10px;
+  min-width: 52px;
+}
+
+.toolbar .orientation-toggle button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.toolbar .orientation-toggle button:last-child {
+  border-radius: 0 6px 6px 0;
+  margin-left: -1px;
+}
