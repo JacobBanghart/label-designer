@@ -2,8 +2,10 @@
  * The header's "Labels" menu: switch to another label, or make a new one,
  * without leaving whatever the sidebar is showing.
  *
- * The full list -- filter, reorder, delete, recently deleted -- is the
- * sidebar's Labels tab; this is the quick way to the labels you use most.
+ * The split: this menu is the quick switcher -- each label with its 1-bit
+ * thumbnail and when it last changed, as in the list -- and managing labels
+ * (filter, reorder, delete, recently deleted) is the sidebar's Labels tab,
+ * which "Manage labels…" opens.
  * Hidden on phone widths, where the toolbar has no room and the Labels tab is
  * always on screen under the canvas.
  */
@@ -11,7 +13,15 @@
 import type { LabelDocument } from "../core/document.ts";
 import type { Library } from "../storage/library.ts";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
-import { elementCount, sizeDescription, switcherEntries, UNTITLED } from "./libraryModel.ts";
+import { LibraryThumb } from "./LibraryThumb.tsx";
+import {
+  elementCount,
+  relativeTime,
+  sizeDescription,
+  switcherEntries,
+  UNTITLED,
+} from "./libraryModel.ts";
+import { thumbKey } from "./thumbnails.ts";
 
 interface Props {
   library: Library;
@@ -28,7 +38,7 @@ export function LabelSwitcher(props: Props) {
     <div className="label-switcher">
       <ExportMenu
         label="Labels"
-        ariaLabel="Labels: switch, new or duplicate"
+        ariaLabel="Labels: switch, new, duplicate or manage"
         actions={labelSwitcherActions(props)}
       />
     </div>
@@ -51,10 +61,19 @@ export function labelSwitcherActions({
   const total = Object.keys(library).length;
 
   return [
-    ...entries.map(({ doc }) => ({
+    ...entries.map(({ doc, updatedAt }) => ({
       id: `open-${doc.id}`,
       label: doc.name || UNTITLED,
-      hint: `${doc.id === live.id ? "Open now · " : ""}${sizeDescription(doc)} · ${elementCount(doc)}`,
+      // The same line as the Labels tab's row, and the same cached thumbnail.
+      hint: [
+        doc.id === live.id ? "Open now" : null,
+        sizeDescription(doc),
+        elementCount(doc),
+        updatedAt > 0 ? relativeTime(updatedAt) : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      icon: <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />,
       run: () => onOpen(doc),
     })),
     { id: "new", label: "New label", hint: "Blank, at this size", run: onNew },
@@ -66,8 +85,8 @@ export function labelSwitcherActions({
     },
     {
       id: "all",
-      label: total > entries.length ? `All ${total} labels…` : "All labels…",
-      hint: "Filter, reorder, delete, recently deleted",
+      label: total > entries.length ? `Manage all ${total} labels…` : "Manage labels…",
+      hint: "Reorder, delete and recently deleted, in the Labels tab",
       run: onShowAll,
     },
   ];
