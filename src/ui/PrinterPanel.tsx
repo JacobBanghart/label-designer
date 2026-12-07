@@ -20,6 +20,9 @@ import {
 import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
 import type { ToastOptions } from "./Toast.tsx";
 
+const SETUP_GUIDE_URL =
+  "https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md";
+
 interface Props {
   onConnectedChange: (connected: boolean) => void;
   /** Print through the system dialog even though a USB printer is paired. */
@@ -41,7 +44,13 @@ export function PrinterPanel({
   const [testing, setTesting] = useState(false);
   const [device, setDevice] = useState<USBDevice | null>(null);
   const [settings, setSettings] = useState<TsplSettings>(() => loadTsplSettings());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  // Whether the error is one the setup guide helps with (a failed connect).
+  const [errorGuide, setErrorGuide] = useState(false);
+  const setError = (text: string | null) => {
+    setErrorText(text);
+    setErrorGuide(false);
+  };
 
   useEffect(() => {
     void getGrantedDevice().then((found) => {
@@ -82,11 +91,7 @@ export function PrinterPanel({
         <p className="hint">
           Print without the system dialog. Needs the printer detached from the OS driver first
           &mdash; see the{" "}
-          <a
-            href="https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
             direct USB setup guide
           </a>
           .
@@ -97,10 +102,15 @@ export function PrinterPanel({
         type="button"
         onClick={async () => {
           setError(null);
-          const picked = await requestDevice();
-          if (picked) {
-            setDevice(picked);
-            onConnectedChange(true);
+          try {
+            const picked = await requestDevice();
+            if (picked) {
+              setDevice(picked);
+              onConnectedChange(true);
+            }
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err));
+            setErrorGuide(true);
           }
         }}
       >
@@ -127,7 +137,19 @@ export function PrinterPanel({
         </button>
       )}
 
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+          {errorGuide && (
+            <>
+              {" "}
+              <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
+                Setup guide
+              </a>
+            </>
+          )}
+        </p>
+      )}
 
       {device && (
         <>

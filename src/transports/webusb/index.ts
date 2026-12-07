@@ -92,8 +92,38 @@ export function watchGrantedDevice(onChange: (connected: boolean) => void): () =
 }
 
 /**
+ * What to tell the user when the printer chooser fails, or null when it did
+ * not really fail: the user closed it without picking (Chrome's NotFoundError,
+ * "No device selected.").
+ *
+ * Every failure used to be treated as that, so a blocked permission or a
+ * printer held by another program looked like nothing happening at all.
+ */
+export function requestDeviceError(err: unknown): string | null {
+  const name = err instanceof DOMException || err instanceof Error ? err.name : "";
+  const message = err instanceof Error ? err.message : String(err);
+  if (name === "NotFoundError") {
+    if (!message || /no device selected/i.test(message)) return null;
+    return "No compatible printer found. Check it is plugged in, switched on and set to label (TSPL) mode, then try again.";
+  }
+  if (name === "SecurityError" || name === "NotAllowedError") {
+    return "The browser blocked USB access for this page. Allow USB devices for this site in the browser's site settings, then try again.";
+  }
+  if (
+    name === "InvalidStateError" ||
+    name === "NetworkError" ||
+    /in use|busy|claim/i.test(message)
+  ) {
+    return "The printer is in use by another program or the operating system's driver. Close it or detach the driver, then try again.";
+  }
+  return `Could not connect to the printer: ${message}`;
+}
+
+/**
  * Prompt the user to pick a printer.
  *
+ * Resolves to null when the user closes the chooser without picking; any
+ * other failure throws, with a message for the user (requestDeviceError).
  * Must be called from a user gesture -- browsers refuse the chooser otherwise.
  */
 export async function requestDevice(): Promise<USBDevice | null> {
@@ -102,9 +132,10 @@ export async function requestDevice(): Promise<USBDevice | null> {
     return await navigator.usb.requestDevice({
       filters: [{ classCode: USB_CLASS_PRINTER }],
     });
-  } catch {
-    // The user dismissed the chooser; not an error worth reporting.
-    return null;
+  } catch (err) {
+    const message = requestDeviceError(err);
+    if (message === null) return null;
+    throw new Error(message, { cause: err });
   }
 }
 
