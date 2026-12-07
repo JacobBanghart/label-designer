@@ -934,3 +934,12 @@ input[type="number"] {
   border-color: #fecdca;
   color: #b42318;
 }
+
+/* ---- bound (read-only) inspector values ---- */
+
+.field input[readonly],
+.field textarea[readonly] {
+  background: #f4f5f7;
+  border-style: dashed;
+  cursor: default;
+}

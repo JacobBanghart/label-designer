@@ -159,6 +159,10 @@ export function App() {
   const record = dataset.records[recordIndex];
   const resolvedDoc = useMemo(() => (record ? resolveDocument(doc, record) : doc), [doc, record]);
   const recordIndexSafe = Math.min(recordIndex, Math.max(0, dataset.records.length - 1));
+  // What a bound field in the inspector shows: the previewed record's value.
+  const preview = record
+    ? { record, index: recordIndex, count: dataset.records.length }
+    : undefined;
 
   /*
    * Single-key tool switching, the way every drawing app works.
@@ -852,6 +856,7 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     variables={dataset.names}
+                    preview={preview}
                     dispatch={dispatch}
                   />
                 ) : selected && isShapeElement(selected) ? (
@@ -874,6 +879,7 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     variables={dataset.names}
+                    preview={preview}
                     dispatch={dispatch}
                   />
                 ) : (
