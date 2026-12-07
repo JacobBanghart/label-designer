@@ -57,6 +57,7 @@ import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
 import { useCanvasKeyboard } from "./useCanvasKeyboard.ts";
+import { useClipboardShortcuts } from "./useClipboardShortcuts.ts";
 import { tablistKeyDown } from "./tabKeys.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer"] as const;
@@ -128,6 +129,7 @@ export function App() {
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sidebarTab, setSidebarTab] = useState<"design" | "data" | "printer">("design");
+  useClipboardShortcuts({ selectedElements, dispatch });
   const startEditing = useCallback(
     (id: string) => {
       dispatch({ type: "beginGesture" });

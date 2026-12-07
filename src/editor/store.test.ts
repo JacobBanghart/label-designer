@@ -147,3 +147,42 @@ describe("gestures", () => {
     expect(after.history).toBe(state.history);
   });
 });
+
+describe("clipboard, arrange and templates", () => {
+  it("pastes copies as one undo step, offset from their originals and selected", () => {
+    const start = threeSelected();
+    const originals = start.history.present.elements;
+    const pasted = run(start, { type: "paste", elements: originals });
+    const elements = pasted.history.present.elements;
+
+    expect(elements).toHaveLength(6);
+    expect(pasted.selectedIds).toEqual(elements.slice(3).map((el) => el.id));
+    expect(elements[3]!.x).toBe(originals[0]!.x + 16);
+    expect(run(pasted, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+
+  it("cut is a removal, and pastes back where it was", () => {
+    const start = threeSelected();
+    const [first] = start.history.present.elements;
+    const cut = run(start, { type: "remove", ids: [first!.id] });
+    const pasted = run(cut, { type: "paste", elements: [first!] });
+    expect(pasted.history.present.elements.at(-1)).toMatchObject({ x: first!.x, y: first!.y });
+  });
+
+  it("reorders a whole selection as one undo step", () => {
+    const start = threeSelected();
+    const [a, b] = start.history.present.elements;
+    const moved = run(start, { type: "reorderMany", ids: [a!.id, b!.id], direction: "forward" });
+    expect(moved.history.present.elements.map((el) => el.id).slice(1)).toEqual([a!.id, b!.id]);
+    expect(run(moved, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+
+  it("replaces the document as an undoable step, clearing the selection", () => {
+    const start = threeSelected();
+    const next = { ...createDocument("2x1"), id: start.history.present.id };
+    const replaced = run(start, { type: "replace", doc: next });
+    expect(replaced.history.present).toBe(next);
+    expect(replaced.selectedIds).toEqual([]);
+    expect(run(replaced, { type: "undo" }).history.present).toBe(start.history.present);
+  });
+});

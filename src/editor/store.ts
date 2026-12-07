@@ -35,6 +35,8 @@ import {
 } from "./operations.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
 import { clampIntoBounds } from "./bounds.ts";
+import { reorderElements } from "./arrange.ts";
+import { placePaste } from "./clipboard.ts";
 
 export interface EditorState {
   history: History<LabelDocument>;
@@ -69,6 +71,12 @@ export type EditorAction =
   // one per element.
   | { type: "duplicate"; ids: readonly string[] }
   | { type: "nudge"; ids: readonly string[]; dx: number; dy: number }
+  // Pasted elements are placed against the present document, so the offset
+  // that keeps them off their originals is decided where the document is.
+  | { type: "paste"; elements: readonly Element[] }
+  | { type: "reorderMany"; ids: readonly string[]; direction: "forward" | "backward" }
+  // Swap in a whole new design (a template) as one undoable step, unlike load.
+  | { type: "replace"; doc: LabelDocument }
   | { type: "beginGesture" }
   | { type: "undo" }
   | { type: "redo" };
@@ -215,6 +223,24 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       if (next === doc) return state;
       return { ...state, history: push(state.history, next) };
     }
+
+    case "paste": {
+      if (action.elements.length === 0) return state;
+      const copies = placePaste(doc, action.elements);
+      return {
+        history: push(state.history, copies.reduce(addElement, doc)),
+        selectedIds: copies.map((copy) => copy.id),
+      };
+    }
+
+    case "reorderMany":
+      return {
+        ...state,
+        history: push(state.history, reorderElements(doc, action.ids, action.direction)),
+      };
+
+    case "replace":
+      return { history: push(state.history, action.doc), selectedIds: [] };
 
     /*
      * Marks the start of a gesture: its first transient update opens a new undo
