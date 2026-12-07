@@ -33,6 +33,7 @@ import {
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
+import { placeFree } from "./placement.ts";
 import { alignElements, distributeElements, type AlignEdge, type DistributeAxis } from "./align.ts";
 import { clampIntoBounds } from "./bounds.ts";
 
@@ -92,7 +93,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return { history: createHistory(action.doc), selectedIds: [] };
 
     case "addText": {
-      const element = createTextElement(doc);
+      const element = placeFree(doc, createTextElement(doc));
       return {
         history: push(state.history, addElement(doc, element)),
         selectedIds: [element.id],
@@ -100,7 +101,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "addShape": {
-      const element = createShapeElement(doc, action.kind);
+      const element = placeFree(doc, createShapeElement(doc, action.kind));
       return {
         history: push(state.history, addElement(doc, element)),
         selectedIds: [element.id],

@@ -22,7 +22,7 @@ import type { BarcodeElement } from "../core/document.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
-import { BindingField } from "./BindingField.tsx";
+import { BindingField, boundValue, type PreviewRecord } from "./BindingField.tsx";
 
 interface Props {
   element: BarcodeElement;
@@ -30,6 +30,8 @@ interface Props {
   dpi: number;
   /** Variable names available to bind to. */
   variables: readonly string[];
+  /** The record the canvas is previewing, if any. */
+  preview?: PreviewRecord;
   dispatch: (action: EditorAction) => void;
 }
 
@@ -40,12 +42,16 @@ const ECC_LEVELS: { value: QrEcc; label: string }[] = [
   { value: "H", label: "H - 30%" },
 ];
 
-export function BarcodeInspector({ element, unit, dpi, variables, dispatch }: Props) {
+export function BarcodeInspector({ element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<BarcodeElement>) =>
     dispatch({ type: "update", id: element.id, patch });
 
+  // Checked against what will print: the previewed record's value when bound.
+  const value = element.binding
+    ? boundValue(element.binding, element.value, preview).text
+    : element.value;
   const result = layoutBarcode(
-    { symbology: element.symbology, value: element.value, ecc: element.ecc },
+    { symbology: element.symbology, value, ecc: element.ecc },
     { widthPx: element.widthPx, heightPx: element.heightPx },
   );
 
@@ -69,6 +75,7 @@ export function BarcodeInspector({ element, unit, dpi, variables, dispatch }: Pr
 
       <BindingField
         variables={variables}
+        preview={preview}
         binding={element.binding}
         onChange={(binding) => update({ binding })}
         valueLabel="Value"
@@ -105,15 +112,24 @@ export function BarcodeInspector({ element, unit, dpi, variables, dispatch }: Pr
       )}
 
       {result.ok ? (
-        <p className="hint">
-          {result.layout.moduleSizePx} px per module.
-          {result.layout.moduleSizePx < 2 && " Enlarge the box if it scans poorly."}
+        <p className={result.layout.moduleSizePx < 2 ? "warning" : "hint"}>
+          {densityHint(result.layout.moduleSizePx, element.symbology === "qr", dpi)}
         </p>
       ) : (
         <p className="warning">Will not print: {result.error}</p>
       )}
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
+
+      <label className="field">
+        <span>Rotation</span>
+        <input
+          type="number"
+          step={15}
+          value={element.rotation}
+          onChange={(event) => update({ rotation: Number(event.target.value) || 0 })}
+        />
+      </label>
 
       <div className="field-row">
         <button
@@ -139,4 +155,16 @@ export function BarcodeInspector({ element, unit, dpi, variables, dispatch }: Pr
       </button>
     </div>
   );
+}
+
+/**
+ * How scannable the code is, in words. "2 px per module" meant nothing to
+ * anyone who does not already know what a module is.
+ */
+export function densityHint(moduleSizePx: number, square: boolean, dpi: number): string {
+  const unit = square ? "square" : "bar";
+  const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"}`;
+  return moduleSizePx < 2
+    ? `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`
+    : `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
 }
