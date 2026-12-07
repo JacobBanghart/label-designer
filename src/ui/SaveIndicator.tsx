@@ -7,9 +7,18 @@
  * makes Ctrl+S save now and say so -- never the browser's "save page" dialog.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import { placeMenu } from "./menuPlacement.ts";
 
 export type SaveState = "saved" | "saving" | "error";
 
@@ -81,17 +90,99 @@ const TEXT: Record<SaveState, string> = {
   error: "Not saved",
 };
 
-export function SaveIndicator({ state, flashing }: Pick<SaveStatus, "state" | "flashing">) {
+/**
+ * What "Saved locally" means, in the popover its button opens. "Locally" was
+ * vague: the work is in this browser and nowhere else, which matters the day
+ * someone clears site data or moves to another computer.
+ */
+export function saveHelp(state: SaveState): { title: string; body: string } {
+  if (state === "error") {
+    return {
+      title: "Not saved",
+      body: "This label could not be saved in this browser. See the message below the label. Export JSON to keep a copy now.",
+    };
+  }
+  return {
+    title: "Saved in this browser only",
+    body: "Labels save automatically, in this browser on this device. Export JSON to back up this label or move it to another device; Import opens it again.",
+  };
+}
+
+interface Props extends Pick<SaveStatus, "state" | "flashing"> {
+  /** Download the open label as a .json design file. */
+  onExportJson: () => void;
+}
+
+export function SaveIndicator({ state, flashing, onExportJson }: Props) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<CSSProperties | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const help = saveHelp(state);
+
+  // Placed like a menu, clamped to the screen (see menuPlacement.ts).
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+    const place = () => {
+      const button = buttonRef.current;
+      const panel = panelRef.current;
+      if (!button || !panel) return;
+      const placed = placeMenu(
+        button.getBoundingClientRect(),
+        { width: panel.offsetWidth, height: panel.scrollHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      );
+      setPosition({ position: "fixed", left: placed.left, top: placed.top });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
   return (
-    <span
+    <div
+      ref={ref}
       className={`save-indicator ${state}${flashing ? " flash" : ""}`}
-      title={
-        state === "error"
-          ? "This label could not be saved. See the message below the label."
-          : "Labels save automatically in this browser. Ctrl+S saves now."
-      }
+      onKeyDown={(event) => {
+        if (!open) return;
+        // Kept from the editor's shortcuts, which would deselect on Escape.
+        if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+      }}
     >
-      {flashing ? "Saved" : TEXT[state]}
+      <button
+        ref={buttonRef}
+        type="button"
+        className="save-indicator-button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        title={`${help.title}. Export JSON to back up or move to another device.`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {flashing ? "Saved" : TEXT[state]}
+      </button>
       {/*
         Only the moments worth hearing are announced: a Ctrl+S confirmation and
         a failure. "Saving..." on every keystroke would drown everything else.
@@ -99,6 +190,37 @@ export function SaveIndicator({ state, flashing }: Pick<SaveStatus, "state" | "f
       <span className="visually-hidden" role="status">
         {flashing ? "Saved" : state === "error" ? "Not saved" : ""}
       </span>
-    </span>
+      {open && (
+        <div
+          ref={panelRef}
+          className="save-help"
+          role="dialog"
+          aria-labelledby={titleId}
+          style={position ?? { visibility: "hidden" }}
+        >
+          <div className="print-tips-head">
+            <h2 id={titleId}>{help.title}</h2>
+            <button type="button" aria-label="Close" onClick={close}>
+              ×
+            </button>
+          </div>
+          <p>{help.body}</p>
+          <div className="save-help-actions">
+            <button
+              type="button"
+              onClick={() => {
+                onExportJson();
+                close();
+              }}
+            >
+              Export JSON
+            </button>
+            <span className="hint">
+              <kbd>Ctrl</kbd>+<kbd>S</kbd> saves now.
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

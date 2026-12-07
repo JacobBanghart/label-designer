@@ -2907,3 +2907,61 @@ dialog.more-sheet::backdrop {
   text-decoration: underline;
   font: inherit;
 }
+
+/* The Labels menu: each label with its thumbnail, as in the Labels tab. */
+.menu-items button.has-icon {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  text-align: left;
+}
+
+/* "Saved locally" is a button: what it means, and Export JSON to keep a copy. */
+.save-indicator-button {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.save-indicator-button:hover {
+  color: var(--text);
+}
+
+.save-help {
+  z-index: 20;
+  width: min(300px, calc(100vw - 16px));
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.16);
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+  white-space: normal;
+}
+
+.save-help p {
+  margin: 4px 0 10px;
+}
+
+.save-help-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

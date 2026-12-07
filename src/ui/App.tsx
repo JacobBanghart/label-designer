@@ -934,7 +934,11 @@ export function App() {
         />
         <DocNameField name={doc.name} dispatch={dispatch} selectRequest={nameRequest} />
         <PhoneTitle name={doc.name} onOpen={() => setMoreOpen("name")} />
-        <SaveIndicator state={saveStatus.state} flashing={saveStatus.flashing} />
+        <SaveIndicator
+          state={saveStatus.state}
+          flashing={saveStatus.flashing}
+          onExportJson={() => exportJson(doc)}
+        />
 
         <div className="group history">
           <button
