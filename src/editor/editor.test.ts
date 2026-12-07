@@ -245,6 +245,21 @@ describe("operations", () => {
       expect(after.widthPx / after.heightPx).toBeCloseTo(full.widthPx / full.heightPx, 1);
     });
 
+    it("scales corner radii and arrowheads, and keeps a fill-only shape unstroked", () => {
+      const doc = createDocument("4x6", "portrait");
+      const box = {
+        ...boxElementFromDrag(doc, "rect", [0, 0, 600, 600])!,
+        strokeWidthPx: 0,
+        filled: true,
+        cornerRadiusPx: 60,
+      };
+      const after = setLabelSize(addElement(doc, box), "2x1").elements[0] as ShapeElement & {
+        cornerRadiusPx: number;
+      };
+      expect(after.strokeWidthPx).toBe(0);
+      expect(after.cornerRadiusPx).toBe(Math.round(60 * (after.widthPx / 600)));
+    });
+
     it("keeps text fitting: the box shrinks with the type", () => {
       const doc = createDocument("4x6", "portrait");
       const el = { ...createTextElement(doc), fontSizePx: 120, widthPx: 600, heightPx: 288 };

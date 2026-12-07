@@ -355,7 +355,18 @@ export function scaleElementsToFit(
       return { ...scaled, fontSizePx: Math.max(8, Math.round(el.fontSizePx * scale)) };
     }
     if (isShapeElement(el)) {
-      return { ...scaled, strokeWidthPx: Math.max(1, Math.round(el.strokeWidthPx * scale)) };
+      // A visible stroke never rounds away to nothing; no stroke stays none.
+      const strokeWidthPx =
+        el.strokeWidthPx > 0 ? Math.max(1, Math.round(el.strokeWidthPx * scale)) : 0;
+      const stroke = { strokeWidthPx };
+      // Corner radii and arrowheads are lengths on the shape: they scale too.
+      if (el.kind === "rect") {
+        return { ...scaled, ...stroke, cornerRadiusPx: Math.round(el.cornerRadiusPx * scale) };
+      }
+      if (el.kind === "arrow" || el.kind === "line" || el.kind === "freehand") {
+        return { ...scaled, ...stroke, arrowHeadPx: Math.round(el.arrowHeadPx * scale) };
+      }
+      return { ...scaled, ...stroke };
     }
     return scaled;
   });
