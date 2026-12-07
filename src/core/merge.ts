@@ -21,6 +21,7 @@ import {
   type LabelDocument,
 } from "./document.ts";
 import { layoutBarcode } from "./barcode/index.ts";
+import { layoutText, type TextMeasureContext } from "./textLayout.ts";
 
 /** One row of merge data. Keys are variable names. */
 export type MergeRecord = Readonly<Record<string, string>>;
@@ -133,6 +134,48 @@ export function validateDataset(doc: LabelDocument, dataset: Dataset): RecordPro
       const value = el.binding ? (lookup(record, el.binding) ?? el.value) : el.value;
       const error = barcodeError(el, value);
       if (error) problems.push({ row, elementId: el.id, message: error });
+    }
+  });
+  return problems;
+}
+
+/**
+ * Records that will print, but probably not as intended -- warnings, not
+ * errors, so they never block a run the way validateDataset's problems do.
+ *
+ *   - A bound text field that is empty: a blank name prints a blank badge.
+ *   - Bound text that does not fit its box: the label prints it cut off
+ *     (see the overflow policy in core/textLayout.ts), even though the record
+ *     previewed while designing fitted.
+ *
+ * Kept apart from validateDataset because the two mean different things to a
+ * run -- refuse versus ask -- and because measuring text needs a 2D context,
+ * which core does not own. Without `measure` only empty fields are checked.
+ * Variables the record does not carry at all are left to missingNames: the
+ * element keeps its own text then, so it is not blank.
+ */
+export function datasetWarnings(
+  doc: LabelDocument,
+  dataset: Dataset,
+  measure?: TextMeasureContext | null,
+): RecordProblem[] {
+  const texts = doc.elements.filter(isTextElement).filter((el) => el.binding);
+  if (texts.length === 0) return [];
+
+  const problems: RecordProblem[] = [];
+  dataset.records.forEach((record, row) => {
+    for (const el of texts) {
+      const value = lookup(record, el.binding!);
+      if (value === undefined) continue;
+      if (value.trim() === "") {
+        problems.push({ row, elementId: el.id, message: `“${el.binding}” is empty` });
+      } else if (measure && layoutText(measure, { ...el, text: value }).overflow) {
+        problems.push({
+          row,
+          elementId: el.id,
+          message: `“${el.binding}” doesn’t fit its box and will be cut off`,
+        });
+      }
     }
   });
   return problems;

@@ -12,13 +12,15 @@
  * Enter should not be the thing that answers yes.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 import { Modal } from "./Modal.tsx";
 
 export interface ConfirmOptions {
   title: string;
   detail?: string;
+  /** Extra content under the detail, such as a list of warnings. */
+  body?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
 }
@@ -71,6 +73,7 @@ export function ConfirmDialog({ pending, answer }: Pick<ConfirmController, "pend
       <div className="confirm-dialog-inner">
         <h2 id="confirm-title">{pending.title}</h2>
         {pending.detail && <p id="confirm-detail">{pending.detail}</p>}
+        {pending.body}
         <div className="confirm-dialog-actions">
           <button type="button" onClick={() => answer(false)}>
             {pending.cancelLabel ?? "Cancel"}

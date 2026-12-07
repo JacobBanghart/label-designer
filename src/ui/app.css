@@ -1805,3 +1805,17 @@ dialog.modal:not([open]) {
 .text-fit .hint {
   margin: 0;
 }
+
+.record-warnings {
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.record-warnings ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.record-warnings li + li {
+  margin-top: 4px;
+}

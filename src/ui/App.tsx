@@ -58,6 +58,7 @@ import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
+import { RecordWarnings, recordWarnings } from "./RecordWarnings.tsx";
 import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
@@ -640,6 +641,27 @@ export function App() {
         setSidebarTab("data");
         return;
       }
+      // Blank or cut-off bound text prints, but is asked about first.
+      const warnings = merging ? recordWarnings(doc, { ...dataset, records }) : [];
+      const warningList = warnings.length > 0 && (
+        <RecordWarnings
+          problems={warnings}
+          total={records.length}
+          onJumpToRow={(row) => {
+            confirm.answer(false);
+            setRecordIndex(only === "current" ? recordIndexSafe : row);
+            setSidebarTab("data");
+          }}
+        />
+      );
+      if (records.length === 1 && warningList) {
+        const ok = await confirm.ask({
+          title: "Print this record?",
+          body: warningList,
+          confirmLabel: "Print anyway",
+        });
+        if (!ok) return;
+      }
       // A run cannot be taken back once it is on the roll: say how many first.
       // "Print this record only" is one label, so it does not ask.
       if (records.length > 1) {
@@ -650,7 +672,8 @@ export function App() {
             copies > 1
               ? `${records.length} records, ${copies} copies of each.`
               : `One for each of the ${records.length} records in the Data tab.`,
-          confirmLabel: `Print ${total}`,
+          body: warningList || undefined,
+          confirmLabel: warningList ? `Print ${total} anyway` : `Print ${total}`,
         });
         if (!ok) return;
       }
@@ -689,6 +712,7 @@ export function App() {
       showStatus,
       preflight.check,
       confirm.ask,
+      confirm.answer,
     ],
   );
 

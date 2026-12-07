@@ -5,6 +5,8 @@
  * dialog carries every state a run can be in: choosing how PNGs are named,
  * rendering (with progress and Cancel), and refused because some records would
  * not print -- listing them with the same jump-to-row links the Data tab uses.
+ * Records that will print but probably not as meant (a blank or cut-off bound
+ * field) are listed the same way before the run, as a warning, not a refusal.
  */
 
 import { useRef, useState, type ReactNode } from "react";
@@ -23,10 +25,12 @@ import {
 } from "../editor/mergeExport.ts";
 import type { ExportAction } from "./ExportMenu.tsx";
 import { Modal } from "./Modal.tsx";
+import { RecordWarnings, recordWarnings } from "./RecordWarnings.tsx";
 
 type DialogState =
   | { kind: "closed" }
-  | { kind: "options" }
+  | { kind: "options"; warnings: RecordProblem[] }
+  | { kind: "warnings"; warnings: RecordProblem[] }
   | { kind: "running"; format: MergeExportFormat; progress: MergeExportProgress }
   | { kind: "blocked"; problems: RecordProblem[]; total: number };
 
@@ -94,6 +98,11 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
     setState({ kind: "closed" });
   }
 
+  function jump(row: number) {
+    close();
+    onJumpToRow(row);
+  }
+
   const actions: ExportAction[] =
     count === 0
       ? []
@@ -105,13 +114,18 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
               boundNames(doc).length > 0
                 ? "One page per record"
                 : "Nothing is bound to data yet, so every page is the same",
-            run: () => run("pdf"),
+            run: () => {
+              // Blank or cut-off bound text exports, but is asked about first.
+              const warnings = recordWarnings(doc, dataset);
+              if (warnings.length > 0) setState({ kind: "warnings", warnings });
+              else void run("pdf");
+            },
           },
           {
             id: "png-run",
             label: `PNGs (${recordCountLabel(count)}, .zip)`,
             hint: "1-bit, one file per record",
-            run: () => setState({ kind: "options" }),
+            run: () => setState({ kind: "options", warnings: recordWarnings(doc, dataset) }),
           },
         ];
 
@@ -146,15 +160,31 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
                 fileStem(doc),
               ).join(", ")}
             </p>
+            <RecordWarnings problems={state.warnings} total={count} onJumpToRow={jump} />
             <div className="run-dialog-actions">
               <button type="button" onClick={close}>
                 Cancel
               </button>
               <button type="submit" className="primary">
-                Export .zip
+                {state.warnings.length > 0 ? "Export .zip anyway" : "Export .zip"}
               </button>
             </div>
           </form>
+        )}
+
+        {state.kind === "warnings" && (
+          <>
+            <h2 id="merge-export-title">Export {count} labels as PDF?</h2>
+            <RecordWarnings problems={state.warnings} total={count} onJumpToRow={jump} />
+            <div className="run-dialog-actions">
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+              <button type="button" className="primary" onClick={() => void run("pdf")}>
+                Export PDF anyway
+              </button>
+            </div>
+          </>
         )}
 
         {state.kind === "running" && (
