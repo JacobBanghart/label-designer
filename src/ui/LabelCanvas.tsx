@@ -20,7 +20,7 @@ import {
   type Element,
   type LabelDocument,
 } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
@@ -151,7 +151,9 @@ export function LabelCanvas({
   onViewChange,
 }: Props) {
   const coarse = useCoarsePointer();
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
+  /** The label is not its whole bounding box: round, or with rounded corners. */
+  const diecut = geometry.shape === "round" || geometry.cornerRadiusPx > 0;
   const transformerRef = useRef<Konva.Transformer>(null);
   const layerRef = useRef<Konva.Layer>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -667,13 +669,24 @@ export function LabelCanvas({
             y={0}
             width={geometry.widthPx}
             height={geometry.heightPx}
-            fill={geometry.shape === "round" ? "#eceef2" : "#ffffff"}
+            fill={diecut ? "#eceef2" : "#ffffff"}
             shadowColor="#000000"
             shadowOpacity={0.25}
             shadowBlur={6 / scale}
             shadowOffsetY={1 / scale}
             listening={false}
           />
+          {geometry.shape === "rect" && geometry.cornerRadiusPx > 0 && (
+            <Rect
+              x={0}
+              y={0}
+              width={geometry.widthPx}
+              height={geometry.heightPx}
+              cornerRadius={geometry.cornerRadiusPx}
+              fill="#ffffff"
+              listening={false}
+            />
+          )}
           {geometry.shape === "round" && (
             <Ellipse
               x={geometry.widthPx / 2}
@@ -706,7 +719,15 @@ export function LabelCanvas({
                     );
                     ctx.closePath();
                   }
-                : undefined
+                : diecut
+                  ? (ctx) =>
+                      roundedLabelPath(
+                        ctx,
+                        geometry.widthPx,
+                        geometry.heightPx,
+                        geometry.cornerRadiusPx,
+                      )
+                  : undefined
             }
           >
             {doc.elements.map((element) => (
@@ -1033,4 +1054,23 @@ function renderContent(element: Element) {
   if (isBarcodeElement(element)) return <BarcodeNode element={element} />;
 
   return null;
+}
+
+/**
+ * The die-cut outline of a rectangular label with rounded corners, built from
+ * the same quadratic corners as the rasterizer's clip so the editor hides
+ * exactly what the print will lose.
+ */
+function roundedLabelPath(ctx: Konva.Context, width: number, height: number, radius: number) {
+  ctx.beginPath();
+  ctx.moveTo(radius, 0);
+  ctx.lineTo(width - radius, 0);
+  ctx.quadraticCurveTo(width, 0, width, radius);
+  ctx.lineTo(width, height - radius);
+  ctx.quadraticCurveTo(width, height, width - radius, height);
+  ctx.lineTo(radius, height);
+  ctx.quadraticCurveTo(0, height, 0, height - radius);
+  ctx.lineTo(0, radius);
+  ctx.quadraticCurveTo(0, 0, radius, 0);
+  ctx.closePath();
 }

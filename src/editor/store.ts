@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useReducer } from "react";
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import type { LabelSizeId, Orientation } from "../core/label.ts";
+import type { CustomLabelSize, LabelSizeId, Orientation } from "../core/label.ts";
 import {
   amend,
   canRedo,
@@ -30,6 +30,8 @@ import {
   renameDocument,
   setLabelSize,
   setOrientation,
+  setCustomLabelSize,
+  setDocumentDpi,
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
@@ -60,6 +62,11 @@ export type EditorAction =
   | { type: "remove"; ids: readonly string[] }
   | { type: "reorder"; id: string; direction: "forward" | "backward" }
   | { type: "setSize"; sizeId: LabelSizeId }
+  /**
+   * Stock and printer resolution together, from the Custom size dialog: one
+   * undo step. `size` is as it appears on screen (width x height now).
+   */
+  | { type: "setStock"; size: CustomLabelSize; dpi: number }
   | { type: "setOrientation"; orientation: Orientation }
   // Transient like `update`: a rename burst (one per keystroke) is one undo
   // step when the field opens it with beginGesture.
@@ -155,6 +162,11 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
 
     case "setSize":
       return { ...state, history: push(state.history, setLabelSize(doc, action.sizeId)) };
+
+    case "setStock": {
+      const next = setCustomLabelSize(setDocumentDpi(doc, action.dpi), action.size);
+      return { ...state, history: push(state.history, next) };
+    }
 
     case "setOrientation":
       return { ...state, history: push(state.history, setOrientation(doc, action.orientation)) };

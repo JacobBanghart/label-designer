@@ -23,8 +23,12 @@ Everything you design lives in your browser.
 
 Currently supported:
 
-- Four label sizes: 4"x6", 2"x1", and 1.08"/1.44" round stock, with artwork
-  clipped to the die-cut so nothing prints onto the backing liner
+- Common label sizes (4"x6", 4"x4", 4"x3", 3"x2", 2.25"x1.25", 2"x1",
+  1.5"x1", 1"x1", 1.08"/1.44" round) plus any custom size in inches or mm,
+  rectangular or round, with optional rounded corners. Artwork is clipped to
+  the die-cut so nothing prints onto the backing liner
+- 203 or 300 DPI per label, to match the printer; switching converts the
+  design so it prints at the same physical size
 - An orientation toggle that swaps width/height (e.g. 4x6 -> 6x4), changing
   the actual output dimensions, not just the editing view
 - Rotatable text elements, with drag/resize/rotate handles and a property
@@ -230,8 +234,8 @@ first. See [docs/direct-usb.md](docs/direct-usb.md).
 **Print dialog** works everywhere and needs no setup, but every layer it passes
 through is a layer that can alter your output.
 
-Output is rendered as a 1-bit raster at 203 DPI (the resolution of common
-desktop thermal printers, e.g. the Rollo). This is real, fixed-resolution
+Output is rendered as a 1-bit raster at the label's DPI: 203 (the resolution
+of common desktop thermal printers, e.g. the Rollo) or 300. This is real, fixed-resolution
 pixel data, not a vector page that gets rasterized at whatever resolution
 the printer driver feels like.
 

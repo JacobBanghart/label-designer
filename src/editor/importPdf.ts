@@ -19,7 +19,7 @@
  */
 
 import type { ImageElement, LabelDocument } from "../core/document.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry } from "../core/label.ts";
 import { nextId } from "./operations.ts";
 import {
   contentBounds,
@@ -208,7 +208,7 @@ export async function readPdfFile(file: File, doc: LabelDocument): Promise<Impor
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const data = new Uint8Array(await file.arrayBuffer());
   return renderPdfForLabel(data, geometry.widthPx, geometry.heightPx, {
     pdfjs: pdfjs as unknown as PdfJs,
@@ -228,7 +228,7 @@ export async function readPdfFile(file: File, doc: LabelDocument): Promise<Impor
  * always a finished label, so it takes the whole label at 1:1 device pixels.
  */
 export function createPdfElement(doc: LabelDocument, imported: ImportedPdf): ImageElement {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   return {
     id: nextId("image"),
     kind: "image",

@@ -9,7 +9,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import { resolveGeometry, type LabelGeometry } from "../core/label.ts";
+import { documentGeometry, type LabelGeometry } from "../core/label.ts";
 import { isOutOfBounds } from "./bounds.ts";
 import { boundingBox, type Box } from "./snapping.ts";
 
@@ -39,7 +39,7 @@ function at<T extends Element>(element: T, x: number, y: number): T {
  * so).
  */
 export function placeFree<T extends Element>(doc: LabelDocument, element: T): T {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   if (isOutOfBounds(element, geometry)) return element;
 
   const others = doc.elements.filter((el) => el.id !== element.id).map((el) => boundingBox(el));
@@ -97,7 +97,7 @@ export function placeAt<T extends Element>(
   element: T,
   point: { x: number; y: number },
 ): T {
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
   const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), Math.max(0, max));
   const wanted = at(
     element,

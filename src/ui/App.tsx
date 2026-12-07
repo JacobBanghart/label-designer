@@ -7,10 +7,10 @@ import {
   isTextElement,
   type LabelDocument,
 } from "../core/document.ts";
-import { LABEL_SIZES, resolveGeometry, type LabelSizeId } from "../core/label.ts";
+import { documentGeometry, formatDimensions } from "../core/label.ts";
 import { getTransport, printAll } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
-import { createDocument, nextId } from "../editor/operations.ts";
+import { createBlankLike, createDocument, nextId } from "../editor/operations.ts";
 import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, validateDataset, type Dataset } from "../core/merge.ts";
@@ -65,6 +65,7 @@ import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
+import { SizePicker } from "./SizePicker.tsx";
 import { DIALOG_SCALE_TIP, printButtonLabel, printedMessage } from "./printMessages.ts";
 import { placeAt, placeFree } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
@@ -141,7 +142,7 @@ export function App() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   // A zoom chosen for one label is wrong for another, or for this one at a new
   // size: a 4x6 opened at a 2x1's 270% overflows the view. Back to Fit.
-  const viewKey = `${doc.id}|${doc.sizeId}|${doc.orientation}`;
+  const viewKey = `${doc.id}|${doc.sizeId}|${doc.orientation}|${doc.dpi}|${JSON.stringify(doc.customSize)}`;
   const viewKeyRef = useRef(viewKey);
   useEffect(() => {
     if (viewKeyRef.current === viewKey) return;
@@ -414,7 +415,7 @@ export function App() {
     return () => window.removeEventListener("paste", onPaste);
   }, [importImages]);
 
-  const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+  const geometry = documentGeometry(doc);
 
   /*
    * Content outside the label is clipped on print with no error and no trace,
@@ -509,10 +510,10 @@ export function App() {
   const handleNew = useCallback(() => {
     if (!flushAutosave()) return;
     createAndOpen({
-      ...createDocument(doc.sizeId, doc.orientation),
+      ...createBlankLike(doc),
       name: nextUntitledName(loadLibrary()),
     });
-  }, [createAndOpen, doc.sizeId, doc.orientation, flushAutosave]);
+  }, [createAndOpen, doc, flushAutosave]);
 
   const handleDuplicate = useCallback(() => {
     if (!flushAutosave()) return;
@@ -734,20 +735,12 @@ export function App() {
         </div>
 
         <div className="group settings">
-          <label htmlFor="size">Size</label>
-          <select
-            id="size"
-            value={doc.sizeId}
-            onChange={(event) =>
-              dispatch({ type: "setSize", sizeId: event.target.value as LabelSizeId })
-            }
-          >
-            {LABEL_SIZES.map((size) => (
-              <option key={size.id} value={size.id}>
-                {size.label}
-              </option>
-            ))}
-          </select>
+          <SizePicker
+            doc={doc}
+            unit={unit}
+            onPreset={(sizeId) => dispatch({ type: "setSize", sizeId })}
+            onStock={(size, dpi) => dispatch({ type: "setStock", size, dpi })}
+          />
 
           <label htmlFor="unit">Units</label>
           <select
@@ -1003,7 +996,7 @@ export function App() {
           }}
         >
           <div className="stage-meta">
-            {geometry.widthIn}&Prime; &times; {geometry.heightIn}&Prime; &middot; {geometry.widthPx}{" "}
+            {formatDimensions(geometry.widthIn, geometry.heightIn)} &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
             {monoView && <> &middot; 1-bit view</>}
           </div>
@@ -1334,7 +1327,7 @@ export function App() {
                     const transport = getTransport("webusb");
                     if (!transport) return "Direct USB transport unavailable.";
                     try {
-                      const alignment = createAlignmentDoc(doc.sizeId, doc.orientation);
+                      const alignment = createAlignmentDoc(doc);
                       const raster = await rasterizeDocument(alignment);
                       const result = await transport.print(raster, { copies: 1 });
                       return result.ok ? null : (result.message ?? "Test print failed.");
@@ -1352,7 +1345,7 @@ export function App() {
                       // covered the artwork being worked on.
                       if (!flushAutosave()) return;
                       const blank = {
-                        ...createDocument(doc.sizeId, doc.orientation),
+                        ...createBlankLike(doc),
                         name: uniqueName(loadLibrary(), "Test pattern"),
                       };
                       const element = createTestPatternElement(blank);

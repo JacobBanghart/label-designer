@@ -11,7 +11,7 @@ import { createCanvas } from "@napi-rs/canvas";
 
 import { assertValidRaster, bytesPerRow, getPixel } from "../core/raster.ts";
 import type { CanvasFactory, CanvasLike } from "../core/canvas.ts";
-import { resolveGeometry } from "../core/label.ts";
+import { documentGeometry, resolveGeometry } from "../core/label.ts";
 import { simicOrderLabel } from "../core/fixtures/index.ts";
 import { DPI } from "../core/units.ts";
 
@@ -80,7 +80,7 @@ describe("thresholdImageData", () => {
 describe("rasterizeDocument", () => {
   it("produces a raster matching the document's resolved label geometry", async () => {
     const doc = simicOrderLabel();
-    const geometry = resolveGeometry(doc.sizeId, doc.orientation, doc.dpi);
+    const geometry = documentGeometry(doc);
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
 
@@ -99,6 +99,27 @@ describe("rasterizeDocument", () => {
     // 4x6 at 203 DPI rotated -> 6in wide, 4in tall.
     expect(raster.widthPx).toBe(resolveGeometry("4x6", "landscape").widthPx);
     expect(raster.heightPx).toBe(resolveGeometry("4x6", "landscape").heightPx);
+  });
+
+  // Added with custom sizes and per-label DPI: the geometry a document
+  // resolves to now includes its customSize and its own dpi, and the raster
+  // must follow both -- never the 203 DPI default.
+  it("renders a custom-size, 300 DPI document at that geometry and DPI", async () => {
+    const doc = {
+      ...simicOrderLabel(),
+      sizeId: "custom" as const,
+      customSize: { shape: "rect" as const, widthIn: 3, heightIn: 2 },
+      dpi: 300,
+      elements: [],
+    };
+
+    const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
+
+    assertValidRaster(raster);
+    expect([raster.widthPx, raster.heightPx]).toEqual([900, 600]);
+    expect(raster.dpi).toBe(300);
+    const geometry = documentGeometry(doc);
+    expect([raster.widthPx, raster.heightPx]).toEqual([geometry.widthPx, geometry.heightPx]);
   });
 
   it("renders text as some black pixels rather than a blank label", async () => {

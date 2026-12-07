@@ -11,18 +11,24 @@ import { useEffect, useRef, useState } from "react";
 import type { LabelDocument } from "../core/document.ts";
 import { sortedEntries, type Library } from "../storage/library.ts";
 import { moveItem } from "./rovingIndex.ts";
-import { getLabelSize, supportsOrientation } from "../core/label.ts";
+import { documentStock, sizeName, supportsOrientation } from "../core/label.ts";
+import { DPI } from "../core/units.ts";
 import { shapeOf } from "./OrientationToggle.tsx";
 
 /**
  * The stock as a person names it -- '2" x 1" wide' -- never the internal id
- * ("round108") the list used to show.
+ * ("round108") the list used to show. Dimensions are as on screen, so a 4x6
+ * turned wide reads 6" x 4" wide.
  */
 export function sizeDescription(
-  doc: Pick<LabelDocument, "sizeId" | "orientation" | "dpi">,
+  doc: Pick<LabelDocument, "sizeId" | "customSize" | "orientation" | "dpi">,
 ): string {
-  const name = getLabelSize(doc.sizeId).label;
-  return supportsOrientation(doc.sizeId) ? `${name} ${shapeOf(doc, doc.orientation)}` : name;
+  const { cornerRadiusIn, ...stock } = documentStock(doc);
+  const name = sizeName(stock, doc.orientation);
+  const parts = [supportsOrientation(stock) ? `${name} ${shapeOf(doc, doc.orientation)}` : name];
+  if (cornerRadiusIn) parts.push("rounded corners");
+  if (doc.dpi !== DPI) parts.push(`${doc.dpi} DPI`);
+  return parts.join(", ");
 }
 
 interface Props {
