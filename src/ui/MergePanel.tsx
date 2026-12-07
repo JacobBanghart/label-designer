@@ -148,6 +148,7 @@ export function MergePanel({
         <input
           type="text"
           placeholder="New variable name"
+          aria-label="New variable name"
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           onKeyDown={(event) => {

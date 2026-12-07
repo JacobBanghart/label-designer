@@ -427,6 +427,7 @@ export function App() {
   return (
     <div className="app">
       <header className="toolbar">
+        <h1 className="visually-hidden">Label Designer</h1>
         <input
           className="doc-name"
           value={doc.name}
@@ -703,6 +704,7 @@ export function App() {
                 )
               }
               title="Zoom out"
+              aria-label="Zoom out"
             >
               &minus;
             </button>
@@ -724,6 +726,7 @@ export function App() {
                 setZoom((prev) => Math.min(8, roundZoom((prev === "fit" ? fitScale : prev) * 1.25)))
               }
               title="Zoom in"
+              aria-label="Zoom in"
             >
               +
             </button>
@@ -773,6 +776,8 @@ export function App() {
             <button
               type="button"
               role="tab"
+              id="tab-design"
+              aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "design"}
               className={sidebarTab === "design" ? "active" : ""}
               onClick={() => setSidebarTab("design")}
@@ -782,6 +787,8 @@ export function App() {
             <button
               type="button"
               role="tab"
+              id="tab-data"
+              aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "data"}
               className={sidebarTab === "data" ? "active" : ""}
               onClick={() => setSidebarTab("data")}
@@ -791,6 +798,8 @@ export function App() {
             <button
               type="button"
               role="tab"
+              id="tab-printer"
+              aria-controls="sidebar-panel"
               aria-selected={sidebarTab === "printer"}
               className={sidebarTab === "printer" ? "active" : ""}
               onClick={() => setSidebarTab("printer")}
@@ -799,121 +808,133 @@ export function App() {
             </button>
           </div>
 
-          {sidebarTab === "data" ? (
-            <MergePanel
-              doc={doc}
-              dataset={dataset}
-              onDatasetChange={setDataset}
-              recordIndex={recordIndexSafe}
-              onRecordIndexChange={setRecordIndex}
-            />
-          ) : sidebarTab === "design" ? (
-            <>
-              {selectedElements.length > 1 ? (
-                <MultiInspector elements={selectedElements} dispatch={dispatch} />
-              ) : selected && isTextElement(selected) ? (
-                <Inspector
-                  element={selected}
-                  unit={unit}
-                  dpi={doc.dpi}
-                  variables={dataset.names}
-                  dispatch={dispatch}
-                />
-              ) : selected && isShapeElement(selected) ? (
-                <ShapeInspector element={selected} unit={unit} dpi={doc.dpi} dispatch={dispatch} />
-              ) : selected && isImageElement(selected) ? (
-                <ImageInspector element={selected} unit={unit} dpi={doc.dpi} dispatch={dispatch} />
-              ) : selected && isBarcodeElement(selected) ? (
-                <BarcodeInspector
-                  element={selected}
-                  unit={unit}
-                  dpi={doc.dpi}
-                  variables={dataset.names}
-                  dispatch={dispatch}
-                />
-              ) : (
-                <div className="empty">
-                  <p>Nothing selected.</p>
-                  <p className="hint">
-                    Add a text element, or click one on the label to edit it. Drag to move, use the
-                    handles to resize and rotate.
-                  </p>
-                </div>
-              )}
-              <LibraryPanel
-                library={library}
-                activeId={doc.id}
-                onOpen={handleOpen}
-                onNew={handleNew}
-                onDuplicate={handleDuplicate}
-                onDelete={handleDelete}
-                onReorder={(ids) => setLibrary(reorderLibrary(ids))}
+          <div role="tabpanel" id="sidebar-panel" aria-labelledby={`tab-${sidebarTab}`}>
+            {sidebarTab === "data" ? (
+              <MergePanel
+                doc={doc}
+                dataset={dataset}
+                onDatasetChange={setDataset}
+                recordIndex={recordIndexSafe}
+                onRecordIndexChange={setRecordIndex}
               />
-            </>
-          ) : (
-            <>
-              {/*
+            ) : sidebarTab === "design" ? (
+              <>
+                {selectedElements.length > 1 ? (
+                  <MultiInspector elements={selectedElements} dispatch={dispatch} />
+                ) : selected && isTextElement(selected) ? (
+                  <Inspector
+                    element={selected}
+                    unit={unit}
+                    dpi={doc.dpi}
+                    variables={dataset.names}
+                    dispatch={dispatch}
+                  />
+                ) : selected && isShapeElement(selected) ? (
+                  <ShapeInspector
+                    element={selected}
+                    unit={unit}
+                    dpi={doc.dpi}
+                    dispatch={dispatch}
+                  />
+                ) : selected && isImageElement(selected) ? (
+                  <ImageInspector
+                    element={selected}
+                    unit={unit}
+                    dpi={doc.dpi}
+                    dispatch={dispatch}
+                  />
+                ) : selected && isBarcodeElement(selected) ? (
+                  <BarcodeInspector
+                    element={selected}
+                    unit={unit}
+                    dpi={doc.dpi}
+                    variables={dataset.names}
+                    dispatch={dispatch}
+                  />
+                ) : (
+                  <div className="empty">
+                    <p>Nothing selected.</p>
+                    <p className="hint">
+                      Add a text element, or click one on the label to edit it. Drag to move, use
+                      the handles to resize and rotate.
+                    </p>
+                  </div>
+                )}
+                <LibraryPanel
+                  library={library}
+                  activeId={doc.id}
+                  onOpen={handleOpen}
+                  onNew={handleNew}
+                  onDuplicate={handleDuplicate}
+                  onDelete={handleDelete}
+                  onReorder={(ids) => setLibrary(reorderLibrary(ids))}
+                />
+              </>
+            ) : (
+              <>
+                {/*
             The preview lives beside the printing controls rather than the
             toolbar: it answers "what will come out", which is a question you
             ask while adjusting the printer, not while drawing.
           */}
-              <div className="preview-panel">
-                <div className="panel-head">
-                  <h2>Printer output</h2>
-                  <button type="button" onClick={() => setShowPreview((value) => !value)}>
-                    {showPreview ? "Hide" : "Show"}
-                  </button>
+                <div className="preview-panel">
+                  <div className="panel-head">
+                    <h2>Printer output</h2>
+                    <button type="button" onClick={() => setShowPreview((value) => !value)}>
+                      {showPreview ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                  {showPreview ? (
+                    <>
+                      <p className="hint">
+                        Exactly what gets burned &mdash; 1 bit, no grey. Click to enlarge.
+                      </p>
+                      <MonoPreview
+                        doc={resolvedDoc}
+                        displayWidth={220}
+                        onExpand={() => setPreviewExpanded(true)}
+                      />
+                    </>
+                  ) : (
+                    <p className="hint">Show a 1-bit render of what the printer will produce.</p>
+                  )}
                 </div>
-                {showPreview ? (
-                  <>
-                    <p className="hint">
-                      Exactly what gets burned &mdash; 1 bit, no grey. Click to enlarge.
-                    </p>
-                    <MonoPreview
-                      doc={resolvedDoc}
-                      displayWidth={220}
-                      onExpand={() => setPreviewExpanded(true)}
-                    />
-                  </>
-                ) : (
-                  <p className="hint">Show a 1-bit render of what the printer will produce.</p>
-                )}
-              </div>
 
-              <PrinterPanel
-                onConnectedChange={setUsbConnected}
-                onTestPrint={async () => {
-                  const transport = getTransport("webusb");
-                  if (!transport) return "Direct USB transport unavailable.";
-                  try {
-                    const alignment = createAlignmentDoc(doc.sizeId, doc.orientation);
-                    const raster = await rasterizeDocument(alignment);
-                    const result = await transport.print(raster, { copies: 1 });
-                    return result.ok ? null : (result.message ?? "Test print failed.");
-                  } catch (err) {
-                    return err instanceof Error ? err.message : String(err);
-                  }
-                }}
-              />
-              <div className="printer-panel">
-                <h2>Diagnostics</h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const element = createTestPatternElement(doc);
-                    if (element) dispatch({ type: "addElement", element });
-                    setSidebarTab("design");
+                <PrinterPanel
+                  onConnectedChange={setUsbConnected}
+                  onTestPrint={async () => {
+                    const transport = getTransport("webusb");
+                    if (!transport) return "Direct USB transport unavailable.";
+                    try {
+                      const alignment = createAlignmentDoc(doc.sizeId, doc.orientation);
+                      const raster = await rasterizeDocument(alignment);
+                      const result = await transport.print(raster, { copies: 1 });
+                      return result.ok ? null : (result.message ?? "Test print failed.");
+                    } catch (err) {
+                      return err instanceof Error ? err.message : String(err);
+                    }
                   }}
-                >
-                  Add test pattern
-                </button>
-                <p className="hint">
-                  Drops a tonal ramp and step wedge onto the label, for checking which greys survive
-                  1-bit conversion at your darkness setting.
-                </p>
-              </div>
-            </>
-          )}
+                />
+                <div className="printer-panel">
+                  <h2>Diagnostics</h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const element = createTestPatternElement(doc);
+                      if (element) dispatch({ type: "addElement", element });
+                      setSidebarTab("design");
+                    }}
+                  >
+                    Add test pattern
+                  </button>
+                  <p className="hint">
+                    Drops a tonal ramp and step wedge onto the label, for checking which greys
+                    survive 1-bit conversion at your darkness setting.
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
         </aside>
       </div>
 

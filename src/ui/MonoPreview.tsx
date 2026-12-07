@@ -79,7 +79,13 @@ export function MonoPreview({ doc, displayWidth, onExpand }: Props) {
   // The sidebar thumbnail is far too small to judge 1-bit output on, which is
   // the whole point of showing it -- so it opens a full-size view.
   return (
-    <button type="button" className="mono-preview-button" onClick={onExpand} title="Enlarge">
+    <button
+      type="button"
+      className="mono-preview-button"
+      onClick={onExpand}
+      title="Enlarge"
+      aria-label="Enlarge the printer output preview"
+    >
       {canvas}
     </button>
   );
