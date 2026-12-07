@@ -10,12 +10,15 @@ import type { HalftoneMode, ImageElement } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
+import { useInkLossIds } from "./useImageInk.ts";
 
 interface Props {
   element: ImageElement;
   unit: DisplayUnit;
   dpi: number;
   dispatch: (action: EditorAction) => void;
+  /** Turn on the 1-bit view, so the user can see what the warning means. */
+  onShowMonoView?: () => void;
 }
 
 const MODES: { mode: HalftoneMode; label: string; hint: string }[] = [
@@ -23,15 +26,37 @@ const MODES: { mode: HalftoneMode; label: string; hint: string }[] = [
   { mode: "dither", label: "Photo", hint: "Dithered grey simulation. Best for photographs." },
 ];
 
-export function ImageInspector({ element, unit, dpi, dispatch }: Props) {
+export function ImageInspector({ element, unit, dpi, dispatch, onShowMonoView }: Props) {
   const update = (patch: Partial<ImageElement>) =>
     dispatch({ type: "update", id: element.id, patch });
 
   const active = MODES.find((m) => m.mode === element.halftone);
+  const inkLost = useInkLossIds([element]).has(element.id);
 
   return (
     <div className="inspector">
       <h2>Image</h2>
+
+      {inkLost && (
+        <div className="fit-warning" role="status">
+          <p>
+            <strong>Most of this image won&rsquo;t print.</strong> Its greys and colours are lighter
+            than the cut-off, so the printer leaves them blank.
+          </p>
+          <div className="fit-warning-actions">
+            {element.halftone !== "dither" && (
+              <button type="button" onClick={() => update({ halftone: "dither" })}>
+                Use Photo
+              </button>
+            )}
+            {onShowMonoView && (
+              <button type="button" onClick={onShowMonoView}>
+                Show 1-bit view
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 

@@ -11,6 +11,7 @@ import { pxToPt, ptToPx, type DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { NumberInput } from "./NumberInput.tsx";
 import { BindingField, type PreviewRecord } from "./BindingField.tsx";
+import { TextFit } from "./TextFit.tsx";
 
 interface Props {
   element: TextElement;
@@ -52,6 +53,8 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
           multiline
         />
       </div>
+
+      <TextFit element={element} dpi={dpi} onShrinkToFit={(on) => update({ shrinkToFit: on })} />
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 

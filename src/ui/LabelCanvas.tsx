@@ -26,6 +26,7 @@ import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../edito
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { TextNode } from "./TextNode.tsx";
+import { ElementWarnings } from "./ElementWarnings.tsx";
 import { BarcodeNode } from "./BarcodeNode.tsx";
 import { MonoOverlay } from "./MonoOverlay.tsx";
 import { boundingBox, computeSnap, type Guide } from "../editor/snapping.ts";
@@ -768,6 +769,8 @@ export function LabelCanvas({
                 />
               );
             })}
+
+          <ElementWarnings elements={doc.elements} scale={scale} />
 
           {marquee && (
             <Rect

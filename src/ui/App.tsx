@@ -1259,6 +1259,7 @@ export function App() {
                     unit={unit}
                     dpi={doc.dpi}
                     dispatch={dispatch}
+                    onShowMonoView={monoView ? undefined : () => setMonoView(true)}
                   />
                 ) : selected && isBarcodeElement(selected) ? (
                   <BarcodeInspector

@@ -1744,3 +1744,64 @@ dialog.modal:not([open]) {
 .preview-modal-inner::backdrop {
   background: rgba(20, 22, 26, 0.6);
 }
+
+/* ---- fidelity lane: fit and 1-bit warnings in the inspector ---- */
+
+.fit-warning {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fffaeb;
+  border: 1px solid #f3d9a4;
+  color: #93370d;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.text-fit .fit-warning {
+  margin-bottom: 0;
+}
+
+.fit-warning p {
+  margin: 0;
+}
+
+.fit-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fit-warning button {
+  padding: 3px 10px;
+  font-size: 12px;
+  background: #fff;
+  border-color: #f3d9a4;
+  color: #93370d;
+}
+
+.fit-warning button:hover {
+  border-color: #93370d;
+}
+
+.text-fit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.text-fit .field-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.text-fit .hint {
+  margin: 0;
+}
