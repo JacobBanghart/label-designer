@@ -212,12 +212,21 @@ function printRasterViaHtml(
           resolve(result);
         };
 
+        let printing = false;
         iframe.onload = () => {
           const contentWindow = iframe.contentWindow;
           if (!contentWindow) {
             finish({ ok: false, message: "Print frame has no content window." });
             return;
           }
+          /*
+           * Only the label pages, and only once. An iframe attached before its
+           * content loads about:blank first and fires load for that too:
+           * printing it opened a blank print dialog, and the real one only
+           * appeared after that was cancelled.
+           */
+          if (printing || !contentWindow.document.querySelector(".page")) return;
+          printing = true;
           // Wait for the image itself, not just the document: printing before
           // it decodes yields a blank page.
           const image = contentWindow.document.querySelector("img");
@@ -237,8 +246,9 @@ function printRasterViaHtml(
           else go();
         };
 
-        document.body.appendChild(iframe);
+        // Content first, then attach, so the frame's first load is the label.
         iframe.srcdoc = html;
+        document.body.appendChild(iframe);
 
         // If onload never fires, say so rather than appearing to succeed.
         setTimeout(
