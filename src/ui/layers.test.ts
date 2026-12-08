@@ -43,6 +43,14 @@ describe("layerRows", () => {
     expect(qrRow).toMatchObject({ label: "QR {url}", icon: "qr", kindName: "QR code" });
   });
 
+  it("names a Wi-Fi QR code by its network, not its raw WIFI: text", () => {
+    const wifi = { ...createBarcodeElement(base, "qr"), value: "WIFI:T:WPA;S:Guest;P:hunter22;;" };
+    const blank = { ...createBarcodeElement(base, "qr"), value: "WIFI:T:WPA;S:;P:;;" };
+    const [blankRow, wifiRow] = layerRows(docWith(wifi, blank));
+    expect(wifiRow).toMatchObject({ label: "Wi-Fi Guest", icon: "qr" });
+    expect(blankRow).toMatchObject({ label: "Wi-Fi" });
+  });
+
   it("numbers elements with nothing to show, by kind in paint order, only when repeated", () => {
     const r1 = createShapeElement(base, "rect");
     const r2 = createShapeElement(base, "rect");

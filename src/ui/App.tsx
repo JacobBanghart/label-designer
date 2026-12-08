@@ -17,6 +17,7 @@ import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
 import { isWebUsbSupported, watchGrantedDevice } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
+import { EMPTY_WIFI, encodeWifi } from "../editor/qrContent.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { parseLabelFile } from "../storage/local.ts";
 import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
@@ -976,16 +977,31 @@ export function App() {
           <ExportMenu
             label="Barcode"
             icon={<ToolIcon name="barcode" />}
-            actions={SYMBOLOGIES.map((symbology) => ({
-              id: symbology,
-              label: SYMBOLOGY_LABELS[symbology],
-              hint: BARCODE_HINTS[symbology],
-              run: () =>
-                dispatch({
-                  type: "addElement",
-                  element: placeNew(doc, createBarcodeElement(doc, symbology)),
-                }),
-            }))}
+            actions={[
+              ...SYMBOLOGIES.map((symbology) => ({
+                id: symbology,
+                label: SYMBOLOGY_LABELS[symbology],
+                hint: BARCODE_HINTS[symbology],
+                run: () =>
+                  dispatch({
+                    type: "addElement",
+                    element: placeNew(doc, createBarcodeElement(doc, symbology)),
+                  }),
+              })),
+              {
+                id: "wifi",
+                label: "Wi-Fi QR",
+                hint: "Lets a phone join your network by scanning it.",
+                run: () =>
+                  dispatch({
+                    type: "addElement",
+                    element: placeNew(doc, {
+                      ...createBarcodeElement(doc, "qr"),
+                      value: encodeWifi(EMPTY_WIFI),
+                    }),
+                  }),
+              },
+            ]}
           />
           {TOOLS.map(({ kind, label, hint }) => (
             <button
@@ -1450,6 +1466,7 @@ export function App() {
                   />
                 ) : selected && isBarcodeElement(selected) ? (
                   <BarcodeInspector
+                    doc={doc}
                     element={selected}
                     unit={unit}
                     dpi={doc.dpi}

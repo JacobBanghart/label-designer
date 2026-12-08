@@ -19,13 +19,17 @@ import {
   type Symbology,
 } from "../core/barcode/index.ts";
 import { symbologyName } from "../editor/barcodeName.ts";
-import type { BarcodeElement } from "../core/document.ts";
+import type { BarcodeElement, LabelDocument } from "../core/document.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { BindingField, boundValue, type PreviewRecord } from "./BindingField.tsx";
+import { EMPTY_WIFI, encodeWifi, parseWifi } from "../editor/qrContent.ts";
+import { WifiQrFields } from "./WifiQrFields.tsx";
 
 interface Props {
+  /** The label, for placing a Wi-Fi code's caption beside it. */
+  doc: LabelDocument;
   element: BarcodeElement;
   unit: DisplayUnit;
   dpi: number;
@@ -43,7 +47,7 @@ const ECC_LEVELS: { value: QrEcc; label: string }[] = [
   { value: "H", label: "H - 30%" },
 ];
 
-export function BarcodeInspector({ element, unit, dpi, variables, preview, dispatch }: Props) {
+export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<BarcodeElement>) =>
     dispatch({ type: "update", id: element.id, patch });
 
@@ -56,9 +60,13 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
     { widthPx: element.widthPx, heightPx: element.heightPx },
   );
 
+  const qr = element.symbology === "qr";
+  /** A QR code holding a network to join, shown as a form rather than raw text. */
+  const wifi = qr && !element.binding ? parseWifi(element.value) : null;
+
   return (
     <div className="inspector">
-      <h2>{element.symbology === "qr" ? "QR code" : `${symbologyName(element)} barcode`}</h2>
+      <h2>{wifi ? "Wi-Fi QR code" : qr ? "QR code" : `${symbologyName(element)} barcode`}</h2>
 
       <label className="field">
         <span>Symbology</span>
@@ -74,7 +82,25 @@ export function BarcodeInspector({ element, unit, dpi, variables, preview, dispa
         </select>
       </label>
 
+      {qr && !element.binding && (
+        <label className="field">
+          <span>Content</span>
+          <select
+            value={wifi ? "wifi" : "text"}
+            onChange={(event) =>
+              update({ value: event.target.value === "wifi" ? encodeWifi(EMPTY_WIFI) : "" })
+            }
+          >
+            <option value="text">Text or link</option>
+            <option value="wifi">Wi-Fi network</option>
+          </select>
+        </label>
+      )}
+
       <BindingField
+        literalEditor={
+          wifi && <WifiQrFields doc={doc} element={element} wifi={wifi} dispatch={dispatch} />
+        }
         variables={variables}
         preview={preview}
         binding={element.binding}

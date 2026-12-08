@@ -10,7 +10,7 @@
  * as literal `{{name}}` on a printed label because of a typo.
  */
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { lookup, type MergeRecord } from "../core/merge.ts";
 
@@ -53,6 +53,11 @@ interface Props {
   multiline?: boolean;
   /** The record being previewed, whose value a bound field shows. */
   preview?: PreviewRecord;
+  /**
+   * Shown instead of the plain value box while not bound to a column: a form
+   * that writes the value, such as a QR code's Wi-Fi fields.
+   */
+  literalEditor?: ReactNode;
 }
 
 const LITERAL = "";
@@ -66,6 +71,7 @@ export function BindingField({
   onValueChange,
   multiline = false,
   preview,
+  literalEditor,
 }: Props) {
   const hintId = useId();
   const bound = binding !== undefined && binding !== "";
@@ -96,35 +102,39 @@ export function BindingField({
         </label>
       )}
 
-      <label className="field">
-        <span>{bound ? `${valueLabel} (from ${binding}, read-only)` : valueLabel}</span>
-        {multiline ? (
-          <textarea
-            rows={3}
-            value={shown.text}
-            readOnly={bound}
-            aria-describedby={bound ? hintId : undefined}
-            onChange={(event) => onValueChange(event.target.value)}
-          />
-        ) : (
-          <input
-            type="text"
-            value={shown.text}
-            readOnly={bound}
-            aria-describedby={bound ? hintId : undefined}
-            onChange={(event) => onValueChange(event.target.value)}
-          />
-        )}
-        {bound && (
-          <small id={hintId}>
-            {orphaned
-              ? `No column named "${binding}" in the loaded data. Prints the fallback value shown.`
-              : shown.fromData && preview
-                ? `From the data: record ${preview.index + 1} of ${preview.count}. Edit it in the Data tab.`
-                : `No record has a value for "${binding}" yet. Prints the fallback value shown.`}
-          </small>
-        )}
-      </label>
+      {!bound && literalEditor ? (
+        literalEditor
+      ) : (
+        <label className="field">
+          <span>{bound ? `${valueLabel} (from ${binding}, read-only)` : valueLabel}</span>
+          {multiline ? (
+            <textarea
+              rows={3}
+              value={shown.text}
+              readOnly={bound}
+              aria-describedby={bound ? hintId : undefined}
+              onChange={(event) => onValueChange(event.target.value)}
+            />
+          ) : (
+            <input
+              type="text"
+              value={shown.text}
+              readOnly={bound}
+              aria-describedby={bound ? hintId : undefined}
+              onChange={(event) => onValueChange(event.target.value)}
+            />
+          )}
+          {bound && (
+            <small id={hintId}>
+              {orphaned
+                ? `No column named "${binding}" in the loaded data. Prints the fallback value shown.`
+                : shown.fromData && preview
+                  ? `From the data: record ${preview.index + 1} of ${preview.count}. Edit it in the Data tab.`
+                  : `No record has a value for "${binding}" yet. Prints the fallback value shown.`}
+            </small>
+          )}
+        </label>
+      )}
     </>
   );
 }

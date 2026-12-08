@@ -3689,3 +3689,9 @@ dialog.modal[data-scroll~="down"]::after {
     display: none;
   }
 }
+
+/* Wi-Fi QR form (WifiQrFields.tsx): the caption button, set off from the ECC field below. */
+.wifi-caption {
+  width: 100%;
+  margin-bottom: 12px;
+}

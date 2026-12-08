@@ -8,6 +8,7 @@
 
 import type { Element, LabelDocument } from "../core/document.ts";
 import { symbologyName } from "../editor/barcodeName.ts";
+import { parseWifi } from "../editor/qrContent.ts";
 
 export type LayerIcon = Element["kind"] | "qr";
 
@@ -93,6 +94,8 @@ function ownLabel(el: Element): string | null {
     return firstLine ? truncate(firstLine) : null;
   }
   if (el.kind === "barcode") {
+    const wifi = el.symbology === "qr" && !el.binding ? parseWifi(el.value) : null;
+    if (wifi) return truncate(wifi.ssid ? `Wi-Fi ${wifi.ssid}` : "Wi-Fi");
     const value = el.binding ? `{${el.binding}}` : el.value.trim();
     const name = symbologyName(el).split(" / ")[0]!;
     return truncate(value ? `${name} ${value}` : name);
