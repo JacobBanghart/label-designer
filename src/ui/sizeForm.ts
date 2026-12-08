@@ -44,7 +44,6 @@ export interface SizeForm {
   width: string;
   height: string;
   radius: string;
-  dpi: number;
 }
 
 /** The dialog prefilled with the label as it is on screen now. */
@@ -59,7 +58,6 @@ export function formFromDocument(
     width: String(fromInches(geometry.widthIn, unit)),
     height: String(fromInches(geometry.heightIn, unit)),
     radius: String(fromInches(stock.shape === "rect" ? (stock.cornerRadiusIn ?? 0) : 0, unit)),
-    dpi: doc.dpi,
   };
 }
 

@@ -1955,7 +1955,7 @@ dialog.modal:not([open]) {
   }
 
   /*
-   * Sized to the current value, not the longest option ("Custom size / DPI…").
+   * Sized to the current value, not the longest option ("Custom size…").
    * Below 1440px it shows the size alone (SizePicker.tsx), so the label's
    * name keeps its room in the one-row toolbar.
    */

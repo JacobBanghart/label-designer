@@ -261,18 +261,35 @@ describe("new labels and diagnostics follow the open label's stock", () => {
 });
 
 describe("store", () => {
-  it("applies a size and a DPI from the dialog as one undo step", () => {
+  it("applies a custom size as one undo step, at the label's own DPI", () => {
     let state: EditorState = { history: createHistory(populated()), selectedIds: [] };
     state = editorReducer(state, {
       type: "setStock",
       size: { shape: "rect", widthIn: 3, heightIn: 2 },
-      dpi: 300,
     });
     const doc = state.history.present;
     // 3 x 2 is a preset, so it is named as one.
-    expect(doc).toMatchObject({ sizeId: "3x2", orientation: "portrait", dpi: 300 });
-    expect(documentGeometry(doc)).toMatchObject({ widthPx: 900, heightPx: 600 });
+    expect(doc).toMatchObject({ sizeId: "3x2", orientation: "portrait", dpi: 203 });
+    expect(documentGeometry(doc)).toMatchObject({ widthPx: 609, heightPx: 406 });
     state = editorReducer(state, { type: "undo" });
     expect(state.history.present).toMatchObject({ sizeId: "4x6", dpi: 203 });
+  });
+
+  it("follows the printer's DPI through the whole undo history", () => {
+    let state: EditorState = { history: createHistory(populated()), selectedIds: [] };
+    state = editorReducer(state, { type: "setSize", sizeId: "3x2" });
+    state = editorReducer(state, { type: "setSize", sizeId: "2x1" });
+    state = editorReducer(state, { type: "undo" });
+    state = editorReducer(state, { type: "setDpi", dpi: 300 });
+    expect(state.history.present).toMatchObject({ sizeId: "3x2", dpi: 300 });
+    expect(documentGeometry(state.history.present)).toMatchObject({ widthPx: 900 });
+    // Neither undo nor redo brings back a 203 DPI snapshot.
+    expect(editorReducer(state, { type: "undo" }).history.present.dpi).toBe(300);
+    expect(editorReducer(state, { type: "redo" }).history.present).toMatchObject({
+      sizeId: "2x1",
+      dpi: 300,
+    });
+    // Already there: nothing changes, not even the state object.
+    expect(editorReducer(state, { type: "setDpi", dpi: 300 })).toBe(state);
   });
 });

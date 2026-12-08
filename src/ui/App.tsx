@@ -88,7 +88,7 @@ import { useTabScrollReset } from "./useTabScrollReset.ts";
 import { useBottomSheet } from "./useBottomSheet.ts";
 import { SheetHandle } from "./SheetHandle.tsx";
 import { EditingBar } from "./EditingBar.tsx";
-import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
+import { DISPLAY_UNITS, DPI, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { ShortcutsDialog, useShortcutsKey } from "./ShortcutsDialog.tsx";
 import { SelectionAnnouncer } from "./SelectionAnnouncer.tsx";
@@ -117,6 +117,8 @@ import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
 import { useLabelUndo } from "./useLabelUndo.ts";
+import { usePrinterDpi } from "./printerDpi.ts";
+import { PrinterResolution } from "./PrinterResolution.tsx";
 import { SidebarResizer, useSidebarWidth } from "./SidebarResizer.tsx";
 import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
 
@@ -180,6 +182,14 @@ export function App() {
   const [initialDoc] = useState(() => loadActive() ?? undefined);
   const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
     useEditor(initialDoc);
+  /** The printer's resolution, per browser; the open label always follows it. */
+  const [printerDpi, setPrinterDpi] = usePrinterDpi(initialDoc?.dpi ?? DPI);
+  useEffect(() => {
+    // Covers every way a label arrives -- opened, imported, restored by undo --
+    // and a change of printer: the label and its undo history are converted,
+    // keeping their physical size.
+    if (doc.dpi !== printerDpi) dispatch({ type: "setDpi", dpi: printerDpi });
+  }, [doc.dpi, printerDpi, dispatch]);
   const [copies, setCopies] = useState(1);
   const [status, showStatus, clearStatus] = useStatus(doc.id);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -922,7 +932,7 @@ export function App() {
             doc={doc}
             unit={unit}
             onPreset={(sizeId) => dispatch({ type: "setSize", sizeId })}
-            onStock={(size, dpi) => dispatch({ type: "setStock", size, dpi })}
+            onStock={(size) => dispatch({ type: "setStock", size })}
           />
 
           <OrientationToggle
@@ -1499,6 +1509,7 @@ export function App() {
                     </button>
                   </p>
                 )}
+                <PrinterResolution dpi={printerDpi} onChange={setPrinterDpi} />
                 <div className="preview-panel">
                   <div className="panel-head">
                     <h2>1-bit view</h2>

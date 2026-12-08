@@ -1,8 +1,8 @@
 /**
  * The toolbar's Size control: a menu of presets and recently used custom
- * sizes, and "Custom size / DPI…", which opens a small dialog for any
- * width x height, round stock, die-cut corner radius and the printer's
- * resolution.
+ * sizes, and "Custom size…", which opens a small dialog for any width x
+ * height, round stock and die-cut corner radius. The printer's resolution is
+ * not here: it belongs to the printer (Printer tab), not to a label.
  *
  * Names follow the label's orientation, so a 4x6 turned wide reads 6" x 4"
  * here and in the library -- the same thing the rulers show.
@@ -17,7 +17,7 @@ import {
   type CustomLabelSize,
   type LabelSizeId,
 } from "../core/label.ts";
-import { SUPPORTED_DPIS, type DisplayUnit } from "../core/units.ts";
+import type { DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { useMediaQuery } from "./useMediaQuery.ts";
 import {
@@ -66,8 +66,8 @@ interface Props {
   doc: LabelDocument;
   unit: DisplayUnit;
   onPreset: (sizeId: LabelSizeId) => void;
-  /** On-screen stock (width x height as it appears now) and the DPI to use. */
-  onStock: (size: CustomLabelSize, dpi: number) => void;
+  /** On-screen stock (width x height as it appears now). */
+  onStock: (size: CustomLabelSize) => void;
   /** The select's id; a second picker (the phone's More sheet) needs its own. */
   id?: string;
 }
@@ -84,13 +84,13 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
       <select
         id={id}
         value={menu.value}
-        title={`Label stock, printed at ${doc.dpi} DPI. Custom size / DPI sets any other size, or the printer's resolution.`}
+        title="Label stock. Custom size sets any other size."
         onChange={(event) => {
           const choice = readSizeMenu(event.target.value, recent);
           if (choice.kind === "preset") onPreset(choice.sizeId);
           else if (choice.kind === "custom") {
             remember(choice.stock);
-            onStock(onScreen(choice.stock, doc.orientation), doc.dpi);
+            onStock(onScreen(choice.stock, doc.orientation));
           } else if (choice.kind === "dialog") setDialogOpen(true);
         }}
       >
@@ -111,18 +111,18 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
             ))}
           </optgroup>
         )}
-        <option value={CUSTOM_OPTION}>Custom size / DPI…</option>
+        <option value={CUSTOM_OPTION}>Custom size…</option>
       </select>
       {dialogOpen && (
         <CustomSizeDialog
           doc={doc}
           unit={unit}
           onClose={() => setDialogOpen(false)}
-          onApply={(size, dpi) => {
+          onApply={(size) => {
             setDialogOpen(false);
             const chosen = chooseStock(size, doc.orientation);
             if (chosen.sizeId === CUSTOM_SIZE_ID && chosen.customSize) remember(chosen.customSize);
-            onStock(size, dpi);
+            onStock(size);
           }}
         />
       )}
@@ -134,7 +134,7 @@ interface DialogProps {
   doc: LabelDocument;
   unit: DisplayUnit;
   onClose: () => void;
-  onApply: (size: CustomLabelSize, dpi: number) => void;
+  onApply: (size: CustomLabelSize) => void;
 }
 
 function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
@@ -158,7 +158,7 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
         onSubmit={(event) => {
           event.preventDefault();
           const result = readSizeForm(form, sizeUnit);
-          if (result.ok) onApply(result.size, form.dpi);
+          if (result.ok) onApply(result.size);
           else setError(result.reason);
         }}
       >
@@ -224,27 +224,6 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
         <p className="hint" id={`${id}-limits`}>
           As on screen, {sizeUnit === "mm" ? "12.7 to 304.8 mm" : "0.5 to 12 in"} a side.
           {round ? "" : " Nothing prints in rounded corners."}
-        </p>
-
-        <label className="field">
-          <span>Printer resolution</span>
-          <select
-            value={form.dpi}
-            aria-describedby={`${id}-dpi`}
-            onChange={(event) => set({ dpi: Number(event.target.value) })}
-          >
-            {SUPPORTED_DPIS.map((dpi) => (
-              <option key={dpi} value={dpi}>
-                {dpi} DPI{dpi === 203 ? " (most desktop printers)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="hint" id={`${id}-dpi`}>
-          Match your printer; it is on its label or spec sheet.
-          {form.dpi !== doc.dpi
-            ? " Changing it converts this design, so it prints at the same physical size."
-            : ""}
         </p>
 
         {error && (

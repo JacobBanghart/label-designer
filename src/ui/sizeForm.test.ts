@@ -19,7 +19,6 @@ const form = (patch: Partial<SizeForm>): SizeForm => ({
   width: "3",
   height: "2",
   radius: "0",
-  dpi: 203,
   ...patch,
 });
 
@@ -31,7 +30,6 @@ describe("the Custom size dialog", () => {
       width: "6",
       height: "4",
       radius: "0",
-      dpi: 203,
     });
     expect(formFromDocument(createDocument("2x1"), "mm")).toMatchObject({
       width: "50.8",

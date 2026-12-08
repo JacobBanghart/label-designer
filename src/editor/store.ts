@@ -76,7 +76,12 @@ export type EditorAction =
    * Stock and printer resolution together, from the Custom size dialog: one
    * undo step. `size` is as it appears on screen (width x height now).
    */
-  | { type: "setStock"; size: CustomLabelSize; dpi: number }
+  | { type: "setStock"; size: CustomLabelSize }
+  /**
+   * Follow the printer's resolution. Converts the whole undo history, not just
+   * the label on screen, so undo never brings back one made for another printer.
+   */
+  | { type: "setDpi"; dpi: number }
   | { type: "setOrientation"; orientation: Orientation }
   // Transient like `update`: a rename burst (one per keystroke) is one undo
   // step when the field opens it with beginGesture.
@@ -185,8 +190,23 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return { ...state, history: push(state.history, setLabelSize(doc, action.sizeId)) };
 
     case "setStock": {
-      const next = setCustomLabelSize(setDocumentDpi(doc, action.dpi), action.size);
+      const next = setCustomLabelSize(doc, action.size);
       return { ...state, history: push(state.history, next) };
+    }
+
+    case "setDpi": {
+      const { past, present, future } = state.history;
+      const all = [...past, present, ...future];
+      if (all.every((snapshot) => snapshot.dpi === action.dpi)) return state;
+      const convert = (snapshot: LabelDocument) => setDocumentDpi(snapshot, action.dpi);
+      return {
+        ...state,
+        history: {
+          past: past.map(convert),
+          present: convert(present),
+          future: future.map(convert),
+        },
+      };
     }
 
     case "setOrientation":

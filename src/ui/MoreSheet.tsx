@@ -109,14 +109,14 @@ export function MoreSheet({
 
       <h3>This label</h3>
       <div className="more-sheet-grid">
-        {/* The toolbar's own picker, Custom size / DPI dialog and all. */}
+        {/* The toolbar's own picker, Custom size dialog and all. */}
         <div className="field more-sheet-size">
           <SizePicker
             id={`${id}-size`}
             doc={doc}
             unit={unit}
             onPreset={(sizeId) => dispatch({ type: "setSize", sizeId })}
-            onStock={(size, dpi) => dispatch({ type: "setStock", size, dpi })}
+            onStock={(size) => dispatch({ type: "setStock", size })}
           />
         </div>
         <div className="field">
