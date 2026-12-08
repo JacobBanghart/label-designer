@@ -8,6 +8,7 @@ import {
   formatDimensions,
   resolveGeometry,
   sizeName,
+  stockUse,
   supportsOrientation,
   validateCustomSize,
 } from "./label.ts";
@@ -16,6 +17,14 @@ describe("presets", () => {
   it("keeps every id older documents were saved with", () => {
     const ids = LABEL_SIZES.map((size) => size.id);
     for (const id of ["4x6", "2x1", "round108", "round144"]) expect(ids).toContain(id);
+  });
+
+  it("names every preset by what it is for, once", () => {
+    const uses = LABEL_SIZES.map((size) => size.use);
+    expect(uses.every((use) => use.trim().length > 0)).toBe(true);
+    expect(new Set(uses).size).toBe(uses.length);
+    expect(stockUse({ sizeId: "4x6" })).toBe("Shipping label");
+    expect(stockUse({ sizeId: CUSTOM_SIZE_ID })).toBeNull();
   });
 
   it("offers the common thermal stocks", () => {

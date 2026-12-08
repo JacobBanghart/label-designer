@@ -116,12 +116,18 @@ describe("recently used custom sizes", () => {
 });
 
 describe("the Size menu", () => {
-  it("names presets as they would be on screen", () => {
+  it("names presets by what they are for, then as they would be on screen", () => {
     const wide = setOrientation(createDocument("4x6"), "landscape");
     const menu = sizeMenu(wide, []);
     expect(menu.value).toBe("4x6");
-    expect(menu.presets.find((o) => o.value === "4x6")!.label).toBe('6" x 4"');
-    expect(menu.presets.find((o) => o.value === "2x1")!.label).toBe('1" x 2"');
+    const shipping = menu.presets.find((o) => o.value === "4x6")!;
+    expect(shipping.label).toBe('Shipping label · 6x4"');
+    expect(shipping.title).toMatch(/USPS/);
+    expect(shipping.short).toBe('6x4"');
+    expect(menu.presets.find((o) => o.value === "round108")!.short).toBe('1.08" round');
+    expect(menu.presets.find((o) => o.value === "2.25x1.25")!.label).toBe('Barcode label · 1¼x2¼"');
+    expect(menu.presets.find((o) => o.value === "round144")!.label).toBe('Round seal · 1.44"');
+    expect(menu.presets.find((o) => o.value === "2x1")!.label).toBe('Price label · 1x2"');
   });
 
   it("lists recent custom sizes, and selects the open one among them", () => {

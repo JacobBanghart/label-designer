@@ -1954,7 +1954,11 @@ dialog.modal:not([open]) {
     padding-inline: 5px 2px;
   }
 
-  /* Sized to the current value, not the longest option ("Custom size / DPI…"). */
+  /*
+   * Sized to the current value, not the longest option ("Custom size / DPI…").
+   * Below 1440px it shows the size alone (SizePicker.tsx), so the label's
+   * name keeps its room in the one-row toolbar.
+   */
   .toolbar #size {
     width: 104px;
   }
@@ -3694,4 +3698,22 @@ dialog.modal[data-scroll~="down"]::after {
 .wifi-caption {
   width: 100%;
   margin-bottom: 12px;
+}
+
+/*
+ * From 1440px the closed Size menu has room to say what the stock is for
+ * ("Shipping label · 4x6""), sized to that text.
+ */
+@media (min-width: 1440px) {
+  .toolbar #size {
+    width: 13em;
+    max-width: 16em;
+  }
+
+  @supports (field-sizing: content) {
+    .toolbar #size {
+      width: auto;
+      field-sizing: content;
+    }
+  }
 }

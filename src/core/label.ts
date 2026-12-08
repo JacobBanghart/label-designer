@@ -69,6 +69,15 @@ export interface LabelSize extends StockSize {
   id: LabelSizeId;
   /** Name in the nominal orientation. Prefer sizeName(), which follows orientation. */
   label: string;
+  /**
+   * What the stock is for, in words a person shopping for labels uses
+   * ("Shipping label"). Many people know what they are printing but not
+   * that a shipping label is 4" x 6", so the Size menu leads with this.
+   * Kept short: it shares the toolbar's one row at 1280px with the size.
+   */
+  use: string;
+  /** Where the size turns up, for a tooltip; omitted when the use says it all. */
+  examples?: string;
 }
 
 /**
@@ -83,16 +92,63 @@ export interface LabelSize extends StockSize {
  * saved documents: never rename or remove one.
  */
 export const LABEL_SIZES: readonly LabelSize[] = [
-  { id: "4x6", label: '4" x 6"', shape: "rect", widthIn: 4, heightIn: 6 },
-  { id: "4x4", label: '4" x 4"', shape: "rect", widthIn: 4, heightIn: 4 },
-  { id: "4x3", label: '4" x 3"', shape: "rect", widthIn: 4, heightIn: 3 },
-  { id: "3x2", label: '3" x 2"', shape: "rect", widthIn: 3, heightIn: 2 },
-  { id: "2.25x1.25", label: '2.25" x 1.25"', shape: "rect", widthIn: 2.25, heightIn: 1.25 },
-  { id: "2x1", label: '2" x 1"', shape: "rect", widthIn: 2, heightIn: 1 },
-  { id: "1.5x1", label: '1.5" x 1"', shape: "rect", widthIn: 1.5, heightIn: 1 },
-  { id: "1x1", label: '1" x 1"', shape: "rect", widthIn: 1, heightIn: 1 },
-  { id: "round108", label: '1.08" round', shape: "round", widthIn: 1.08, heightIn: 1.08 },
-  { id: "round144", label: '1.44" round', shape: "round", widthIn: 1.44, heightIn: 1.44 },
+  {
+    id: "4x6",
+    label: '4" x 6"',
+    use: "Shipping label",
+    examples: "USPS, UPS, FedEx, DHL and marketplace shipping labels",
+    shape: "rect",
+    widthIn: 4,
+    heightIn: 6,
+  },
+  { id: "4x4", label: '4" x 4"', use: "Square label", shape: "rect", widthIn: 4, heightIn: 4 },
+  { id: "4x3", label: '4" x 3"', use: "Box label", shape: "rect", widthIn: 4, heightIn: 3 },
+  {
+    id: "3x2",
+    label: '3" x 2"',
+    use: "Product label",
+    examples: "Product, shelf and storage labels",
+    shape: "rect",
+    widthIn: 3,
+    heightIn: 2,
+  },
+  {
+    id: "2.25x1.25",
+    label: '2.25" x 1.25"',
+    use: "Barcode label",
+    examples: "Amazon FNSKU, UPC and inventory barcode labels",
+    shape: "rect",
+    widthIn: 2.25,
+    heightIn: 1.25,
+  },
+  {
+    id: "2x1",
+    label: '2" x 1"',
+    use: "Price label",
+    examples: "Price, SKU and small barcode labels",
+    shape: "rect",
+    widthIn: 2,
+    heightIn: 1,
+  },
+  { id: "1.5x1", label: '1.5" x 1"', use: "Mini label", shape: "rect", widthIn: 1.5, heightIn: 1 },
+  { id: "1x1", label: '1" x 1"', use: "Square sticker", shape: "rect", widthIn: 1, heightIn: 1 },
+  {
+    id: "round108",
+    label: '1.08" round',
+    use: "Round sticker",
+    shape: "round",
+    widthIn: 1.08,
+    heightIn: 1.08,
+  },
+  {
+    id: "round144",
+    label: '1.44" round',
+    use: "Round seal",
+    examples: "Seals, logo stickers and packaging",
+    shape: "round",
+    widthIn: 1.44,
+    heightIn: 1.44,
+  },
 ];
 
 export function isLabelSizeId(value: unknown): value is LabelSizeId {
@@ -103,6 +159,11 @@ export function getLabelSize(id: LabelSizeId): LabelSize {
   const size = LABEL_SIZES.find((s) => s.id === id);
   if (!size) throw new Error(`Unknown label size: ${id}`);
   return size;
+}
+
+/** What a document's stock is for ("Shipping label"), or null for custom stock. */
+export function stockUse(doc: Pick<SizedDocument, "sizeId">): string | null {
+  return isLabelSizeId(doc.sizeId) ? getLabelSize(doc.sizeId).use : null;
 }
 
 /** The fields of a document that say what stock it is for. */

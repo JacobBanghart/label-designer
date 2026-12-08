@@ -19,6 +19,7 @@ import {
 } from "../core/label.ts";
 import { SUPPORTED_DPIS, type DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
+import { useMediaQuery } from "./useMediaQuery.ts";
 import {
   CUSTOM_OPTION,
   formFromDocument,
@@ -33,6 +34,8 @@ import {
 } from "./sizeForm.ts";
 
 const RECENT_KEY = "label-designer:recent-sizes";
+/** Wide enough for the closed menu to say what the stock is for; app.css agrees. */
+const ROOMY_TOOLBAR = "(min-width: 1440px)";
 
 function loadRecent(): CustomLabelSize[] {
   try {
@@ -73,6 +76,7 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
   const [recent, remember] = useRecentSizes();
   const [dialogOpen, setDialogOpen] = useState(false);
   const menu = sizeMenu(doc, recent);
+  const roomy = useMediaQuery(ROOMY_TOOLBAR);
 
   return (
     <>
@@ -91,8 +95,11 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
         }}
       >
         {menu.presets.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
+          <option key={option.value} value={option.value} title={option.title}>
+            {/* The closed menu shows the chosen option's text. Below 1440px the
+                toolbar row has room for the size only; the list still names
+                every stock, and the canvas header names the chosen one. */}
+            {option.value === menu.value && !roomy && option.short ? option.short : option.label}
           </option>
         ))}
         {menu.custom.length > 0 && (

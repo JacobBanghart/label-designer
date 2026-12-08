@@ -171,6 +171,13 @@ export const CUSTOM_OPTION = "custom-dialog";
 export interface SizeOption {
   value: string;
   label: string;
+  /**
+   * The size alone ('4" x 6"'), for the closed menu where the toolbar has no
+   * room for the use as well. Presets only; custom sizes are only a size.
+   */
+  short?: string;
+  /** Where a preset is used, as a tooltip. */
+  title?: string;
 }
 
 export interface SizeMenu {
@@ -185,13 +192,31 @@ export interface SizeMenu {
  * Options for the Size menu, named as they would be on screen at the label's
  * current orientation: on a label turned wide, 4x6 reads 6" x 4".
  */
+/**
+ * A size name tightened for the toolbar's Size menu: '2.25" x 1.25"' reads
+ * '2¼x1¼"', the way suppliers list it. Round stock keeps its "round".
+ */
+export function compactSizeName(name: string): string {
+  return name
+    .replace(/(\d+)\.25"/g, '$1¼"')
+    .replace(/(\d+)\.5"/g, '$1½"')
+    .replace(/(\d+)\.75"/g, '$1¾"')
+    .replace(/" x /, "x");
+}
+
 export function sizeMenu(
   doc: Pick<LabelDocument, "sizeId" | "customSize" | "orientation">,
   recent: readonly CustomLabelSize[],
 ): SizeMenu {
+  // Led by what the stock is for: plenty of people know they are printing a
+  // shipping label without knowing it is 4" x 6".
   const presets = LABEL_SIZES.map((size) => ({
     value: size.id,
-    label: sizeName(size, doc.orientation),
+    // Thin spaces round the dot: the closed menu is tight even at 1440px.
+    // Beside a use, a round stock's "round" goes without saying.
+    label: `${size.use}\u2009·\u2009${compactSizeName(sizeName(size, doc.orientation)).replace(/" round$/, '"')}`,
+    short: compactSizeName(sizeName(size, doc.orientation)),
+    title: size.examples,
   }));
   const custom = recent.map((stock, index) => ({
     value: `recent:${index}`,

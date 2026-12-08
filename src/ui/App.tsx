@@ -7,7 +7,7 @@ import {
   isTextElement,
   type LabelDocument,
 } from "../core/document.ts";
-import { documentGeometry, formatDimensions } from "../core/label.ts";
+import { documentGeometry, formatDimensions, stockUse } from "../core/label.ts";
 import { getTransport } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createBlankLike, nextId } from "../editor/operations.ts";
@@ -1135,6 +1135,7 @@ export function App() {
           }}
         >
           <div className="stage-meta">
+            {stockUse(doc) && <>{stockUse(doc)} &middot; </>}
             {formatDimensions(geometry.widthIn, geometry.heightIn)} &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
             {monoView && <> &middot; 1-bit view</>}
