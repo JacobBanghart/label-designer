@@ -439,22 +439,31 @@ function versionBits(version: number): number {
   return (version << 12) | rem;
 }
 
+/**
+ * Write both copies of the format information. Bit 0 is the least significant.
+ *
+ * Copy one runs down column 8 (bits 0-7, stepping over the timing row) and
+ * then leftward along row 8 (bits 8-14). Copy two runs leftward along row 8
+ * from the right edge (bits 0-7) and down column 8 to the bottom (bits 8-14),
+ * leaving the always-dark module at (size - 8, 8) alone.
+ *
+ * Written row-for-column (transposed) until 2026-12-08: decoders then read the
+ * wrong mask and error-correction level, and only a code whose mask happened
+ * to survive the misread scanned at all.
+ */
 function applyFormat(g: Grid, ecc: QrEcc, mask: number): void {
   const bits = formatBits(ecc, mask);
   const size = g.size;
   const bit = (i: number) => ((bits >> i) & 1) === 1;
 
-  for (let i = 0; i <= 5; i++) g.dark[8]![i] = bit(i);
-  g.dark[8]![7] = bit(6);
+  for (let i = 0; i <= 5; i++) g.dark[i]![8] = bit(i);
+  g.dark[7]![8] = bit(6);
   g.dark[8]![8] = bit(7);
-  g.dark[7]![8] = bit(8);
-  for (let i = 9; i <= 14; i++) g.dark[14 - i]![8] = bit(i);
+  g.dark[8]![7] = bit(8);
+  for (let i = 9; i <= 14; i++) g.dark[8]![14 - i] = bit(i);
 
-  // The second copy splits 7 bits vertically and 8 horizontally -- NOT 8 and 7.
-  // Taking one bit too many down the column writes over the always-dark module
-  // at (size - 8, 8), which decoders use as a fixed reference.
-  for (let i = 0; i <= 6; i++) g.dark[size - 1 - i]![8] = bit(i);
-  for (let i = 7; i <= 14; i++) g.dark[8]![size - 15 + i] = bit(i);
+  for (let i = 0; i <= 7; i++) g.dark[8]![size - 1 - i] = bit(i);
+  for (let i = 8; i <= 14; i++) g.dark[size - 15 + i]![8] = bit(i);
 }
 
 function applyVersion(g: Grid, version: number): void {

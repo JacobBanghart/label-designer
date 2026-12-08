@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import { describe, expect, it } from "vite-plus/test";
 
 import { encodeCode128 } from "./code128.ts";
@@ -95,6 +96,48 @@ describe("QR", () => {
       }
     }
     expect(TOTAL_CODEWORDS).toHaveLength(MAX_VERSION);
+  });
+
+  it("decodes back to what was encoded, at every ECC level and across versions", () => {
+    // The structural tests below passed for months while the format strip was
+    // written transposed and most codes did not scan. A real decoder reading
+    // the symbol back is the test that matters; jsQR is a dev dependency only.
+    const scale = 4;
+    const quiet = 4;
+    const decode = (qr: ReturnType<typeof encodeQr>) => {
+      const n = (qr.size + 2 * quiet) * scale;
+      const rgba = new Uint8ClampedArray(n * n * 4).fill(255);
+      for (let y = 0; y < qr.size; y++) {
+        for (let x = 0; x < qr.size; x++) {
+          if (!qr.modules[y]![x]) continue;
+          for (let dy = 0; dy < scale; dy++) {
+            for (let dx = 0; dx < scale; dx++) {
+              const i = (((y + quiet) * scale + dy) * n + (x + quiet) * scale + dx) * 4;
+              rgba[i] = rgba[i + 1] = rgba[i + 2] = 0;
+            }
+          }
+        }
+      }
+      return jsQR(rgba, n, n, { inversionAttempts: "dontInvert" })?.data ?? null;
+    };
+    const values = [
+      "BIN-42",
+      "HELLO WORLD",
+      "https://example.com/bin/42",
+      "WIFI:T:WPA;S:Guest\\; Net;P:hunter2\\:42;;",
+      "Grüße 東京",
+    ];
+    for (let n = 1; n <= 271; n += 9) values.push("z9/".repeat(91).slice(0, n));
+    const versions = new Set<number>();
+    for (const ecc of ["L", "M", "Q", "H"] as const) {
+      for (const value of values) {
+        if (fitVersion(new TextEncoder().encode(value).length, ecc) === null) continue;
+        const qr = encodeQr(value, ecc);
+        versions.add(qr.version);
+        expect(decode(qr), `${ecc} v${qr.version} ${value}`).toBe(value);
+      }
+    }
+    expect(versions.size).toBe(MAX_VERSION);
   });
 
   it("produces the right module count for its version", () => {
