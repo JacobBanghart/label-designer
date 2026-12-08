@@ -168,7 +168,8 @@ input[type="number"] {
 }
 
 .sidebar {
-  width: 280px;
+  /* Set by the divider beside it (SidebarResizer.tsx); 280px until dragged. */
+  width: var(--sidebar-width, 280px);
   flex-shrink: 0;
   background: var(--panel);
   border-left: 1px solid var(--border);
@@ -3626,4 +3627,60 @@ dialog.modal[data-scroll~="down"]::after {
 
 .library-list li > .move-buttons {
   margin-left: auto;
+}
+
+/* ==========================================================================
+ * Resizable sidebar (desktop): the divider between the canvas and the sidebar
+ * (SidebarResizer.tsx). It sits over the sidebar's left border and lights up
+ * on hover, drag and keyboard focus; the phone layout has none.
+ * ========================================================================== */
+
+.sidebar-resizer {
+  position: relative;
+  flex: 0 0 10px;
+  /* A 10px grab area centred on the sidebar's border, taking no layout room. */
+  margin: 0 -5px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 3px;
+  background: transparent;
+  transition: background 120ms ease-out;
+  pointer-events: none;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer.dragging::after {
+  background: var(--accent);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+.sidebar-resizer:focus-visible::after {
+  left: 3px;
+  width: 4px;
+  background: var(--accent);
+}
+
+/* While dragging, the whole page shows the resize cursor and nothing selects. */
+.resizing-sidebar,
+.resizing-sidebar * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+@media (max-width: 720px) {
+  .sidebar-resizer {
+    display: none;
+  }
 }

@@ -116,6 +116,8 @@ import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
 import { useLabelUndo } from "./useLabelUndo.ts";
+import { SidebarResizer, useSidebarWidth } from "./SidebarResizer.tsx";
+import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
@@ -251,6 +253,9 @@ export function App() {
   useTabScrollReset(sidebarRef, sidebarTab);
   /** Phone: the sidebar is a bottom sheet with a grab handle. */
   const sheet = useBottomSheet(sidebarRef, selectedIds, sidebarTab);
+  /** Desktop: the sidebar's width, set by dragging the divider beside it. */
+  const sidebarWidth = useSidebarWidth();
+  const narrow = useMediaQuery(NARROW_QUERY);
   /** A finger, not a mouse: hints say "tap" rather than "click". */
   const coarse = useCoarsePointer();
   useKeyboardViewport();
@@ -1307,10 +1312,13 @@ export function App() {
           </div>
         </main>
 
+        {!narrow && <SidebarResizer sidebar={sidebarWidth} />}
         <aside
+          id="sidebar"
           className={sheet.dragging ? "sidebar dragging" : "sidebar"}
           ref={sidebarRef}
           data-sheet={sheet.snap}
+          style={narrow ? undefined : sidebarWidth.style}
         >
           <SheetHandle sheet={sheet} />
           <EditingBar doc={doc} selectedIds={selectedIds} tab={sidebarTab} />
