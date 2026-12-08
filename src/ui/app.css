@@ -1670,9 +1670,26 @@ kbd {
   align-items: center;
 }
 
-/* Closing the card is for phones, where it covers the panel (see below). */
+/* The card can be closed, for anyone who would rather start on the bare label. */
 .empty-state-close {
-  display: none;
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.empty-state-close:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.empty-state h2 {
+  padding-right: 36px;
 }
 
 /* Keyboard tips are beside the point under a finger. */
@@ -1703,18 +1720,6 @@ kbd {
     border-radius: 14px 14px 0 0;
     box-shadow: 0 -6px 24px rgba(20, 22, 26, 0.14);
     z-index: 20;
-  }
-
-  .empty-state-close {
-    display: block;
-    position: absolute;
-    top: 6px;
-    right: 8px;
-    border-color: transparent;
-    background: none;
-    font-size: 22px;
-    line-height: 1;
-    color: var(--muted);
   }
 
   .empty-tips,

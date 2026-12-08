@@ -8,8 +8,11 @@
  *
  * On a phone it docks to the bottom of the screen, over the panel, instead of
  * floating over the label: the stage there is too short for the card and the
- * label both, and the card hid the top of the label. There it can be closed,
- * for anyone who wants the panel underneath; it stays closed for this label.
+ * label both, and the card hid the top of the label.
+ *
+ * Its close button (or Escape inside it) puts it away for this label, on any
+ * screen: for anyone who would rather start on the bare label, or wants the
+ * phone panel underneath. Another label shows it again.
  */
 
 import { useRef, useState } from "react";
@@ -62,11 +65,21 @@ export function EmptyState({
   }
 
   return (
-    <section ref={cardRef} className="empty-state" aria-labelledby="empty-state-title">
+    <section
+      ref={cardRef}
+      className="empty-state"
+      aria-labelledby="empty-state-title"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        setClosedFor(doc.id);
+      }}
+    >
       <button
         type="button"
         className="empty-state-close"
         aria-label="Close templates"
+        title="Close"
         onClick={() => setClosedFor(doc.id)}
       >
         &times;
