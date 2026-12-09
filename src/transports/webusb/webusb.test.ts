@@ -116,3 +116,75 @@ describe("getGrantedDevice", () => {
     }
   });
 });
+
+describe("Windows", () => {
+  it("is told apart by Client Hints first, the user agent string otherwise", async () => {
+    const { isWindows } = await import("./windows.ts");
+    const win = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130";
+    const linux = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130";
+    expect(isWindows({ userAgent: win })).toBe(true);
+    expect(isWindows({ userAgent: linux })).toBe(false);
+    expect(isWindows({ userAgent: linux, userAgentData: { platform: "Windows" } })).toBe(true);
+    expect(isWindows({ userAgent: win, userAgentData: { platform: "macOS" } })).toBe(false);
+    expect(isWindows({ userAgent: win, userAgentData: { platform: "" } })).toBe(true);
+    expect(isWindows(undefined)).toBe(false);
+  });
+
+  /** A printer whose open() fails the way Chrome's does on Windows. */
+  function deniedDevice(): USBDevice {
+    return {
+      opened: false,
+      configuration: null,
+      configurations: [
+        {
+          interfaces: [
+            {
+              interfaceNumber: 0,
+              alternates: [
+                {
+                  interfaceClass: 0x07,
+                  endpoints: [{ direction: "out", type: "bulk", endpointNumber: 1 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      open: async () => {
+        throw new DOMException("Access denied.", "SecurityError");
+      },
+      close: async () => {},
+      releaseInterface: async () => {},
+    } as unknown as USBDevice;
+  }
+
+  it("reports Windows' Access denied as Windows' doing, with its own remedy", async () => {
+    const { sendToDevice } = await import("./index.ts");
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" });
+    const result = await sendToDevice(deniedDevice(), new Uint8Array([1]));
+    expect(result).toMatchObject({ ok: false, reason: "access-denied" });
+    expect(result.message).toMatch(/Windows/);
+    expect(result.message).not.toMatch(/usblp/);
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the Linux advice on Linux", async () => {
+    const { sendToDevice } = await import("./index.ts");
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" });
+    const result = await sendToDevice(deniedDevice(), new Uint8Array([1]));
+    expect(result.message).toMatch(/usblp/);
+    vi.unstubAllGlobals();
+  });
+
+  it("finds out at connect time whether the printer can be opened", async () => {
+    const { probeDevice } = await import("./index.ts");
+    const { isAccessDenied } = await import("./windows.ts");
+    expect(isAccessDenied(await probeDevice(deniedDevice()))).toBe(true);
+    const fine = Object.assign(deniedDevice(), {
+      open: async () => {},
+      claimInterface: async () => {},
+      selectConfiguration: async () => {},
+    });
+    expect(await probeDevice(fine)).toBeNull();
+  });
+});

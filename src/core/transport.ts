@@ -43,6 +43,12 @@ export interface PrintResult {
   ok: boolean;
   /** Human-readable detail, present on failure. */
   message?: string;
+  /**
+   * Why it failed, where the UI has a remedy to offer beyond the message.
+   * "access-denied": the operating system is holding the device (on Windows,
+   * its printer driver always does, so the UI shows the Windows options).
+   */
+  reason?: "access-denied";
 }
 
 export interface PrintTransport {

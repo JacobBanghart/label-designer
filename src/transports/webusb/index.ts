@@ -26,14 +26,8 @@ import {
   type PrintTransport,
   type TransportCaps,
 } from "../../core/transport.ts";
-import {
-  effectiveLanguage,
-  encodeFor,
-  isReceiptWidth,
-  loadProfile,
-  profileKey,
-  RECEIPT_MAKERS,
-} from "./profile.ts";
+import { encodeLabels, profileKey, RECEIPT_MAKERS } from "./profile.ts";
+import { isAccessDenied, isWindows, WINDOWS_USB_BLOCKED } from "./windows.ts";
 
 /** USB printer class. Devices exposing it are candidates for direct printing. */
 const USB_CLASS_PRINTER = 0x07;
@@ -212,6 +206,35 @@ function findBulkOutOfClass(device: USBDevice, interfaceClass: number): Endpoint
   return null;
 }
 
+/**
+ * Open and claim the printer, then let it go again: whether printing to it can
+ * work at all, found at connect time rather than at the first print. Resolves
+ * to null when it can, or the error.
+ *
+ * Used on Windows only, where the OS's printer driver makes open() fail for
+ * printer-class devices; elsewhere connect behaves as it always has.
+ */
+export async function probeDevice(device: USBDevice): Promise<unknown> {
+  const endpoint = findBulkOut(device);
+  try {
+    if (!device.opened) await device.open();
+    if (device.configuration === null) await device.selectConfiguration(1);
+    if (endpoint) {
+      await device.claimInterface(endpoint.interfaceNumber);
+      await device.releaseInterface(endpoint.interfaceNumber);
+    }
+    return null;
+  } catch (err) {
+    return err;
+  } finally {
+    try {
+      if (device.opened) await device.close();
+    } catch {
+      // Best-effort: the probe's answer is already known.
+    }
+  }
+}
+
 /** Chunked so a large label does not fail on a single oversized transfer. */
 const CHUNK_BYTES = 16 * 1024;
 
@@ -235,10 +258,16 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    // On Windows this is always the OS's printer driver, and the remedy is
+    // not the Linux one below.
+    if (isAccessDenied(err) && isWindows()) {
+      return { ok: false, reason: "access-denied", message: WINDOWS_USB_BLOCKED };
+    }
     // The overwhelmingly common failure, and the one with a real remedy.
     if (/access|claim|denied|SecurityError|NetworkError/i.test(message)) {
       return {
         ok: false,
+        reason: "access-denied",
         message:
           "Could not claim the printer. The operating system is probably still holding it " +
           "(on Linux, the usblp kernel module). See docs/direct-usb.md.",
@@ -254,30 +283,13 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
   }
 }
 
-/**
- * Labels in the printer's language, with its saved settings, concatenated.
- *
- * Until a language is picked, the suggestion uses the label's width to tell
- * receipt paper from labels -- the same test the Printer tab applies to the
- * open document, so the tab shows the language Print will use.
- */
+/** Labels in the printer's language, with its saved settings (profile.ts). */
 export function encodeForDevice(
   device: USBDevice,
   rasters: readonly MonoRaster[],
   copies: number,
 ): Uint8Array {
-  const profile = loadProfile(device);
-  const chunks = rasters.map((raster) => {
-    const language = effectiveLanguage(profile, device, isReceiptWidth(raster.widthPx, raster.dpi));
-    return encodeFor(language, profile, raster, copies);
-  });
-  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
+  return encodeLabels(device, rasters, copies);
 }
 
 export const webUsbTransport: PrintTransport = {

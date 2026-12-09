@@ -6,7 +6,7 @@ import { resolveGeometry } from "../../core/label.ts";
 import { createMonoRaster } from "../../core/raster.ts";
 import { inToPt } from "../../core/units.ts";
 
-import { createPdfPages } from "./index.ts";
+import { createPdfPages, labelPageHtml } from "./index.ts";
 
 describe("createPdfPages", () => {
   it("writes one page per raster, each at the exact label size", async () => {
@@ -49,5 +49,40 @@ describe("createPdfPages", () => {
   it("is a valid empty PDF before any page is added", async () => {
     const pages = await createPdfPages();
     expect(pages.pageCount).toBe(0);
+  });
+});
+
+describe("labelPageHtml", () => {
+  it("makes each page exactly the label, with no margin, smoothing or colour adjustment", () => {
+    const html = labelPageHtml({
+      images: ["data:a", "data:b"],
+      widthIn: 4,
+      heightIn: 6,
+      copies: 2,
+      rotation: 0,
+    });
+    expect(html).toContain("@page { size: 4in 6in; margin: 0; }");
+    expect(html).toMatch(/width: 4in;\s+height: 6in;/);
+    expect(html).toContain("image-rendering: pixelated;");
+    expect(html).toContain("print-color-adjust: exact;");
+    // Copies consecutive per label.
+    expect([...html.matchAll(/src="(data:\w)"/g)].map((m) => m[1])).toEqual([
+      "data:a",
+      "data:a",
+      "data:b",
+      "data:b",
+    ]);
+  });
+
+  it("turns the page with the label on a quarter turn, so nothing is scaled to fit", () => {
+    const html = labelPageHtml({
+      images: ["data:a"],
+      widthIn: 2,
+      heightIn: 1,
+      copies: 1,
+      rotation: 90,
+    });
+    expect(html).toContain("@page { size: 1in 2in; margin: 0; }");
+    expect(html).toContain("rotate(90deg)");
   });
 });

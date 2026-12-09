@@ -13,11 +13,13 @@ import { DPI, inToPt } from "../../core/units.ts";
 import type {
   PrintOptions,
   PrintResult,
+  PrintRotation,
   PrintTransport,
   TransportCaps,
 } from "../../core/transport.ts";
 
 import { encodeMonoRasterAsPng } from "../../core/png.ts";
+import { printInFrame } from "../printFrame.ts";
 
 /**
  * Build a print-ready PDF from a MonoRaster.
@@ -97,169 +99,125 @@ export async function createPdfPages(): Promise<PdfPageBuilder> {
   };
 }
 
-/** Open `bytes` (a PDF) in a hidden iframe and trigger the browser print dialog. */
+/** What labelPageHtml lays out: one image per label, all the same stock. */
+export interface LabelPageInput {
+  /** PNG data URLs, one per distinct label. */
+  images: readonly string[];
+  /** The label's size in inches, before rotation. */
+  widthIn: number;
+  heightIn: number;
+  copies: number;
+  rotation: PrintRotation;
+}
+
+/**
+ * The print document: one page per label copy, each page exactly the label's
+ * physical size, the image filling it 1:1.
+ *
+ * Every rule here keeps the driver's output identical to the raster:
+ *
+ * - @page is the label's size with zero margin, so there is nothing to fit or
+ *   scale. Zero margin also leaves no room for the browser's header and footer
+ *   (date, title, URL), which Chrome prints in the margins.
+ * - The image is sized in inches to match the page, and never smoothed: a
+ *   smoothed 1-bit image arrives at the driver as grey and is re-dithered.
+ * - Colour adjustment is off, so blacks are not lightened to save ink.
+ *
+ * On Windows the driver still has to be told the paper size (the checklist
+ * says so); Chrome cannot add a size the driver does not offer.
+ */
+export function labelPageHtml(input: LabelPageInput): string {
+  const { widthIn, heightIn, rotation } = input;
+  const copies = Math.max(1, Math.round(input.copies));
+
+  /*
+   * A quarter turn swaps which way the page runs, so the @page size has to
+   * swap with it -- otherwise the browser scales the content to fit a page
+   * of the wrong shape, which is the failure this whole feature exists to
+   * avoid.
+   */
+  const quarter = rotation === 90 || rotation === 270;
+  const pageW = quarter ? heightIn : widthIn;
+  const pageH = quarter ? widthIn : heightIn;
+
+  // Copies are consecutive per label, matching what a printer does with a
+  // copy count -- all of label 1, then all of label 2.
+  const pages = input.images
+    .flatMap((url) =>
+      Array.from({ length: copies }, () => `<div class="page"><img src="${url}" alt=""></div>`),
+    )
+    .join("");
+
+  return `<!doctype html><html><head><meta charset="utf-8"><title></title><style>
+    @page { size: ${pageW}in ${pageH}in; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+    .page {
+      width: ${pageW}in;
+      height: ${pageH}in;
+      position: relative;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    .page img {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: ${widthIn}in;
+      height: ${heightIn}in;
+      /* Rotate about the centre so the artwork stays centred on the page
+         whichever way it is turned. */
+      transform: translate(-50%, -50%) rotate(${rotation}deg);
+      /* Never smooth a 1-bit image; show the real dots. crisp-edges first,
+         for browsers that lack pixelated. */
+      image-rendering: crisp-edges;
+      image-rendering: pixelated;
+      /* Stop the browser lightening blacks to save ink. */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  </style></head><body>${pages}</body></html>`;
+}
+
 /**
  * Print by loading an HTML page containing the label image into a same-origin
- * iframe, with an exact @page size.
- *
- * The obvious approach -- put the PDF in an iframe and call print() -- does not
- * work in Chrome. PDFs are rendered by the PDFium plugin, which does not
- * reliably expose print() to the parent frame, and a zero-size hidden iframe
- * may never load the plugin at all, so onload never fires and nothing happens
- * with no error. That silent failure is what this replaces.
- *
- * HTML avoids the plugin entirely. Geometry is preserved by setting @page to the
- * label's exact physical size with zero margin, and sizing the image in inches
- * to match, so there is nothing for the browser to scale.
+ * iframe, with an exact @page size (labelPageHtml).
  */
-function printRasterViaHtml(
+async function printRasterViaHtml(
   rasters: readonly MonoRaster[],
   options: PrintOptions,
 ): Promise<PrintResult> {
-  return new Promise((resolve) => {
-    if (typeof document === "undefined" || typeof window === "undefined") {
-      resolve({ ok: false, message: "No browser environment available to print in." });
-      return;
-    }
+  const images: string[] = [];
+  for (const raster of rasters) {
+    const png = await encodeMonoRasterAsPng(raster);
+    let binary = "";
+    for (const byte of png) binary += String.fromCharCode(byte);
+    images.push(`data:image/png;base64,${btoa(binary)}`);
+  }
 
-    void (async () => {
-      try {
-        const dataUrls: string[] = [];
-        for (const raster of rasters) {
-          const png = await encodeMonoRasterAsPng(raster);
-          let binary = "";
-          for (const byte of png) binary += String.fromCharCode(byte);
-          dataUrls.push(`data:image/png;base64,${btoa(binary)}`);
-        }
+  // Every label in a merge run is the same stock, so one @page size covers
+  // the document.
+  const first = rasters[0]!;
+  const html = labelPageHtml({
+    images,
+    widthIn: first.widthPx / first.dpi,
+    heightIn: first.heightPx / first.dpi,
+    copies: options.copies,
+    rotation: options.rotation ?? 0,
+  });
 
-        // Every label in a merge run is the same stock, so one @page size
-        // covers the document.
-        const first = rasters[0]!;
-        const widthIn = first.widthPx / first.dpi;
-        const heightIn = first.heightPx / first.dpi;
-        const copies = Math.max(1, Math.round(options.copies));
-        const rotation = options.rotation ?? 0;
-
-        /*
-         * A quarter turn swaps which way the page runs, so the @page size has to
-         * swap with it -- otherwise the browser scales the content to fit a page
-         * of the wrong shape, which is the failure this whole feature exists to
-         * avoid.
-         */
-        const quarter = rotation === 90 || rotation === 270;
-        const pageW = quarter ? heightIn : widthIn;
-        const pageH = quarter ? widthIn : heightIn;
-
-        // Copies are consecutive per label, matching what a printer does with a
-        // copy count -- all of label 1, then all of label 2.
-        const pages = dataUrls
-          .flatMap((url) =>
-            Array.from(
-              { length: copies },
-              () => `<div class="page"><img src="${url}" alt=""></div>`,
-            ),
-          )
-          .join("");
-
-        const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-          @page { size: ${pageW}in ${pageH}in; margin: 0; }
-          html, body { margin: 0; padding: 0; background: #fff; }
-          .page {
-            width: ${pageW}in;
-            height: ${pageH}in;
-            position: relative;
-            overflow: hidden;
-            page-break-after: always;
-            break-after: page;
-          }
-          .page:last-child { page-break-after: auto; break-after: auto; }
-          .page img {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: ${widthIn}in;
-            height: ${heightIn}in;
-            /* Rotate about the centre so the artwork stays centred on the page
-               whichever way it is turned. */
-            transform: translate(-50%, -50%) rotate(${rotation}deg);
-            /* Never smooth a 1-bit image; show the real dots. */
-            image-rendering: pixelated;
-            /* Stop the browser lightening blacks to save ink. */
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-        </style></head><body>${pages}</body></html>`;
-
-        const iframe = document.createElement("iframe");
-        // Not display:none and not 0x0: some browsers skip layout and loading
-        // entirely for those, which is half of why the old version failed.
-        iframe.setAttribute("aria-hidden", "true");
-        iframe.style.position = "fixed";
-        iframe.style.left = "-10000px";
-        iframe.style.top = "0";
-        iframe.style.width = "1px";
-        iframe.style.height = "1px";
-        iframe.style.opacity = "0";
-        iframe.style.border = "0";
-
-        let settled = false;
-        const finish = (result: PrintResult) => {
-          if (settled) return;
-          settled = true;
-          // Leave the iframe alive briefly: removing it while the dialog is
-          // open cancels the job in some browsers.
-          setTimeout(() => iframe.remove(), 60_000);
-          resolve(result);
-        };
-
-        let printing = false;
-        iframe.onload = () => {
-          const contentWindow = iframe.contentWindow;
-          if (!contentWindow) {
-            finish({ ok: false, message: "Print frame has no content window." });
-            return;
-          }
-          /*
-           * Only the label pages, and only once. An iframe attached before its
-           * content loads about:blank first and fires load for that too:
-           * printing it opened a blank print dialog, and the real one only
-           * appeared after that was cancelled.
-           */
-          if (printing || !contentWindow.document.querySelector(".page")) return;
-          printing = true;
-          // Wait for the image itself, not just the document: printing before
-          // it decodes yields a blank page.
-          const image = contentWindow.document.querySelector("img");
-          const go = () => {
-            try {
-              contentWindow.focus();
-              contentWindow.print();
-              finish({ ok: true });
-            } catch (err) {
-              finish({
-                ok: false,
-                message: err instanceof Error ? err.message : "Could not open the print dialog.",
-              });
-            }
-          };
-          if (image && !image.complete) image.addEventListener("load", go, { once: true });
-          else go();
-        };
-
-        // Content first, then attach, so the frame's first load is the label.
-        iframe.srcdoc = html;
-        document.body.appendChild(iframe);
-
-        // If onload never fires, say so rather than appearing to succeed.
-        setTimeout(
-          () =>
-            finish({ ok: false, message: "The print frame did not load. Try exporting a PDF." }),
-          15_000,
-        );
-      } catch (err) {
-        resolve({ ok: false, message: err instanceof Error ? err.message : String(err) });
-      }
-    })();
+  return printInFrame(html, {
+    isReady: (doc) => doc.querySelector(".page") !== null,
+    // Wait for the image itself, not just the document: printing before it
+    // decodes yields a blank page.
+    beforePrint: (doc) => {
+      const image = doc.querySelector("img");
+      if (!image || image.complete) return Promise.resolve();
+      return new Promise((resolve) =>
+        image.addEventListener("load", () => resolve(), { once: true }),
+      );
+    },
   });
 }
 

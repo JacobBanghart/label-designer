@@ -34,8 +34,19 @@ export interface PrinterProfile {
   escpos: EscPosSettings;
 }
 
-/** The fields of a USBDevice that identify it; all optional, as fakes lack them. */
-export type DeviceIdentity = Partial<Pick<USBDevice, "vendorId" | "productId" | "serialNumber">>;
+/**
+ * What identifies a printer; all optional, as fakes lack them. A USB printer
+ * gives the fields of its USBDevice. A printer on a serial port (serial.ts)
+ * gives the USB ids of the port's adapter where it has them, and is marked
+ * `port: "serial"` so its settings are kept apart from any USB printer's. The
+ * ZPL printer behind a Windows text-only queue (../textqueue) is the one
+ * `port: "text-queue"`.
+ */
+export type DeviceIdentity = Partial<Pick<USBDevice, "vendorId" | "productId" | "serialNumber">> & {
+  port?: "serial" | "text-queue";
+  /** A Bluetooth serial port's service class, which tells such ports apart. */
+  bluetoothService?: string;
+};
 
 const ZEBRA = 0x0a5f;
 
@@ -115,6 +126,10 @@ function hex4(value: number | undefined): string {
 /** The storage key for a printer: vendor, product and serial number. */
 export function profileKey(device: DeviceIdentity | null): string {
   if (!device) return `${PROFILE_PREFIX}none`;
+  if (device.port === "text-queue") return `${PROFILE_PREFIX}text-queue`;
+  if (device.port === "serial") {
+    return `${PROFILE_PREFIX}serial:${hex4(device.vendorId)}:${hex4(device.productId)}:${device.bluetoothService ?? ""}`;
+  }
   return `${PROFILE_PREFIX}${hex4(device.vendorId)}:${hex4(device.productId)}:${device.serialNumber ?? ""}`;
 }
 
@@ -177,4 +192,31 @@ export function encodeFor(
     case "tspl":
       return encodeTspl(raster, { ...profile.tspl, copies });
   }
+}
+
+/**
+ * Labels in a printer's language, with its saved settings, concatenated: the
+ * bytes for one print, whichever way they reach the printer (USB or serial).
+ *
+ * Until a language is picked, the suggestion uses the label's width to tell
+ * receipt paper from labels -- the same test the Printer tab applies to the
+ * open document, so the tab shows the language Print will use.
+ */
+export function encodeLabels(
+  device: DeviceIdentity | null,
+  rasters: readonly MonoRaster[],
+  copies: number,
+): Uint8Array {
+  const profile = loadProfile(device);
+  const chunks = rasters.map((raster) => {
+    const language = effectiveLanguage(profile, device, isReceiptWidth(raster.widthPx, raster.dpi));
+    return encodeFor(language, profile, raster, copies);
+  });
+  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
 }
