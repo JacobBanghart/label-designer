@@ -1,13 +1,15 @@
 /**
  * Direct-to-printer transport over WebUSB.
  *
- * Sends TSPL straight to the printer's bulk endpoint, skipping the print
+ * Sends the printer's own command language -- TSPL, ZPL or ESC/POS, per
+ * printer (profile.ts) -- straight to its bulk endpoint, skipping the print
  * dialog, CUPS, and the vendor driver entirely. That matters because every
  * failure this project hit while printing lived in one of those layers:
  * Chrome's paper handling, CUPS filters, and a driver that silently rotated 2x1
  * media 180 degrees with no way for a web page to correct it.
  *
- * Speaking TSPL ourselves turns each of those into a parameter we set.
+ * Speaking the printer's language ourselves turns each of those into a
+ * parameter we set.
  *
  * WHAT THIS COSTS: the browser can only claim an interface the operating system
  * is not holding. On Linux the kernel's usblp module claims printer-class
@@ -15,7 +17,6 @@
  * it from CUPS. See docs/direct-usb.md.
  */
 
-import { encodeTspl, type TsplSettings, DEFAULT_TSPL_SETTINGS } from "../../core/tspl.ts";
 import type { MonoRaster } from "../../core/raster.ts";
 import { DPI } from "../../core/units.ts";
 import {
@@ -25,30 +26,10 @@ import {
   type PrintTransport,
   type TransportCaps,
 } from "../../core/transport.ts";
+import { effectiveLanguage, encodeFor, isReceiptWidth, loadProfile } from "./profile.ts";
 
 /** USB printer class. Devices exposing it are candidates for direct printing. */
 const USB_CLASS_PRINTER = 0x07;
-
-/** Settings persist per browser, not per label: they describe the hardware. */
-const SETTINGS_KEY = "label-designer:tspl";
-
-export function loadTsplSettings(): TsplSettings {
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_TSPL_SETTINGS };
-    return { ...DEFAULT_TSPL_SETTINGS, ...(JSON.parse(raw) as Partial<TsplSettings>) };
-  } catch {
-    return { ...DEFAULT_TSPL_SETTINGS };
-  }
-}
-
-export function saveTsplSettings(settings: TsplSettings): void {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    // A lost preference is not worth interrupting a print for.
-  }
-}
 
 export function isWebUsbSupported(): boolean {
   return typeof navigator !== "undefined" && "usb" in navigator;
@@ -104,7 +85,7 @@ export function requestDeviceError(err: unknown): string | null {
   const message = err instanceof Error ? err.message : String(err);
   if (name === "NotFoundError") {
     if (!message || /no device selected/i.test(message)) return null;
-    return "No compatible printer found. Check it is plugged in, switched on and set to label (TSPL) mode, then try again.";
+    return "No compatible printer found. Check it is plugged in, switched on and not in a mode the computer cannot see (some printers have a USB mode switch), then try again.";
   }
   if (name === "SecurityError" || name === "NotAllowedError") {
     return "The browser blocked USB access for this page. Allow USB devices for this site in the browser's site settings, then try again.";
@@ -227,6 +208,32 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
   }
 }
 
+/**
+ * Labels in the printer's language, with its saved settings, concatenated.
+ *
+ * Until a language is picked, the suggestion uses the label's width to tell
+ * receipt paper from labels -- the same test the Printer tab applies to the
+ * open document, so the tab shows the language Print will use.
+ */
+export function encodeForDevice(
+  device: USBDevice,
+  rasters: readonly MonoRaster[],
+  copies: number,
+): Uint8Array {
+  const profile = loadProfile(device);
+  const chunks = rasters.map((raster) => {
+    const language = effectiveLanguage(profile, device, isReceiptWidth(raster.widthPx, raster.dpi));
+    return encodeFor(language, profile, raster, copies);
+  });
+  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
 export const webUsbTransport: PrintTransport = {
   id: "webusb",
   label: "Direct to printer (USB)",
@@ -246,18 +253,18 @@ export const webUsbTransport: PrintTransport = {
       return { ok: false, message: "No printer connected. Use Connect printer first." };
     }
 
-    const settings = loadTsplSettings();
-    const bytes = encodeTspl(raster, { ...settings, copies: options.copies });
+    const bytes = encodeForDevice(device, [raster], options.copies);
     return sendToDevice(device, bytes);
   },
 
   /*
-   * A merge run goes down the wire as one concatenated TSPL stream.
+   * A merge run goes down the wire as one concatenated stream.
    *
-   * TSPL is a command language, not a page format: each label is its own
-   * header/BITMAP/PRINT sequence, and the printer executes them in order. One
-   * transfer is markedly faster than one per label over USB, and it cannot
-   * interleave with anything else.
+   * Each label's encoding is a complete job in every language here (a TSPL
+   * header/BITMAP/PRINT sequence, a ZPL ^XA...^XZ format, an ESC/POS receipt
+   * ending in its cut), and the printer executes them in order. One transfer
+   * is markedly faster than one per label over USB, and it cannot interleave
+   * with anything else.
    */
   async printBatch(rasters, options): Promise<PrintResult> {
     const device = await getGrantedDevice();
@@ -265,17 +272,7 @@ export const webUsbTransport: PrintTransport = {
       return { ok: false, message: "No printer connected. Use Connect printer first." };
     }
 
-    const settings = loadTsplSettings();
-    const chunks = rasters.map((raster) =>
-      encodeTspl(raster, { ...settings, copies: options.copies }),
-    );
-    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
+    const bytes = encodeForDevice(device, rasters, options.copies);
     return sendToDevice(device, bytes);
   },
 };

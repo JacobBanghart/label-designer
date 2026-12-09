@@ -16,6 +16,7 @@ import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
 import { isWebUsbSupported } from "../transports/webusb/index.ts";
+import { isReceiptWidth } from "../transports/webusb/profile.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { EMPTY_WIFI, encodeWifi } from "../editor/qrContent.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
@@ -1619,6 +1620,7 @@ export function App() {
 
                 <PrinterPanel
                   usb={usb}
+                  receiptStock={isReceiptWidth(geometry.widthPx, geometry.dpi)}
                   onShowSetup={() => setUsbSetupOpen(true)}
                   notify={toast.show}
                   onTestPrint={async () => {

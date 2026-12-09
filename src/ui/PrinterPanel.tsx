@@ -1,16 +1,29 @@
 /**
  * Direct USB printer connection and its settings.
  *
- * These settings describe the hardware, not the label, so they live per browser
+ * These settings describe the hardware, not the label, so they live per printer
  * rather than in a document -- and they are exactly the knobs that were
  * previously locked inside a driver: rotation, darkness, media gap, and
- * registration offset.
+ * registration offset. Which of them exist depends on the printer's language
+ * (TSPL, ZPL or ESC/POS), so only those are shown.
  */
 
 import { useState } from "react";
 
+import { DEFAULT_ESCPOS_SETTINGS, type EscPosSettings } from "../core/escpos.ts";
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
-import { loadTsplSettings, saveTsplSettings } from "../transports/webusb/index.ts";
+import { DEFAULT_ZPL_SETTINGS, type ZplSettings } from "../core/zpl.ts";
+import {
+  effectiveLanguage,
+  loadProfile,
+  PRINTER_LANGUAGES,
+  profileKey,
+  saveProfile,
+  suggestionReason,
+  suggestLanguage,
+  type PrinterLanguage,
+  type PrinterProfile,
+} from "../transports/webusb/profile.ts";
 import type { ToastOptions } from "./Toast.tsx";
 import type { UsbPrinter } from "./useUsbPrinter.ts";
 
@@ -22,20 +35,18 @@ interface Props {
   notify: (options: ToastOptions) => void;
   /** Prints a calibration label with the settings as they currently stand. */
   onTestPrint: () => Promise<string | null>;
+  /**
+   * Whether the open label is receipt paper, which suggests ESC/POS for a
+   * printer whose language has not been picked. Print makes the same call
+   * from the label's width (isReceiptWidth).
+   */
+  receiptStock: boolean;
 }
 
-export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint }: Props) {
-  const [testing, setTesting] = useState(false);
+export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint, receiptStock }: Props) {
   const { device } = usb;
-  const [settings, setSettings] = useState<TsplSettings>(() => loadTsplSettings());
   // A failed test print; a failed connect is the hook's (usb.error).
   const [error, setError] = useState<string | null>(null);
-
-  const update = (patch: Partial<TsplSettings>) => {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    saveTsplSettings(next);
-  };
 
   if (usb.notice) {
     return (
@@ -103,139 +114,350 @@ export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint }: Props) {
             Print sends labels straight to this printer. To use the system dialog for a print, use
             the arrow beside Print.
           </p>
-
-          <div className="field">
-            <span>Direction</span>
-            <div className="segmented">
-              {([0, 1] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={settings.direction === value}
-                  className={settings.direction === value ? "active" : ""}
-                  onClick={() => update({ direction: value })}
-                >
-                  {value === 0 ? "Normal" : "Flipped"}
-                </button>
-              ))}
-            </div>
-            {/* This is the setting that was unreachable through the print
-                dialog and made 2x1 stock print upside down. */}
-            <p className="hint">Use Flipped if labels come out upside down.</p>
-          </div>
-
-          <div className="field-row">
-            <label className="field">
-              <span>Darkness (0&ndash;15)</span>
-              <input
-                type="number"
-                min={0}
-                max={15}
-                value={settings.density}
-                onChange={(event) => update({ density: Number(event.target.value) })}
-              />
-            </label>
-            <label className="field">
-              <span>Speed (1&ndash;8)</span>
-              <input
-                type="number"
-                min={1}
-                max={8}
-                value={settings.speed}
-                onChange={(event) => update({ speed: Number(event.target.value) })}
-              />
-            </label>
-          </div>
-
-          <div className="field-row">
-            <label className="field">
-              <span>Offset X (dots)</span>
-              <input
-                type="number"
-                min={-200}
-                max={200}
-                value={settings.offsetXDots}
-                onChange={(event) => update({ offsetXDots: Number(event.target.value) })}
-              />
-            </label>
-            <label className="field">
-              <span>Offset Y (dots)</span>
-              <input
-                type="number"
-                min={-200}
-                max={200}
-                value={settings.offsetYDots}
-                onChange={(event) => update({ offsetYDots: Number(event.target.value) })}
-              />
-            </label>
-          </div>
-          <p className="hint">
-            Offsets nudge the whole label; 13 dots is about 1/16&Prime; at 203 DPI.
-          </p>
-
-          <label className="field">
-            <span>Label gap (mm)</span>
-            <input
-              type="number"
-              min={0}
-              max={20}
-              value={settings.gapMm}
-              onChange={(event) => update({ gapMm: Number(event.target.value) })}
-            />
-          </label>
-
-          {/*
-            Adjusting a printer blind is miserable: every setting here is only
-            verifiable by looking at a physical label. This keeps the loop to
-            one click.
-          */}
-          <button
-            type="button"
-            className="primary"
-            disabled={testing}
-            onClick={async () => {
-              setTesting(true);
+          {/* Keyed by printer: each keeps its own language and calibration. */}
+          <DeviceSettings
+            key={profileKey(device)}
+            device={device}
+            receiptStock={receiptStock}
+            notify={notify}
+            onTestPrint={async () => {
               setError(await onTestPrint());
-              setTesting(false);
             }}
-          >
-            {testing ? "Printing..." : "Print test label"}
-          </button>
-          <p className="hint">
-            Prints a label with TOP at the top and an arrow pointing right. If TOP is at the bottom,
-            switch Direction. If the corner ticks sit unevenly, adjust the offsets.
-          </p>
-
-          <button
-            type="button"
-            disabled={sameSettings(settings, DEFAULT_TSPL_SETTINGS)}
-            onClick={() => {
-              const previous = settings;
-              setSettings({ ...DEFAULT_TSPL_SETTINGS });
-              saveTsplSettings({ ...DEFAULT_TSPL_SETTINGS });
-              // Calibrated offsets and darkness are fiddly to find again.
-              notify({
-                message: "Printer settings reset to defaults.",
-                action: {
-                  label: "Undo",
-                  run: () => {
-                    setSettings(previous);
-                    saveTsplSettings(previous);
-                  },
-                },
-              });
-            }}
-          >
-            Reset to defaults
-          </button>
+          />
         </>
       )}
     </div>
   );
 }
 
+interface DeviceSettingsProps {
+  device: USBDevice;
+  receiptStock: boolean;
+  notify: (options: ToastOptions) => void;
+  onTestPrint: () => Promise<void>;
+}
+
+/** The connected printer's language and the settings that language has. */
+function DeviceSettings({ device, receiptStock, notify, onTestPrint }: DeviceSettingsProps) {
+  const [profile, setProfile] = useState<PrinterProfile>(() => loadProfile(device));
+  const [testing, setTesting] = useState(false);
+  const language = effectiveLanguage(profile, device, receiptStock);
+  const suggested = suggestLanguage(device, receiptStock);
+
+  const save = (next: PrinterProfile) => {
+    setProfile(next);
+    saveProfile(device, next);
+  };
+  const tspl = (patch: Partial<TsplSettings>) =>
+    save({ ...profile, tspl: { ...profile.tspl, ...patch } });
+  const zpl = (patch: Partial<ZplSettings>) =>
+    save({ ...profile, zpl: { ...profile.zpl, ...patch } });
+  const escpos = (patch: Partial<EscPosSettings>) =>
+    save({ ...profile, escpos: { ...profile.escpos, ...patch } });
+
+  const defaults = DEFAULTS[language];
+  const current = profile[language];
+
+  return (
+    <>
+      <div className="field">
+        <span id="printer-language-label">Printer language</span>
+        <div className="segmented" role="group" aria-labelledby="printer-language-label">
+          {PRINTER_LANGUAGES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={language === id}
+              className={language === id ? "active" : ""}
+              onClick={() => save({ ...profile, language: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          {profile.language === undefined
+            ? `${LANGUAGE_NAMES[suggested]} suggested: ${suggestionReason(device, receiptStock)} `
+            : ""}
+          {LANGUAGE_HINTS[language]}
+        </p>
+      </div>
+
+      {language === "tspl" && (
+        <>
+          <Direction
+            flipped={profile.tspl.direction === 1}
+            onChange={(f) => tspl({ direction: f ? 1 : 0 })}
+          />
+          <div className="field-row">
+            <NumberField
+              label="Darkness (0–15)"
+              min={0}
+              max={15}
+              value={profile.tspl.density}
+              onChange={(v) => tspl({ density: v })}
+            />
+            <NumberField
+              label="Speed (1–8)"
+              min={1}
+              max={8}
+              value={profile.tspl.speed}
+              onChange={(v) => tspl({ speed: v })}
+            />
+          </div>
+          <Offsets
+            x={profile.tspl.offsetXDots}
+            y={profile.tspl.offsetYDots}
+            onChange={(x, y) => tspl({ offsetXDots: x, offsetYDots: y })}
+          />
+          <NumberField
+            label="Label gap (mm)"
+            min={0}
+            max={20}
+            value={profile.tspl.gapMm}
+            onChange={(v) => tspl({ gapMm: v })}
+          />
+        </>
+      )}
+
+      {language === "zpl" && (
+        <>
+          <Direction flipped={profile.zpl.inverted} onChange={(f) => zpl({ inverted: f })} />
+          <div className="field-row">
+            <NumberField
+              label="Darkness (0–30)"
+              min={0}
+              max={30}
+              value={profile.zpl.darkness}
+              onChange={(v) => zpl({ darkness: v })}
+            />
+            <NumberField
+              label="Speed (in/s)"
+              min={1}
+              max={14}
+              value={profile.zpl.speedIps}
+              onChange={(v) => zpl({ speedIps: v })}
+            />
+          </div>
+          <Offsets
+            x={profile.zpl.offsetXDots}
+            y={profile.zpl.offsetYDots}
+            maxY={120}
+            onChange={(x, y) => zpl({ offsetXDots: x, offsetYDots: y })}
+          />
+          <p className="hint">
+            The label gap comes from the printer&rsquo;s own media calibration.
+          </p>
+        </>
+      )}
+
+      {language === "escpos" && (
+        <>
+          <div className="field">
+            <span id="receipt-paper-label">Paper width</span>
+            <div className="segmented" role="group" aria-labelledby="receipt-paper-label">
+              {([80, 58] as const).map((mm) => (
+                <button
+                  key={mm}
+                  type="button"
+                  aria-pressed={profile.escpos.paperMm === mm}
+                  className={profile.escpos.paperMm === mm ? "active" : ""}
+                  onClick={() => escpos({ paperMm: mm })}
+                >
+                  {mm} mm
+                </button>
+              ))}
+            </div>
+            <p className="hint">
+              Prints the middle {profile.escpos.paperMm === 80 ? "72" : "48"} mm: the printhead is
+              narrower than the paper.
+            </p>
+          </div>
+          <div className="field">
+            <span id="receipt-end-label">After each receipt</span>
+            <div className="segmented" role="group" aria-labelledby="receipt-end-label">
+              {([true, false] as const).map((cut) => (
+                <button
+                  key={String(cut)}
+                  type="button"
+                  aria-pressed={profile.escpos.cut === cut}
+                  className={profile.escpos.cut === cut ? "active" : ""}
+                  onClick={() => escpos({ cut })}
+                >
+                  {cut ? "Cut" : "Feed"}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!profile.escpos.cut && (
+            <NumberField
+              label="Feed (lines)"
+              min={0}
+              max={20}
+              value={profile.escpos.feedLines}
+              onChange={(v) => escpos({ feedLines: v })}
+            />
+          )}
+          <p className="hint">Receipt paper is continuous: each receipt is as long as the label.</p>
+        </>
+      )}
+
+      {/*
+        Adjusting a printer blind is miserable: every setting here is only
+        verifiable by looking at a physical label. This keeps the loop to
+        one click.
+      */}
+      <button
+        type="button"
+        className="primary"
+        disabled={testing}
+        onClick={async () => {
+          setTesting(true);
+          await onTestPrint();
+          setTesting(false);
+        }}
+      >
+        {testing ? "Printing..." : "Print test label"}
+      </button>
+      <p className="hint">
+        {language === "escpos"
+          ? "Prints a label with TOP at the top and an arrow pointing right, to check the receipt is centred and complete."
+          : "Prints a label with TOP at the top and an arrow pointing right. If TOP is at the bottom, switch Direction. If the corner ticks sit unevenly, adjust the offsets."}
+      </p>
+
+      <button
+        type="button"
+        disabled={sameSettings(current, defaults)}
+        onClick={() => {
+          const previous = profile;
+          save({ ...profile, [language]: { ...defaults } });
+          // Calibrated offsets and darkness are fiddly to find again.
+          notify({
+            message: `${LANGUAGE_NAMES[language]} settings reset to defaults.`,
+            action: { label: "Undo", run: () => save(previous) },
+          });
+        }}
+      >
+        Reset to defaults
+      </button>
+    </>
+  );
+}
+
+const LANGUAGE_NAMES: Record<PrinterLanguage, string> = {
+  tspl: "TSPL",
+  zpl: "ZPL",
+  escpos: "ESC/POS",
+};
+
+const LANGUAGE_HINTS: Record<PrinterLanguage, string> = {
+  tspl: "TSPL: Rollo, TSC and most of their rebadges.",
+  zpl: "ZPL: Zebra and printers that emulate it. Verified in software, not yet on a printer.",
+  escpos: "ESC/POS: 80 mm and 58 mm receipt printers. Verified in software, not yet on a printer.",
+};
+
+const DEFAULTS = {
+  tspl: DEFAULT_TSPL_SETTINGS,
+  zpl: DEFAULT_ZPL_SETTINGS,
+  escpos: DEFAULT_ESCPOS_SETTINGS,
+} as const;
+
+/** Normal or Flipped 180 degrees. */
+function Direction({
+  flipped,
+  onChange,
+}: {
+  flipped: boolean;
+  onChange: (flipped: boolean) => void;
+}) {
+  return (
+    <div className="field">
+      <span>Direction</span>
+      <div className="segmented">
+        {([false, true] as const).map((value) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={flipped === value}
+            className={flipped === value ? "active" : ""}
+            onClick={() => onChange(value)}
+          >
+            {value ? "Flipped" : "Normal"}
+          </button>
+        ))}
+      </div>
+      {/* This is the setting that was unreachable through the print
+          dialog and made 2x1 stock print upside down. */}
+      <p className="hint">Use Flipped if labels come out upside down.</p>
+    </div>
+  );
+}
+
+function Offsets({
+  x,
+  y,
+  maxY = 200,
+  onChange,
+}: {
+  x: number;
+  y: number;
+  maxY?: number;
+  onChange: (x: number, y: number) => void;
+}) {
+  return (
+    <>
+      <div className="field-row">
+        <NumberField
+          label="Offset X (dots)"
+          min={-200}
+          max={200}
+          value={x}
+          onChange={(v) => onChange(v, y)}
+        />
+        <NumberField
+          label="Offset Y (dots)"
+          min={-maxY}
+          max={maxY}
+          value={y}
+          onChange={(v) => onChange(x, v)}
+        />
+      </div>
+      <p className="hint">
+        Offsets nudge the whole label; 13 dots is about 1/16&Prime; at 203 DPI.
+      </p>
+    </>
+  );
+}
+
+function NumberField({
+  label,
+  min,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  );
+}
+
 /** Whether two printer settings are the same, field by field. */
-export function sameSettings(a: TsplSettings, b: TsplSettings): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof TsplSettings)[]);
+export function sameSettings<T extends object>(a: T, b: T): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof T)[]);
   return [...keys].every((key) => a[key] === b[key]);
 }

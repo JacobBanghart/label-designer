@@ -68,7 +68,8 @@ export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) 
           straight to it, with no dialog. For the system dialog, use the arrow beside Print.
         </p>
         <p className="hint">
-          Darkness, direction, offsets and a test label are in the Printer tab.
+          The printer&rsquo;s language (TSPL, ZPL or ESC/POS), darkness, direction and a test label
+          are in the Printer tab.
         </p>
         {usb.error && (
           <p className="error" role="alert">
@@ -149,7 +150,8 @@ function SetupSteps() {
     <>
       <p>
         Print straight to a thermal label printer, with no print dialog. Works with printers that
-        speak TSPL: Rollo, TSC and most of their rebadges.
+        speak TSPL: Rollo, TSC and most of their rebadges. Zebra (ZPL) and receipt printers
+        (ESC/POS) are supported too, verified in software but not yet on a printer.
       </p>
 
       <div className="segmented usb-setup-os" role="group" aria-label="Your computer">
