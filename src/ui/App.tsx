@@ -70,6 +70,7 @@ import { useUsbPrinter } from "./useUsbPrinter.ts";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
+import { useAutoHeight } from "./useAutoHeight.ts";
 import {
   addVariables,
   createBoundText,
@@ -195,6 +196,7 @@ export function App() {
   const [initialDoc] = useState(() => loadActive() ?? undefined);
   const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
     useEditor(initialDoc);
+  useAutoHeight(doc, dispatch);
   /** The printer's resolution, per browser; the open label always follows it. */
   const [printerDpi, setPrinterDpi] = usePrinterDpi(initialDoc?.dpi ?? DPI);
   useEffect(() => {

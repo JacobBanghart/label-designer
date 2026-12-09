@@ -59,6 +59,17 @@ export interface TextElement extends ElementBase {
    * rasterizer and merge validation all share; `fontSizePx` stays the maximum.
    */
   shrinkToFit?: boolean;
+  /**
+   * Grow the box downward to hold every wrapped line, rather than cutting the
+   * text off at a fixed height -- the default for text added since it existed,
+   * because a one-line box that cut off the second line of an address read as
+   * broken. The editor keeps `heightPx` equal to the text's height; layout
+   * also grows the box itself, so a longer merge record prints whole instead
+   * of cut. Optional so documents saved before it existed load unchanged:
+   * absent means a fixed box, exactly how they already rendered. Ignored when
+   * `shrinkToFit` is set (the UI never sets both).
+   */
+  autoHeight?: boolean;
 }
 
 /*

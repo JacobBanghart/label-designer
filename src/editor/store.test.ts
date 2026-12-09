@@ -310,3 +310,74 @@ describe("alignToLabel", () => {
     expect(run(centred, { type: "undo" }).history.present).toBe(doc);
   });
 });
+
+describe("auto-height text", () => {
+  function withText(): EditorState {
+    const doc = createDocument();
+    const text = createTextElement(doc);
+    return { history: createHistory(addElement(doc, text)), selectedIds: [text.id] };
+  }
+
+  it("new text is auto height", () => {
+    expect(createTextElement(createDocument()).autoHeight).toBe(true);
+  });
+
+  it("settling a height amends the present step: undo never stops on the unsettled box", () => {
+    const start = withText();
+    const id = start.selectedIds[0]!;
+    const typed = run(start, { type: "update", id, patch: { text: "a\nb\nc" } });
+    const settled = run(typed, { type: "settleTextHeights", heights: [{ id, heightPx: 300 }] });
+    expect(settled.history.present.elements[0]!.heightPx).toBe(300);
+    expect(settled.history.past).toBe(typed.history.past);
+    const undone = run(settled, { type: "undo" });
+    expect(undone.history.present).toBe(start.history.present);
+  });
+
+  it("settling leaves an open gesture open, so a drag stays one undo step", () => {
+    const start = withText();
+    const id = start.selectedIds[0]!;
+    const state = run(
+      start,
+      { type: "beginGesture" },
+      { type: "update", id, patch: { fontSizePx: 80 }, transient: true },
+      { type: "settleTextHeights", heights: [{ id, heightPx: 96 }] },
+      { type: "update", id, patch: { fontSizePx: 90 }, transient: true },
+    );
+    expect(state.history.past).toHaveLength(start.history.past.length + 1);
+  });
+
+  it("a settle that changes nothing is a no-op", () => {
+    const start = withText();
+    const id = start.selectedIds[0]!;
+    const heightPx = start.history.present.elements[0]!.heightPx;
+    expect(run(start, { type: "settleTextHeights", heights: [{ id, heightPx }] })).toBe(start);
+  });
+
+  it("a rotated box grows from its top edge, not its centre", () => {
+    const start = withText();
+    const id = start.selectedIds[0]!;
+    const rotated = run(start, { type: "update", id, patch: { rotation: 90 } });
+    const before = rotated.history.present.elements[0]!;
+    const grown = run(rotated, { type: "settleTextHeights", heights: [{ id, heightPx: 200 }] })
+      .history.present.elements[0]!;
+    // Turned 90° clockwise, the box's top edge is on the right: it holds still
+    // and the box grows to the left.
+    const right = (el: typeof before) => el.x + el.widthPx / 2 + el.heightPx / 2;
+    expect(Math.abs(right(grown) - right(before))).toBeLessThanOrEqual(1);
+  });
+
+  it("setting the height by hand makes it a fixed box", () => {
+    const start = withText();
+    const id = start.selectedIds[0]!;
+    const resized = run(start, { type: "update", id, patch: { heightPx: 400 } });
+    expect(resized.history.present.elements[0]).toMatchObject({ heightPx: 400, autoHeight: false });
+    // A resize that keeps the height (a width-only drag) leaves it auto.
+    const el = start.history.present.elements[0]!;
+    const wider = run(start, {
+      type: "update",
+      id,
+      patch: { widthPx: 900, heightPx: el.heightPx },
+    });
+    expect(wider.history.present.elements[0]).toMatchObject({ autoHeight: true });
+  });
+});

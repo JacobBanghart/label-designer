@@ -116,6 +116,12 @@ export type EditorAction =
   | { type: "moveTo"; id: string; index: number }
   // Swap in a whole new design (a template) as one undoable step, unlike load.
   | { type: "replace"; doc: LabelDocument }
+  /**
+   * Auto-height text boxes settle on the height of their text (see
+   * useAutoHeight.ts). Not an edit of its own: it amends the present step, so
+   * undo never stops on the unsettled box, and it leaves an open gesture open.
+   */
+  | { type: "settleTextHeights"; heights: readonly { id: string; heightPx: number }[] }
   | { type: "beginGesture" }
   | { type: "undo" }
   | { type: "redo" };
@@ -126,9 +132,11 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     (action.type === "update" || action.type === "rename" || action.type === "patchSelection") &&
     action.transient
       ? true
-      : action.type === "beginGesture" || next.history !== state.history
-        ? false
-        : state.amendable;
+      : action.type === "settleTextHeights"
+        ? state.amendable
+        : action.type === "beginGesture" || next.history !== state.history
+          ? false
+          : state.amendable;
   return next.amendable === amendable ? next : { ...next, amendable };
 }
 
@@ -165,7 +173,11 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "update": {
-      const next = refitBarcode(doc, updateElement(doc, action.id, action.patch), action);
+      const next = refitBarcode(
+        doc,
+        updateElement(doc, action.id, fixTextHeight(doc, action.id, action.patch)),
+        action,
+      );
       // A transient update opens an undo step if none is open, and amends it
       // otherwise, so a drag collapses into a single entry (see beginGesture).
       return {
@@ -348,6 +360,18 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     case "beginGesture":
       return { ...state, amendable: false };
 
+    case "settleTextHeights": {
+      const heights = new Map(action.heights.map((h) => [h.id, h.heightPx]));
+      let changed = false;
+      const elements = doc.elements.map((el) => {
+        const heightPx = heights.get(el.id);
+        if (el.kind !== "text" || heightPx === undefined || el.heightPx === heightPx) return el;
+        changed = true;
+        return growFromTop(el, heightPx);
+      });
+      return changed ? { ...state, history: amend(state.history, { ...doc, elements }) } : state;
+    }
+
     case "undo": {
       const history = undo(state.history);
       return { history, selectedIds: stillPresent(history.present, state.selectedIds) };
@@ -358,6 +382,25 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
       return { history, selectedIds: stillPresent(history.present, state.selectedIds) };
     }
   }
+}
+
+/**
+ * `el` with a new height, its top edge held where it is -- as the print grows
+ * an auto-height box -- even when rotated, where the model's centre pivot
+ * would otherwise swing the whole box.
+ */
+export function growFromTop<T extends Element>(el: T, heightPx: number): T {
+  const grow = (heightPx - el.heightPx) / 2;
+  const radians = (el.rotation * Math.PI) / 180;
+  // The centre moves half the growth along the box's own downward axis.
+  const centreX = el.x + el.widthPx / 2 - Math.sin(radians) * grow;
+  const centreY = el.y + el.heightPx / 2 + Math.cos(radians) * grow;
+  return {
+    ...el,
+    heightPx,
+    x: el.rotation === 0 ? el.x : Math.round(centreX - el.widthPx / 2),
+    y: el.rotation === 0 ? el.y : Math.round(centreY - heightPx / 2),
+  };
 }
 
 /** Drop selected ids that no longer exist after a history jump. */
@@ -457,6 +500,18 @@ export function useEditor(initial?: LabelDocument) {
     canUndo: canUndo(state.history),
     canRedo: canRedo(state.history),
   };
+}
+
+/**
+ * Setting an auto-height text box's height -- dragging a handle, typing it --
+ * asks for that height, so the box becomes a fixed one, as in design tools.
+ * Otherwise the next settle would undo the resize.
+ */
+function fixTextHeight(doc: LabelDocument, id: string, patch: Partial<Element>): Partial<Element> {
+  if (!("heightPx" in patch) || "autoHeight" in patch) return patch;
+  const el = doc.elements.find((e) => e.id === id);
+  if (el?.kind !== "text" || !el.autoHeight || el.heightPx === patch.heightPx) return patch;
+  return { ...patch, autoHeight: false } as Partial<Element>;
 }
 
 /** Fields of a barcode that change what it encodes, and so how long it is. */

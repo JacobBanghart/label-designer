@@ -61,7 +61,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         />
       </div>
 
-      <TextFit element={element} dpi={dpi} onShrinkToFit={(on) => update({ shrinkToFit: on })} />
+      <TextFit element={element} dpi={dpi} onFit={(patch) => update(patch)} />
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 

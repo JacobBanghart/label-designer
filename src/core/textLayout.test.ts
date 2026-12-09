@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createCanvas } from "@napi-rs/canvas";
 
 import type { TextElement } from "./document.ts";
-import { LINE_HEIGHT, MIN_FIT_FONT_PX, layoutText } from "./textLayout.ts";
+import { LINE_HEIGHT, MIN_FIT_FONT_PX, fittedTextHeight, layoutText } from "./textLayout.ts";
 
 const ctx = createCanvas(1, 1).getContext("2d");
 
@@ -111,5 +111,44 @@ describe("shrink to fit", () => {
     );
     expect(layout.fontSizePx).toBe(MIN_FIT_FONT_PX);
     expect(layout.overflow).toBe(true);
+  });
+});
+
+describe("auto height", () => {
+  it("absent (older documents): a fixed box, laid out exactly as before", () => {
+    const old = text({ text: LONG, heightPx: 100 });
+    const layout = layoutText(ctx, old);
+    expect(layout.heightPx).toBe(100);
+    expect(layout.overflow).toBe(true);
+    expect(layoutText(ctx, { ...old, autoHeight: false })).toEqual(layout);
+  });
+
+  it("grows the box to hold every line, so nothing is cut off", () => {
+    const layout = layoutText(ctx, text({ text: LONG, heightPx: 72, autoHeight: true }));
+    expect(layout.overflow).toBe(false);
+    expect(layout.lines).toHaveLength(layout.totalLines);
+    expect(layout.totalLines).toBeGreaterThan(1);
+    expect(layout.heightPx).toBe(Math.ceil(layout.totalLines * 60 * LINE_HEIGHT));
+  });
+
+  it("keeps a taller stored box rather than shrinking it at print time", () => {
+    const layout = layoutText(ctx, text({ heightPx: 300, autoHeight: true }));
+    expect(layout.heightPx).toBe(300);
+  });
+
+  it("fittedTextHeight is the wrapped text's height in whole pixels", () => {
+    expect(fittedTextHeight(ctx, text({ text: "Hello", autoHeight: true }))).toBe(72);
+    const long = text({ text: LONG, autoHeight: true });
+    const lines = layoutText(ctx, { ...long, heightPx: 10_000 }).totalLines;
+    expect(fittedTextHeight(ctx, long)).toBe(Math.ceil(lines * 72));
+  });
+
+  it("shrink to fit wins when both are set", () => {
+    const layout = layoutText(
+      ctx,
+      text({ text: LONG, heightPx: 72, autoHeight: true, shrinkToFit: true }),
+    );
+    expect(layout.heightPx).toBe(72);
+    expect(layout.fontSizePx).toBeLessThan(60);
   });
 });

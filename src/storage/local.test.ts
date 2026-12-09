@@ -65,3 +65,31 @@ describe("parseLabelFile", () => {
     expect(importJson(JSON.stringify(design))?.id).toBe("doc-1");
   });
 });
+
+/*
+ * Text boxes became auto-height by default. A saved one-line box with more
+ * text than fits must still load as the fixed box it was, so it prints exactly
+ * as before: cut off, with the warning, not suddenly taller.
+ */
+describe("text saved before auto height", () => {
+  it("loads as a fixed box: no autoHeight is added", () => {
+    const text = {
+      id: "t",
+      kind: "text",
+      x: 0,
+      y: 0,
+      widthPx: 300,
+      heightPx: 72,
+      rotation: 0,
+      text: "123 Long Street Name, Springfield, IL 62704",
+      fontSizePx: 60,
+      fontFamily: "sans-serif",
+      bold: false,
+      italic: false,
+      align: "left",
+      verticalAlign: "top",
+    };
+    const result = parseLabelFile(JSON.stringify({ ...design, elements: [text] }));
+    expect(result.ok && result.doc.elements[0]).toEqual(text);
+  });
+});

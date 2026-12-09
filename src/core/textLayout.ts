@@ -26,6 +26,11 @@
  *   visibly cut line says "something is missing" on the canvas and on the
  *   label alike, and the element is also flagged with an overflow warning.
  *   "Shrink to fit" is the fix the warning offers.
+ *
+ *   An auto-height box (`autoHeight`, the default for new text) has no
+ *   overflow: the box grows downward to hold every line. The editor keeps the
+ *   stored height equal to the text's; layout grows the box too, so a merge
+ *   record longer than the one previewed prints whole rather than cut.
  */
 
 import type { TextElement } from "./document.ts";
@@ -64,6 +69,11 @@ export interface TextLayout {
   /** The size actually drawn: the element's, or smaller under shrink to fit. */
   fontSizePx: number;
   lineHeightPx: number;
+  /**
+   * Height of the box the text is drawn and clipped in: the element's own, or
+   * taller when an auto-height box has grown to hold its text.
+   */
+  heightPx: number;
   align: TextElement["align"];
   /** Every wrapped line that is at least partly visible, in order. */
   lines: TextLine[];
@@ -221,8 +231,13 @@ export function layoutText(ctx: TextMeasureContext, el: TextElement): TextLayout
   // taller than its box is anchored at the top whatever the alignment, so the
   // first lines -- usually the important ones -- are the ones that show.
   const blockHeight = lines.length * lineHeightPx;
-  const overflow = blockHeight > el.heightPx + FIT_EPSILON;
-  const slack = Math.max(0, el.heightPx - blockHeight);
+  // An auto-height box grows to its text. It never shrinks below its stored
+  // height here: the editor settles that height, and print must not depend
+  // on whether it had settled yet.
+  const grows = el.autoHeight === true && !el.shrinkToFit;
+  const heightPx = grows ? Math.max(el.heightPx, autoHeightFor(blockHeight)) : el.heightPx;
+  const overflow = blockHeight > heightPx + FIT_EPSILON;
+  const slack = Math.max(0, heightPx - blockHeight);
   const top = el.verticalAlign === "middle" ? slack / 2 : el.verticalAlign === "bottom" ? slack : 0;
 
   const x = el.align === "center" ? el.widthPx / 2 : el.align === "right" ? el.widthPx : 0;
@@ -230,7 +245,7 @@ export function layoutText(ctx: TextMeasureContext, el: TextElement): TextLayout
   const visible: TextLine[] = [];
   for (let i = 0; i < lines.length; i++) {
     const lineTop = top + i * lineHeightPx;
-    if (lineTop >= el.heightPx) break;
+    if (lineTop >= heightPx) break;
     visible.push({ text: lines[i]!, x, baseline: lineTop + baselineInLine });
   }
 
@@ -238,11 +253,28 @@ export function layoutText(ctx: TextMeasureContext, el: TextElement): TextLayout
     font,
     fontSizePx,
     lineHeightPx,
+    heightPx,
     align: el.align,
     lines: visible,
     totalLines: lines.length,
     overflow,
   };
+}
+
+/** Whole pixels that hold a block of text `blockHeight` tall. */
+function autoHeightFor(blockHeight: number): number {
+  return Math.max(1, Math.ceil(blockHeight - FIT_EPSILON));
+}
+
+/**
+ * The height an auto-height box should have: exactly its wrapped text, in
+ * whole pixels. The editor stores this in `heightPx` whenever the text, font
+ * or width changes, so the selection box is the text's box.
+ */
+export function fittedTextHeight(ctx: TextMeasureContext, el: TextElement): number {
+  ctx.font = textFont(el, el.fontSizePx);
+  const { lines } = wrapText(ctx, el.text, el.widthPx);
+  return autoHeightFor(lines.length * el.fontSizePx * LINE_HEIGHT);
 }
 
 /** The context surface `drawTextLayout` draws with. */

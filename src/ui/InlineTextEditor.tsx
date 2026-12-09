@@ -82,7 +82,8 @@ export function InlineTextEditor({ element, scale, offsetX, offsetY, onChange, o
         left: (element.x + offsetX) * scale,
         top: (element.y + offsetY) * scale,
         width: element.widthPx * scale,
-        height: element.heightPx * scale,
+        // An auto-height box grows as you type, before its height settles.
+        height: (layout?.heightPx ?? element.heightPx) * scale,
         // The size the label draws at, which shrink to fit may have reduced.
         fontSize: (layout?.fontSizePx ?? element.fontSizePx) * scale,
         fontFamily: cssFontFamily(element.fontFamily),

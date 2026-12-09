@@ -82,6 +82,9 @@ export function createTextElement(doc: LabelDocument, text = "Text"): TextElemen
     italic: false,
     align: "left",
     verticalAlign: "top",
+    // Wraps within its width and grows downward, so typing a long line (an
+    // address) never shows "doesn't fit" on a fresh box.
+    autoHeight: true,
   };
 }
 

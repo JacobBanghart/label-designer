@@ -34,10 +34,10 @@ export function TextNode({ element }: { element: TextElement }) {
   return (
     <Shape
       width={element.widthPx}
-      height={element.heightPx}
+      height={layout.heightPx}
       listening={false}
       sceneFunc={(context) => {
-        drawTextLayout(context._context, layout, element.widthPx, element.heightPx);
+        drawTextLayout(context._context, layout, element.widthPx, layout.heightPx);
       }}
     />
   );

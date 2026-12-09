@@ -19,8 +19,10 @@ import {
   type BarcodeElement,
   type Element,
   type LabelDocument,
+  type TextElement,
 } from "./document.ts";
 import { layoutBarcode } from "./barcode/index.ts";
+import { documentGeometry } from "./label.ts";
 import { layoutText, type TextMeasureContext } from "./textLayout.ts";
 
 /** One row of merge data. Keys are variable names. */
@@ -169,16 +171,52 @@ export function datasetWarnings(
       if (value === undefined) continue;
       if (value.trim() === "") {
         problems.push({ row, elementId: el.id, message: `“${el.binding}” is empty` });
-      } else if (measure && layoutText(measure, { ...el, text: value }).overflow) {
-        problems.push({
-          row,
-          elementId: el.id,
-          message: `“${el.binding}” doesn’t fit its box and will be cut off`,
-        });
+      } else if (measure) {
+        const layout = layoutText(measure, { ...el, text: value });
+        if (layout.overflow) {
+          problems.push({
+            row,
+            elementId: el.id,
+            message: `“${el.binding}” doesn’t fit its box and will be cut off`,
+          });
+        } else if (
+          layout.heightPx > el.heightPx &&
+          runsOffLabel({ ...el, heightPx: layout.heightPx }, doc) &&
+          !runsOffLabel(el, doc)
+        ) {
+          problems.push({
+            row,
+            elementId: el.id,
+            message: `“${el.binding}” grows past the edge of the label and will be cut off`,
+          });
+        }
       }
     }
   });
   return problems;
+}
+
+/**
+ * Whether any corner of a (rotated) box lies outside the label: an
+ * auto-height box that grew for a long record can run off the bottom.
+ */
+function runsOffLabel(el: TextElement, doc: LabelDocument): boolean {
+  const { widthPx, heightPx } = documentGeometry(doc);
+  const radians = (el.rotation * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const cx = el.x + el.widthPx / 2;
+  const cy = el.y + el.heightPx / 2;
+  // Half a pixel of slack: a box drawn flush with the edge is on the label.
+  return [-1, 1].some((sx) =>
+    [-1, 1].some((sy) => {
+      const dx = (sx * el.widthPx) / 2;
+      const dy = (sy * el.heightPx) / 2;
+      const x = cx + dx * cos - dy * sin;
+      const y = cy + dx * sin + dy * cos;
+      return x < -0.5 || y < -0.5 || x > widthPx + 0.5 || y > heightPx + 0.5;
+    }),
+  );
 }
 
 /** Missing variables, i.e. names bound in the design but absent from the data. */

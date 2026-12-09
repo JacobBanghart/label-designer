@@ -355,7 +355,8 @@ describe("text: the rasterizer draws the editor's layout", () => {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
     ctx.translate(el.x, el.y);
-    drawTextLayout(ctx, layoutText(ctx, el), el.widthPx, el.heightPx);
+    const layout = layoutText(ctx, el);
+    drawTextLayout(ctx, layout, el.widthPx, layout.heightPx);
     return thresholdImageData(ctx.getImageData(0, 0, w, h).data, w, h, stock.dpi);
   }
 
@@ -368,11 +369,24 @@ describe("text: the rasterizer draws the editor's layout", () => {
       { text: "Alexandria Montgomery-Smithson Junior", widthPx: 500, fontSizePx: 60 },
     ],
     ["shrink to fit", { text: "Alexandria Montgomery-Smithson Junior", shrinkToFit: true }],
+    [
+      "auto height, grown past its stored box",
+      {
+        text: "Alexandria Montgomery-Smithson Junior",
+        widthPx: 260,
+        heightPx: 120,
+        fontSizePx: 60,
+        autoHeight: true,
+      },
+    ],
   ];
 
   const round: Stock = { sizeId: "round144", orientation: "portrait", dpi: 300 };
   for (const [stockName, stock] of [...STOCKS, ["1.44in round at 300 DPI", round] as const]) {
     for (const [name, overrides] of variants) {
+      // Grown text would run into the round die-cut, which this editor
+      // stand-in does not clip to (the real canvas does).
+      if (stock === round && overrides.autoHeight) continue;
       it(`${stockName}, ${name}: identical pixels`, async () => {
         // Round stock clips to its circle, so keep the box inside it.
         const inside = { x: 76, y: 76, widthPx: 280, heightPx: 280 };
@@ -386,6 +400,25 @@ describe("text: the rasterizer draws the editor's layout", () => {
       });
     }
   }
+
+  it("an auto-height box prints every line, even past its stored height", async () => {
+    const base = {
+      text: "Alexandria Montgomery-Smithson Junior",
+      widthPx: 500,
+      heightPx: 120,
+      fontSizePx: 60,
+    };
+    const fixed = await render(doc([text(base)]));
+    const grown = await render(doc([text({ ...base, autoHeight: true })]));
+    let fixedBelow = 0;
+    let grownBelow = 0;
+    for (let y = base.heightPx + 100; y < 812; y++) {
+      fixedBelow += row(fixed, y).filter(Boolean).length;
+      grownBelow += row(grown, y).filter(Boolean).length;
+    }
+    expect(fixedBelow).toBe(0);
+    expect(grownBelow).toBeGreaterThan(0);
+  });
 
   it("overflowing text is clipped to its box, not burned over what is below", async () => {
     const el = text({

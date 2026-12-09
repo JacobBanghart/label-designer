@@ -117,7 +117,8 @@ function drawTextElement(ctx: Ctx2D, el: TextElement): void {
   withElementBox(ctx, el, (widthPx, heightPx) => {
     const layout = layoutText(ctx, el);
     ctx.translate(-widthPx / 2, -heightPx / 2);
-    drawTextLayout(ctx, layout, widthPx, heightPx);
+    // An auto-height box that has grown draws taller than its stored height.
+    drawTextLayout(ctx, layout, widthPx, layout.heightPx);
   });
 }
 

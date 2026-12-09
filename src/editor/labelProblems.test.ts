@@ -19,7 +19,10 @@ function label(...patches: Partial<Element>[]): { doc: LabelDocument; ids: strin
   const ids: string[] = [];
   for (const patch of patches) {
     const base =
-      patch.kind === "barcode" ? createBarcodeElement(doc, "ean13") : createTextElement(doc, "Hi");
+      patch.kind === "barcode"
+        ? createBarcodeElement(doc, "ean13")
+        : // A fixed box, as text was before auto height: these tests overflow it.
+          { ...createTextElement(doc, "Hi"), autoHeight: false };
     const el = { ...base, ...patch, id: `e${ids.length}` } as Element;
     doc = addElement(doc, el);
     ids.push(el.id);
@@ -28,6 +31,18 @@ function label(...patches: Partial<Element>[]): { doc: LabelDocument; ids: strin
 }
 
 describe("labelProblems", () => {
+  it("new text grows to fit, so a long line is not a problem", () => {
+    const long = "A very long line of text that cannot fit";
+    const { doc } = label({
+      text: long,
+      widthPx: 100,
+      heightPx: 20,
+      fontSizePx: 18,
+      autoHeight: true,
+    });
+    expect(labelProblems(doc, { measure })).toEqual([]);
+  });
+
   it("finds nothing wrong with a plain label", () => {
     expect(labelProblems(label({}).doc, { measure })).toEqual([]);
   });

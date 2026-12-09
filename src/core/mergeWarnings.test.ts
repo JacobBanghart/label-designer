@@ -68,6 +68,22 @@ describe("datasetWarnings", () => {
     expect(datasetWarnings(shrinking, dataset, measure).map((w) => w.row)).toEqual([1, 3]);
   });
 
+  it("auto height: a long record grows the box instead of being cut off", () => {
+    const growing = { ...doc, elements: [{ ...name, autoHeight: true }] };
+    expect(datasetWarnings(growing, dataset, measure).map((w) => w.row)).toEqual([1, 3]);
+  });
+
+  it("auto height: warns when a record grows the box off the bottom of the label", () => {
+    // 812 px tall label (6x4 landscape); the box starts 40 px above the bottom.
+    const low = { ...name, autoHeight: true, y: 812 - 80 };
+    const warnings = datasetWarnings({ ...doc, elements: [low] }, dataset, measure);
+    expect(warnings.map((w) => [w.row, w.message])).toEqual([
+      [1, "“name” is empty"],
+      [2, "“name” grows past the edge of the label and will be cut off"],
+      [3, "“name” is empty"],
+    ]);
+  });
+
   it("ignores unbound text", () => {
     const unbound = { ...doc, elements: [{ ...name, binding: undefined, text: "" }] };
     expect(datasetWarnings(unbound, dataset, measure)).toEqual([]);
