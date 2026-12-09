@@ -82,8 +82,9 @@ export const ZPL_MIME = "text/plain";
 /**
  * The label as ZPL, for Zebra printers and the many that emulate them: the
  * same ^GFA bitmap USB printing sends, with the printer's darkness, speed,
- * orientation and offset, one copy. For sending with a printer's own utility,
- * a print server, or `lp -o raw`.
+ * orientation and offset, and `settings.copies` as the ^PQ quantity, as USB
+ * printing sends it. For sending with a printer's own utility, a print
+ * server, or `lp -o raw`.
  */
 export async function exportZpl(doc: LabelDocument, settings: ZplSettings): Promise<void> {
   download(await zplFile(doc, settings), `${fileStem(doc)}.zpl`, ZPL_MIME);
@@ -96,7 +97,7 @@ export async function zplFile(
   rasterize?: RasterizeOptions,
 ): Promise<Uint8Array> {
   const raster = await rasterizeDocument(doc, rasterize);
-  return encodeZpl(raster, { ...settings, copies: 1 });
+  return encodeZpl(raster, settings);
 }
 
 /** The design itself, for re-importing or committing to a repo. */

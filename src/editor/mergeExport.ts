@@ -59,7 +59,10 @@ export interface MergeExportOptions {
   yieldToBrowser?: () => Promise<void>;
   /** Timestamp for zip entries; defaults to now. */
   now?: Date;
-  /** Darkness, speed and offset for the "zpl" format; copies are always one. */
+  /**
+   * Settings for the "zpl" format: darkness, speed, offset, and copies, which
+   * every record's label gets as its own ^PQ, as a USB print of the run would.
+   */
   zpl?: ZplSettings;
 }
 
@@ -170,7 +173,7 @@ export async function renderMergeRun(
   const entries: ZipEntry[] = [];
   // Each label is a complete ^XA..^XZ format, so a run is them end to end.
   const zplLabels: Uint8Array[] = [];
-  const zplSettings = { ...(options.zpl ?? DEFAULT_ZPL_SETTINGS), copies: 1 };
+  const zplSettings = options.zpl ?? DEFAULT_ZPL_SETTINGS;
 
   for (const [i, record] of records.entries()) {
     signal?.throwIfAborted();

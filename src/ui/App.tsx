@@ -233,8 +233,11 @@ export function App() {
   const [unit, setUnit] = useDisplayUnit();
   const usb = useUsbPrinter();
   const usbConnected = usb.device !== null;
-  /** ZPL exports use the settings USB printing would: the plugged-in printer's, if any. */
-  const zplSettings = () => loadProfile(usb.device).zpl;
+  /**
+   * ZPL exports use the settings USB printing would: the plugged-in printer's,
+   * if any, and the toolbar's Copies as each label's ^PQ quantity.
+   */
+  const zplSettings = () => ({ ...loadProfile(usb.device).zpl, copies });
   const serial = useSerialPrinter();
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
   /** The Windows options, opened when Windows refuses a USB printer at print time. */

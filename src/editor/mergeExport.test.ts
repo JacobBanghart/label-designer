@@ -80,11 +80,11 @@ describe("renderMergeRun", () => {
     expect(result.filename).toBe("visitor-badge-3-labels.zpl");
     expect(result.count).toBe(3);
 
-    // Exactly the bytes USB printing would send for each record, one copy each.
+    // Exactly the bytes USB printing would send for each record, the copies on each.
     const expected: number[] = [];
     for (const record of people.records) {
       const raster = await rasterizeDocument(resolveDocument(doc, record), fast.rasterize);
-      expected.push(...encodeZpl(raster, { ...settings, copies: 1 }));
+      expected.push(...encodeZpl(raster, settings));
     }
     expect([...result.bytes]).toEqual(expected);
 
@@ -94,7 +94,8 @@ describe("renderMergeRun", () => {
     expect(text).toContain("~SD22");
     expect(text).toContain("^PR3");
     expect(text).toContain("^LS-8");
-    expect(text).not.toContain("^PQ5");
+    // Each record is its own format, so each carries the copies count.
+    expect(text.match(/\^PQ\d+/g)).toEqual(["^PQ5", "^PQ5", "^PQ5"]);
   });
 
   it("exports a PDF with one page per record, each at the exact label size", async () => {

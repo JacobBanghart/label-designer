@@ -17,7 +17,7 @@ const nodeCanvas: CanvasFactory = (width, height) =>
 const rasterize = { createCanvas: nodeCanvas };
 
 describe("ZPL export", () => {
-  it("is the label as the USB path's ^GFA bitmap, with the printer's settings and one copy", async () => {
+  it("is the label as the USB path's ^GFA bitmap, with the printer's settings and the copies", async () => {
     let doc = createDocument("2x1", "landscape");
     doc = addElement(doc, createTextElement(doc, "Bin 4"));
     doc = addElement(doc, createBarcodeElement(doc, "datamatrix"));
@@ -25,12 +25,21 @@ describe("ZPL export", () => {
 
     const bytes = await zplFile(doc, settings, rasterize);
     const raster = await rasterizeDocument(doc, rasterize);
-    expect(bytes).toEqual(encodeZpl(raster, { ...settings, copies: 1 }));
+    expect(bytes).toEqual(encodeZpl(raster, settings));
 
     const text = new TextDecoder().decode(bytes);
     expect(text).toMatch(/^~SD09\n\^XA\n/);
     expect(text).toContain(`^PW${raster.widthPx}\n^LL${raster.heightPx}`);
     expect(text).toContain("^POI");
-    expect(text).toContain("^PQ1\n^XZ");
+    expect(text).toContain("^PQ3\n^XZ");
+  });
+
+  it("writes one copy when Copies is one", async () => {
+    const doc = addElement(
+      createDocument("2x1", "landscape"),
+      createTextElement(createDocument("2x1", "landscape"), "One"),
+    );
+    const text = new TextDecoder().decode(await zplFile(doc, DEFAULT_ZPL_SETTINGS, rasterize));
+    expect(text.match(/\^PQ\d+/g)).toEqual(["^PQ1"]);
   });
 });
