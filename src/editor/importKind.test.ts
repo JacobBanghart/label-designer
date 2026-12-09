@@ -21,6 +21,17 @@ describe("importKind", () => {
     expect(importKind({ name: "orders.csv", type: "application/vnd.ms-excel" })).toBe("data");
   });
 
+  it("loads a spreadsheet as merge data", () => {
+    expect(importKind({ name: "orders.xlsx", type: "" })).toBe("data");
+    expect(importKind({ name: "Orders.ODS", type: "" })).toBe("data");
+    expect(
+      importKind({
+        name: "export",
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    ).toBe("data");
+  });
+
   it("has nothing to do with anything else", () => {
     expect(importKind({ name: "notes.docx", type: "application/msword" })).toBeNull();
     expect(importKind({ name: "README", type: "" })).toBeNull();

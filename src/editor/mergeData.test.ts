@@ -8,13 +8,77 @@ import {
   describeImport,
   insertRecord,
   isCsvFile,
+  isDataFile,
   readCsvFile,
+  readDataFile,
   removeRecord,
   replacedMessage,
   sampleRecord,
 } from "./mergeData.ts";
 import { createDocument } from "./operations.ts";
 import { applyTemplate, TEMPLATES } from "./templates.ts";
+import { deflatedZip } from "./spreadsheet/testZip.ts";
+
+/** A two-sheet .ods: a cover sheet, then the data. */
+async function twoSheetOds(): Promise<File> {
+  const cell = (text: string) => `<table:table-cell><text:p>${text}</text:p></table:table-cell>`;
+  const row = (...cells: string[]) =>
+    `<table:table-row>${cells.map(cell).join("")}</table:table-row>`;
+  const bytes = await deflatedZip({
+    mimetype: "application/vnd.oasis.opendocument.spreadsheet",
+    "content.xml":
+      `<office:document-content><office:body><office:spreadsheet>` +
+      `<table:table table:name="Cover">${row("Read me")}</table:table>` +
+      `<table:table table:name="Bins">${row("bin", "zip")}${row("A1", "02134")}${row("A2", "90210")}</table:table>` +
+      `<table:table table:name="Blank"></table:table>` +
+      `</office:spreadsheet></office:body></office:document-content>`,
+  });
+  return new File([bytes as BlobPart], "bins.ods");
+}
+
+describe("readDataFile", () => {
+  it("reads a spreadsheet's first sheet with data when there is no one to ask", async () => {
+    const result = await readDataFile(await twoSheetOds());
+    // The cover sheet is a heading with no rows: said, naming the sheet.
+    expect(result).toEqual({ ok: false, error: "Cover: The file has headers but no rows" });
+  });
+
+  it("asks which sheet when several have data, offering only those", async () => {
+    let offered: string[] = [];
+    const result = await readDataFile(await twoSheetOds(), {
+      pickSheet: async (sheets) => {
+        offered = sheets.map((s) => s.name);
+        return 1;
+      },
+    });
+    expect(offered).toEqual(["Cover", "Bins"]);
+    expect(result).toEqual({
+      ok: true,
+      dataset: {
+        names: ["bin", "zip"],
+        records: [
+          { bin: "A1", zip: "02134" },
+          { bin: "A2", zip: "90210" },
+        ],
+      },
+    });
+  });
+
+  it("reports a cancelled pick as cancelled, not as an error", async () => {
+    const result = await readDataFile(await twoSheetOds(), { pickSheet: async () => null });
+    expect(result).toEqual({ ok: false, cancelled: true });
+  });
+
+  it("still reads CSVs, whatever the browser calls them", async () => {
+    const file = new File(["a,b\n1,2\n"], "x.csv", { type: "application/vnd.ms-excel" });
+    expect(await readDataFile(file)).toEqual({
+      ok: true,
+      dataset: { names: ["a", "b"], records: [{ a: "1", b: "2" }] },
+    });
+    expect(isDataFile({ name: "x.xlsx", type: "" })).toBe(true);
+    expect(isDataFile({ name: "x.docx", type: "" })).toBe(false);
+  });
+});
 
 const data: Dataset = {
   names: ["name"],

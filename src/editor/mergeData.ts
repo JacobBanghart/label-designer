@@ -1,10 +1,11 @@
 /**
- * Editing a merge dataset: reading a CSV into one, and removing or restoring a
- * single record.
+ * Editing a merge dataset: reading a CSV or spreadsheet into one, and removing
+ * or restoring a single record.
  *
- * CSV reading is here rather than in the Data tab so that every way a CSV
- * arrives -- the Import CSV button, a drop or a paste on the canvas -- goes
- * through the same code and produces the same dataset.
+ * Reading is here rather than in the Data tab so that every way a data file
+ * arrives -- the Data tab's Import button, the toolbar's Import, a drop or a
+ * paste on the canvas -- goes through the same code and produces the same
+ * dataset.
  */
 
 import {
@@ -14,7 +15,7 @@ import {
   type TextElement,
 } from "../core/document.ts";
 import type { Dataset, MergeRecord } from "../core/merge.ts";
-import { parseCsv } from "./csv.ts";
+import { parseCsv, parseTable } from "./csv.ts";
 import { createTextElement } from "./operations.ts";
 import { placeFree } from "./placement.ts";
 
@@ -22,6 +23,27 @@ import { placeFree } from "./placement.ts";
 export function isCsvFile(file: { name: string; type: string }): boolean {
   return file.type === "text/csv" || /\.csv$/i.test(file.name);
 }
+
+/** A spreadsheet the importer reads: Excel (.xlsx, .xlsm) or OpenDocument (.ods). */
+export function isSpreadsheetFile(file: { name: string; type: string }): boolean {
+  return (
+    /\.(xlsx|xlsm|ods)$/i.test(file.name) ||
+    file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    file.type === "application/vnd.ms-excel.sheet.macroEnabled.12" ||
+    file.type === "application/vnd.oasis.opendocument.spreadsheet"
+  );
+}
+
+/** Any file the importer reads as merge data: a CSV or a spreadsheet. */
+export function isDataFile(file: { name: string; type: string }): boolean {
+  return isCsvFile(file) || isSpreadsheetFile(file);
+}
+
+/** For file pickers' `accept`: every data file type. */
+export const DATA_ACCEPT =
+  ".csv,text/csv,text/plain,.xlsx,.xlsm,.ods," +
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.oasis.opendocument.spreadsheet";
 
 export type CsvReadResult = { ok: true; dataset: Dataset } | { ok: false; error: string };
 
@@ -38,7 +60,66 @@ export async function readCsvFile(file: Blob): Promise<CsvReadResult> {
   return { ok: true, dataset: { names: result.parsed.headers, records: result.parsed.rows } };
 }
 
-/** What a CSV import did, in a sentence. */
+/** One sheet of a workbook, as offered in the sheet picker. */
+export interface SheetChoice {
+  name: string;
+  /** Rows of shown text, header first. */
+  rows: readonly (readonly string[])[];
+}
+
+/**
+ * Asks which sheet of a workbook to import, resolving to its index, or null
+ * when the user cancels. Only asked when more than one sheet has data.
+ */
+export type PickSheet = (
+  sheets: readonly SheetChoice[],
+  fileName: string,
+) => Promise<number | null>;
+
+export type DataReadResult = CsvReadResult | { ok: false; cancelled: true };
+
+/**
+ * Read a CSV or spreadsheet into a dataset. A workbook's first sheet with
+ * data is used, unless several have data: then `pickSheet` asks.
+ *
+ * The spreadsheet reader is loaded only when a spreadsheet arrives.
+ */
+export async function readDataFile(
+  file: File,
+  options: { pickSheet?: PickSheet; locale?: string } = {},
+): Promise<DataReadResult> {
+  if (!isSpreadsheetFile(file) || isCsvFile(file)) return readCsvFile(file);
+  const { readSpreadsheet, LIMITS } = await import("./spreadsheet/index.ts");
+  if (file.size > LIMITS.fileBytes) {
+    return { ok: false, error: `The file is larger than ${LIMITS.fileBytes / 1024 / 1024} MB.` };
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return { ok: false, error: "Could not read that file" };
+  }
+  const result = await readSpreadsheet(bytes, { locale: options.locale });
+  if (!result.ok) return result;
+  const sheets = result.sheets.filter((sheet) => sheet.rows.length > 0);
+  if (sheets.length === 0) return { ok: false, error: "The spreadsheet is empty" };
+  let index = 0;
+  if (sheets.length > 1 && options.pickSheet) {
+    const picked = await options.pickSheet(sheets, file.name);
+    if (picked === null) return { ok: false, cancelled: true };
+    index = picked;
+  }
+  const parsed = parseTable(sheets[index]!.rows);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: sheets.length > 1 ? `${sheets[index]!.name}: ${parsed.error}` : parsed.error,
+    };
+  }
+  return { ok: true, dataset: { names: parsed.parsed.headers, records: parsed.parsed.rows } };
+}
+
+/** What a data import did, in a sentence. */
 export function describeImport(fileName: string, dataset: Dataset): string {
   const rows = dataset.records.length;
   const columns = dataset.names.length;

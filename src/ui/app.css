@@ -3991,3 +3991,63 @@ dialog.modal[data-scroll~="down"]::after {
   text-transform: uppercase;
   vertical-align: middle;
 }
+
+/* ---- Spreadsheet sheet picker ---- */
+
+.sheet-picker {
+  max-width: min(92vw, 520px);
+}
+
+.sheet-choices {
+  border: none;
+  margin: 12px 0 0;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+}
+
+.sheet-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sheet-choice input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.sheet-choice.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.sheet-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sheet-choice-name {
+  font-weight: 600;
+}
+
+.sheet-choice-meta,
+.sheet-choice-head {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sheet-choice-head {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

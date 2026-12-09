@@ -75,9 +75,10 @@ import {
   addVariables,
   createBoundText,
   describeImport,
-  isCsvFile,
-  readCsvFile,
+  isDataFile,
+  readDataFile,
 } from "../editor/mergeData.ts";
+import { useSheetPicker } from "./SheetPicker.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
@@ -271,6 +272,7 @@ export function App() {
           : "";
   const printReminder = usePrintReminder();
   const pdfPicker = usePdfPagePicker();
+  const sheetPicker = useSheetPicker();
   const [zoom, setZoom] = useState<number | "fit">("fit");
   /** View offset in SCREEN pixels, from right- or middle-drag panning. */
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -490,15 +492,19 @@ export function App() {
   });
 
   /**
-   * Load a CSV as the open label's merge data. The one path for a CSV dropped
-   * or pasted on the canvas and for the toolbar's Import; the Data tab's own
-   * Import CSV reads files the same way (readCsvFile) and replaces the same
-   * way. Replacing data that was already there can be undone.
+   * Load a CSV or spreadsheet as the open label's merge data. The one path for
+   * a data file dropped or pasted on the canvas and for the toolbar's Import;
+   * the Data tab's own Import reads files the same way (readDataFile) and
+   * replaces the same way. Replacing data that was already there can be undone.
    */
   const importCsvData = useCallback(
     async (file: File) => {
-      const result = await readCsvFile(file);
+      const result = await readDataFile(file, {
+        pickSheet: sheetPicker.pick,
+        locale: navigator.language,
+      });
       if (!result.ok) {
+        if ("cancelled" in result) return;
         showStatus("error", `Could not import ${file.name}: ${result.error}`);
         return;
       }
@@ -518,7 +524,7 @@ export function App() {
       setRecordIndex(0);
       setSidebarTab("data");
     },
-    [dataset, replaceDataset, showStatus, clearStatus],
+    [dataset, replaceDataset, showStatus, clearStatus, sheetPicker.pick],
   );
 
   /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
@@ -533,7 +539,7 @@ export function App() {
         return nameForImport(doc, dataset, fileName, unique) ?? undefined;
       };
       for (const file of Array.from(files)) {
-        if (isCsvFile(file)) {
+        if (isDataFile(file)) {
           await importCsvData(file);
           continue;
         }
@@ -1243,7 +1249,7 @@ export function App() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            title="Open a label (.json), add a PDF or image to this one, or load merge data (.csv)"
+            title="Open a label (.json), add a PDF or image to this one, or load merge data (.csv, .xlsx, .ods)"
           >
             Import
           </button>
@@ -1718,6 +1724,7 @@ export function App() {
                 dataset={dataset}
                 onDatasetChange={setDataset}
                 onDatasetReplace={replaceDataset}
+                pickSheet={sheetPicker.pick}
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}
                 onShowDesign={() => setSidebarTab("design")}
@@ -1954,6 +1961,7 @@ export function App() {
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
       {printFlow.dialog}
       {pdfPicker.dialog}
+      {sheetPicker.dialog}
     </div>
   );
 }

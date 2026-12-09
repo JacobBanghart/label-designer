@@ -33,3 +33,14 @@ describe("heavy dependencies stay out of the entry chunk", () => {
     });
   }
 });
+
+describe("the spreadsheet reader loads on demand", () => {
+  it("is only ever imported dynamically, outside its own folder", () => {
+    const pattern = /^\s*import\b[^;]*?from\s*["'][^"']*spreadsheet\/[^"']*["']/m;
+    const offenders = Object.entries(sources)
+      .filter(([path]) => !path.includes("/spreadsheet/"))
+      .filter(([, source]) => pattern.test(source))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+});

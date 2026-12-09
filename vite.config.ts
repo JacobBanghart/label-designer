@@ -62,6 +62,8 @@ export default defineConfig({
     // Two pages: the editor, and the /why pitch page (plain HTML, a little JS).
     rolldownOptions: { input: { main: "index.html", why: "why.html" } },
   },
+  // Spreadsheet test fixtures, loaded with ?inline (src/editor/spreadsheet).
+  assetsInclude: ["**/*.xlsx", "**/*.ods"],
   test: {
     environment: "node",
     // Agent worktrees live under .claude/ and contain partial checkouts, whose

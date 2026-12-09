@@ -1,11 +1,6 @@
 /**
- * CSV parsing.
- *
- * CSV specifically, and not spreadsheets. Every real .xlsx carries merged
- * cells, formulas, multiple sheets, dates in half a dozen encodings and styling
- * that means something to its author -- supporting it well is a project, and
- * supporting it badly silently mangles data. Everything that can export a
- * spreadsheet can export a CSV, so the boundary is drawn here on purpose.
+ * CSV parsing, and turning any table of text -- a CSV's records or a
+ * spreadsheet's sheet (see spreadsheet/) -- into headers and rows.
  *
  * Handles the parts of RFC 4180 that occur in practice: quoted fields, embedded
  * commas and newlines, doubled quotes, and CRLF. It deliberately does not try
@@ -117,7 +112,15 @@ export type CsvResult = { ok: true; parsed: ParsedCsv } | { ok: false; error: st
 export function parseCsv(text: string): CsvResult {
   if (text.trim() === "") return { ok: false, error: "The file is empty" };
 
-  const records = splitRecords(text, guessDelimiter(text));
+  return parseTable(splitRecords(text, guessDelimiter(text)));
+}
+
+/**
+ * Headers and row objects from rows of cells, the first row the headers. The
+ * one place both CSV and spreadsheet imports become a dataset, so they name
+ * columns the same way.
+ */
+export function parseTable(records: readonly (readonly string[])[]): CsvResult {
   if (records.length === 0) return { ok: false, error: "No rows found" };
 
   const rawHeaders = records[0]!;

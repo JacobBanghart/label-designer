@@ -3,7 +3,8 @@
  *
  * Two jobs in one panel, because they are two halves of one idea:
  *
- *   1. define the variables -- by hand, or from a CSV's column headings
+ *   1. define the variables -- by hand, or from a CSV's or spreadsheet's
+ *      column headings
  *   2. step through the records, seeing the actual label each one produces
  *
  * Manual variables exist so this is useful with no file at all: naming a couple
@@ -20,7 +21,14 @@ import { useMemo, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import { boundNames, missingNames, type Dataset, type MergeRecord } from "../core/merge.ts";
-import { insertRecord, readCsvFile, removeRecord, replacedMessage } from "../editor/mergeData.ts";
+import {
+  DATA_ACCEPT,
+  insertRecord,
+  readDataFile,
+  removeRecord,
+  replacedMessage,
+  type PickSheet,
+} from "../editor/mergeData.ts";
 import { NumberInput } from "./NumberInput.tsx";
 import { RunProblemsList, useRunProblems } from "./RunProblemsList.tsx";
 import type { ReplaceDataset } from "./useDatasetUndo.ts";
@@ -36,6 +44,8 @@ interface Props {
    * `message` says what happened, for the notice that offers the undo.
    */
   onDatasetReplace: ReplaceDataset;
+  /** Asks which sheet of a workbook with several to import. */
+  pickSheet?: PickSheet;
   /** Index of the record being previewed. */
   recordIndex: number;
   onRecordIndexChange: (index: number) => void;
@@ -50,6 +60,7 @@ export function MergePanel({
   dataset,
   onDatasetChange,
   onDatasetReplace,
+  pickSheet,
   recordIndex,
   onRecordIndexChange,
   onShowDesign,
@@ -76,9 +87,9 @@ export function MergePanel({
 
   function importCsv(file: File) {
     setError(null);
-    void readCsvFile(file).then((result) => {
+    void readDataFile(file, { pickSheet, locale: navigator.language }).then((result) => {
       if (!result.ok) {
-        setError(result.error);
+        if (!("cancelled" in result)) setError(result.error);
         return;
       }
       // Re-importing used to replace existing data without a word.
@@ -150,8 +161,12 @@ export function MergePanel({
       <h2>Variables</h2>
 
       <div className="field-row">
-        <button type="button" onClick={() => fileRef.current?.click()}>
-          Import CSV
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          title="Load rows from a CSV, Excel (.xlsx) or OpenDocument (.ods) file. The first row names the variables."
+        >
+          Import data
         </button>
         {dataset.names.length > 0 && (
           <button
@@ -170,7 +185,7 @@ export function MergePanel({
         <input
           ref={fileRef}
           type="file"
-          accept=".csv,text/csv,text/plain"
+          accept={DATA_ACCEPT}
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -203,8 +218,8 @@ export function MergePanel({
 
       {dataset.names.length === 0 ? (
         <p className="hint">
-          Add a variable, or import a CSV (or drop one on the label) to use its column headings.
-          Then set any text or barcode to read from it.
+          Add a variable, or import a CSV or spreadsheet (or drop one on the label) to use its
+          column headings. Then set any text or barcode to read from it.
         </p>
       ) : (
         <ul className="variable-list">
@@ -256,7 +271,7 @@ export function MergePanel({
       {/* Variables with no rows used to leave no way to add one. */}
       {dataset.names.length > 0 && dataset.records.length === 0 && (
         <div className="record-empty">
-          <p className="hint">No rows yet. Add one, or import a CSV.</p>
+          <p className="hint">No rows yet. Add one, or import a CSV or spreadsheet.</p>
           <button type="button" onClick={addRecord}>
             Add row
           </button>
