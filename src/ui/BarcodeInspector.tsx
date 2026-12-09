@@ -147,7 +147,11 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
       {result.ok ? (
         <p
           className={
-            densityWarns(result.layout.moduleSizePx, gs1MinModuleDots(element.symbology, dpi))
+            densityWarns(
+              result.layout.moduleSizePx,
+              gs1MinModuleDots(element.symbology, dpi),
+              code128MinModuleDots(element.symbology, dpi),
+            )
               ? "warning"
               : "hint"
           }
@@ -157,6 +161,7 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
             isSquareSymbology(element.symbology),
             dpi,
             gs1MinModuleDots(element.symbology, dpi),
+            code128MinModuleDots(element.symbology, dpi),
           )}
         </p>
       ) : (
@@ -212,15 +217,36 @@ const VALUE_HINTS: Partial<Record<Symbology, string>> = {
 };
 
 /**
+ * The narrowest bar, in printer dots, that a plain Code 128 scans reliably
+ * from at `dpi`; null for every other symbology.
+ *
+ * Three dots, or 0.25 mm if that is more (it is not at 203 or 300 DPI). Code
+ * 128 tells bars and spaces of one to four modules apart, so a scanner fails
+ * once an edge moves by about half a module. A thermal print gains or loses
+ * about a dot at each edge; on 2-dot bars that is half a module, right at the
+ * point of misreading, and long values reach 2 dots without warning because
+ * that is still "scannable" by the general rule. At 3 dots the same error is
+ * a third of a module. 0.25 mm (10 mil) is the usual floor for scanning a
+ * linear code off a thermal label, so finer printers keep at least that.
+ * GS1-128 is held to GS1's stricter minimum instead (gs1MinModuleDots).
+ */
+export function code128MinModuleDots(symbology: Symbology, dpi: number): number | null {
+  if (symbology !== "code128") return null;
+  return Math.max(3, Math.ceil((0.25 / 25.4) * dpi - 1e-9));
+}
+
+/**
  * How scannable the code is, in words. "2 px per module" meant nothing to
  * anyone who does not already know what a module is. `gs1MinDots` is GS1's
- * minimum bar width for a logistics symbol (GS1-128, ITF-14), when it has one.
+ * minimum bar width for a logistics symbol (GS1-128, ITF-14), when it has one;
+ * `code128MinDots` the reliable minimum for a plain Code 128.
  */
 export function densityHint(
   moduleSizePx: number,
   square: boolean,
   dpi: number,
   gs1MinDots: number | null = null,
+  code128MinDots: number | null = null,
 ): string {
   const unit = square ? "square" : "bar";
   // Dots alone mean different widths at 203 and 300 DPI; the millimetres are
@@ -236,10 +262,25 @@ export function densityHint(
       `GS1 asks for at least ${GS1_LOGISTICS_MIN_X_MM} mm (${gs1MinDots} dots at ${dpi} DPI). Make it wider.`
     );
   }
+  if (code128MinDots !== null && moduleSizePx < code128MinDots) {
+    return (
+      `Bars too thin to scan reliably: the thinnest bar is ${dots} wide; ` +
+      `Code 128 needs at least ${code128MinDots} dots at ${dpi} DPI. ` +
+      `Make the box wider or the value shorter.`
+    );
+  }
   return `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
 }
 
 /** Whether densityHint's message is a warning rather than a plain hint. */
-export function densityWarns(moduleSizePx: number, gs1MinDots: number | null = null): boolean {
-  return moduleSizePx < 2 || (gs1MinDots !== null && moduleSizePx < gs1MinDots);
+export function densityWarns(
+  moduleSizePx: number,
+  gs1MinDots: number | null = null,
+  code128MinDots: number | null = null,
+): boolean {
+  return (
+    moduleSizePx < 2 ||
+    (gs1MinDots !== null && moduleSizePx < gs1MinDots) ||
+    (code128MinDots !== null && moduleSizePx < code128MinDots)
+  );
 }
