@@ -55,6 +55,10 @@ interface Props {
   onRestore: (item: TrashItem) => void;
   /** Undo the last label delete, as its notice and Ctrl+Z do. */
   onUndoDelete?: () => void;
+  /** Download every label, its data and the templates as one backup file. */
+  onExportAll?: () => void;
+  /** Merge a backup file into the library. */
+  onImportBackup?: (file: File) => void;
   reveal?: LibraryReveal | null;
 }
 
@@ -69,6 +73,8 @@ export function LibraryPanel({
   onReorder,
   onRestore,
   onUndoDelete,
+  onExportAll,
+  onImportBackup,
   reveal,
 }: Props) {
   const all = libraryRows(library, live);
@@ -87,6 +93,7 @@ export function LibraryPanel({
   const movedId = useRef<string | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const trashToggle = useRef<HTMLButtonElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
   /** Touch: Move up / Move down buttons, since drag and Alt+arrows need a mouse and keyboard. */
   const coarse = useCoarsePointer();
   const order = all.map((e) => e.doc.id);
@@ -338,6 +345,44 @@ export function LibraryPanel({
           </div>
         )}
       </section>
+
+      {(onExportAll || onImportBackup) && (
+        <section className="backup" aria-labelledby="backup-heading">
+          <h3 id="backup-heading">Backup</h3>
+          <p className="hint">
+            Your labels are kept in this browser only. To move them to another browser, computer or
+            web address, export them all here and import the file there.
+          </p>
+          <div className="backup-actions">
+            {onExportAll && (
+              <button type="button" onClick={onExportAll}>
+                Export all labels
+              </button>
+            )}
+            {onImportBackup && (
+              <button type="button" onClick={() => backupInput.current?.click()}>
+                Import backup…
+              </button>
+            )}
+          </div>
+          {onImportBackup && (
+            <input
+              ref={backupInput}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                // Cleared so picking the same file again still fires.
+                event.currentTarget.value = "";
+                if (file) onImportBackup(file);
+              }}
+            />
+          )}
+        </section>
+      )}
     </div>
   );
 }

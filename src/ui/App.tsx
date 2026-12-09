@@ -21,6 +21,12 @@ import { createBarcodeElement } from "../editor/operations.ts";
 import { EMPTY_WIFI, encodeWifi } from "../editor/qrContent.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
 import { parseLabelFile } from "../storage/local.ts";
+import {
+  backupImportMessage,
+  downloadBackup,
+  importBackup,
+  parseBackup,
+} from "../storage/backup.ts";
 import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
 import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
@@ -753,6 +759,51 @@ export function App() {
       });
     },
     [createAndOpen, flushAutosave, handleOpen, blankId, toast.show, showStatus, clearStatus],
+  );
+
+  /** Download every label, its data and the templates as one file. */
+  const exportAllLabels = useCallback(() => {
+    // The open label's newest edits can still be inside the autosave debounce.
+    if (!flushAutosave()) return;
+    const count = downloadBackup();
+    toast.show({
+      message: `Downloaded a backup of ${count} ${count === 1 ? "label" : "labels"}. Import it with Import backup… wherever you want them.`,
+    });
+  }, [flushAutosave, toast.show]);
+
+  /** Merge a backup file into the library, never overwriting a saved label. */
+  const importBackupFile = useCallback(
+    async (file: File) => {
+      const parsed = parseBackup(await file.text());
+      if (!parsed.ok) {
+        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
+        return;
+      }
+      if (!flushAutosave()) return;
+      let plan: ReturnType<typeof importBackup>;
+      try {
+        plan = importBackup(parsed.backup);
+      } catch (err) {
+        showStatus("error", err instanceof Error ? err.message : "Could not import the backup.");
+        return;
+      }
+      userTemplates.reload();
+      // A fresh browser (the app's new address) opens on an untouched blank
+      // label; the first imported label takes its place instead of leaving a
+      // stray empty one at the top of the list.
+      const first = plan.importedIds[0];
+      const stored = loadLibrary();
+      if (blankId && first && stored[first]) {
+        setActiveId(first);
+        dispatch({ type: "load", doc: stored[first].doc });
+        setLibrary(removeFromLibrary(blankId));
+      } else {
+        setLibrary(stored);
+      }
+      clearStatus();
+      toast.show({ message: backupImportMessage(plan, parsed.skipped) });
+    },
+    [blankId, clearStatus, dispatch, flushAutosave, showStatus, toast.show, userTemplates.reload],
   );
 
   /**
@@ -1501,6 +1552,8 @@ export function App() {
                 onReorder={(ids) => setLibrary(reorderLibrary(ids))}
                 onRestore={restoreFromTrash}
                 onUndoDelete={labelUndo.run}
+                onExportAll={exportAllLabels}
+                onImportBackup={(file) => void importBackupFile(file)}
                 reveal={libraryReveal}
               />
             ) : sidebarTab === "data" ? (

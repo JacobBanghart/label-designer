@@ -20,6 +20,8 @@ export interface UserTemplates {
   templates: readonly UserTemplate[];
   save: (doc: LabelDocument) => void;
   remove: (id: string) => void;
+  /** Read the templates from storage again, after something else wrote them (a backup import). */
+  reload: () => void;
 }
 
 /** The notice for a save, so its wording is testable. */
@@ -73,5 +75,7 @@ export function useUserTemplates(notify: (options: ToastOptions) => void): UserT
     [notify],
   );
 
-  return { templates, save, remove };
+  const reload = useCallback(() => setTemplates(loadUserTemplates()), []);
+
+  return { templates, save, remove, reload };
 }
