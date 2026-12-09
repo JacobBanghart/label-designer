@@ -76,7 +76,14 @@ Currently supported:
   CUPS, no vendor driver, with darkness, speed, rotation and registration offset
   under your control. ZPL (Zebra) and ESC/POS (receipt printers) too, verified
   in software but not yet on a printer. See [docs/direct-usb.md](docs/direct-usb.md)
-- Printing via the browser's native print dialog, for everything else
+- **Serial-port printing** (Chrome/Edge) for printers that show up as a COM
+  port: USB serial, Bluetooth, or a vendor's virtual COM port. Same languages
+  and settings as USB, with a baud rate setting. Verified against a simulated
+  port, not yet on a printer
+- Printing via the browser's native print dialog, for everything else, with
+  each page exactly the label's size
+- **Windows** gets its own options, because direct USB does not work there: see
+  [Printing from Windows](#printing-from-windows) below
 - **Barcodes and 2D codes** — Code 128, GS1-128, Code 39, EAN-13 / UPC-A,
   ITF-14, QR, Data Matrix and PDF417, encoded in the app itself with every bar
   a whole number of printer dots. Check digits and GS1 Application Identifiers
@@ -270,6 +277,8 @@ LabelDocument  ->  MonoRaster (packed 1bpp)  ->  transport
                           |
                           +-- PdfTransport  (browser print dialog)
                           +-- WebUsbTransport  (direct USB: TSPL, ZPL or ESC/POS)
+                          +-- WebSerialTransport  (the same, over a serial port)
+                          +-- TextQueueTransport  (ZPL as page text, Windows)
 ```
 
 `MonoRaster` is the canonical render artifact rather than a PNG or PDF,
@@ -351,6 +360,24 @@ the printer driver feels like.
 whatever page size the dialog thinks you're printing to — on a thermal
 label this resampling ruins crisp text and turns fine detail into mush.
 Always print at actual size / 100% scale, never "fit to page."
+
+### Printing from Windows
+
+Direct USB does not work on Windows for most label printers: Windows' own
+printer driver holds them, and Chrome and Edge get "Access denied". The app
+recognises this and offers what does work:
+
+- **The print dialog with the printer's driver** (recommended). Set the paper
+  size to your label in the driver's Printing preferences, then print at 100%.
+- **Serial**, for printers that appear as a COM port.
+- **A "Generic / Text Only" queue** for Zebra and other ZPL printers, which
+  sends the label as ZPL text through a queue Windows already has. Opt-in,
+  and **not yet tested on a printer**.
+
+Replacing the printer's driver with WinUSB (Zadig) is not recommended: it
+stops the printer working with everything else. None of the Windows routes
+has been tested on a Windows machine with a printer yet; they are verified in
+software. Details, setup steps and risks: [docs/windows.md](docs/windows.md).
 
 ## License
 

@@ -178,8 +178,20 @@ node=$(lsusb -d 09c5:0588 | awk '{printf "/dev/bus/usb/%s/%s", $2, substr($4,1,3
 this has not been tested.
 
 **Windows** binds printer-class devices to `usbprint.sys`, and WebUSB needs a
-WinUSB-bound device. Replacing the driver with Zadig works but breaks normal
-printing, so on Windows the print dialog is the better route.
+WinUSB-bound device, so opening the printer fails with "Access denied". The app
+recognises that and shows the Windows options instead. Replacing the driver
+with Zadig works but breaks normal printing, so it is not recommended. Use the
+print dialog with the printer's driver, a serial port where the printer has
+one, or, for ZPL printers, a Generic / Text Only queue: see
+[windows.md](windows.md).
+
+## Serial ports
+
+Printers that appear as a serial (COM) port (USB serial, Bluetooth, or a
+vendor's virtual COM port) can be connected over **Serial** instead, from the
+USB dialog or the Printer tab, on any operating system. Same languages and
+settings as USB, plus baud rate (9600 by default) and flow control. Chrome or
+Edge only. See [windows.md](windows.md#2-a-serial-port).
 
 ## Using it
 
