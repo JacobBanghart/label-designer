@@ -175,21 +175,60 @@ may edit Workers scripts and Workers routes, plus `CLOUDFLARE_ACCOUNT_ID`.
 
 ### Docker
 
+Every push to `main` publishes a ready image to GitHub's registry, as
+`ghcr.io/jacobbanghart/label-designer` with the tags `latest`,
+`sha-<commit>` and, for releases, the version (`1.2.3`):
+
+```sh
+docker run -p 8080:8080 ghcr.io/jacobbanghart/label-designer:latest
+```
+
+Then open `http://localhost:8080`. To build it yourself instead:
+
 ```sh
 docker build -t label-designer .
 docker run -p 8080:8080 label-designer
 ```
 
-Then open `http://localhost:8080`.
+The image is nginx on port 8080, running as a non-root user (uid 101). It
+works with a read-only root filesystem as long as `/tmp` is writable (a
+tmpfs), and needs no Linux capabilities. It has a `HEALTHCHECK`.
 
 ### docker-compose
 
-The simplest path — no volumes, no environment variables needed, because the
-app has no server-side state at all:
+No volumes and no settings are needed, because the app has no server-side
+state at all:
+
+```yaml
+services:
+  label-designer:
+    image: ghcr.io/jacobbanghart/label-designer:latest
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+```
+
+That is `deploy/docker-compose.yml`, so from a checkout:
 
 ```sh
 docker compose -f deploy/docker-compose.yml up -d
 ```
+
+`scripts/container-smoke.sh <image>` checks a running image's headers and
+routes; CI runs it before every publish.
+
+**Hosting sponsor (optional).** With `HOSTING_SPONSOR=<id>` (lowercase
+letters, digits and dashes) the container serves `/hosting.json` as
+`{"sponsor":"<id>"}`, which the app reads to credit whoever sponsors that
+copy's hosting. Leave it unset on your own server: the file is then absent.
+`deploy/ferrix/compose.yaml` is the public copy's own stack, which sets it.
 
 ### Kubernetes
 
@@ -249,6 +288,12 @@ resolution of a 4×6 label at 203 DPI, so nothing visible is lost — but a
 library with many image-heavy labels can still fill the quota. If a save
 fails you get an explicit warning rather than silence; export the label to
 JSON and delete something.
+
+Storage belongs to one browser and one web address. To move every label (with
+its merge data) and your saved templates to another browser, computer or
+address, use **Labels → Backup → Export all labels**, then **Import backup…**
+there. Importing merges: nothing you already have is overwritten, and a label
+that differs from one you have comes in beside it as an "(imported)" copy.
 
 ## Examples
 
