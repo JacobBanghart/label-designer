@@ -7,7 +7,7 @@
  * the open label's undo history.
  */
 
-import { DONATE_URL, FERRIX_URL, PRIVACY_PATH, SOURCE_URL, WHY_PATH } from "../site/links.ts";
+import { DONATE_URL, FERRIX_URL, PRIVACY_PATH, SOURCE_URL, LANDING_PATH } from "../site/links.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
 
 export function AboutLinks() {
@@ -15,7 +15,7 @@ export function AboutLinks() {
   return (
     <footer className="about-links">
       <span>No BS Labels: free, MIT licensed</span>
-      <a href={WHY_PATH} target="_blank" rel="noopener">
+      <a href={LANDING_PATH} target="_blank" rel="noopener">
         Why
       </a>
       <a href={PRIVACY_PATH} target="_blank" rel="noopener">

@@ -16,20 +16,27 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# index.html points at the hashed assets, so it must always be revalidated or
-# browsers keep a stale index that references deleted bundles after a deploy.
+# The pages point at the hashed assets, so they must always be revalidated or
+# browsers keep a stale page that references deleted bundles after a deploy.
+# The landing page is / (index.html), the editor /app (app.html).
 /
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
-/why
+/app
   Cache-Control: no-cache
-/why.html
+/app.html
+  Cache-Control: no-cache
+/404
   Cache-Control: no-cache
 
-# Present only where a sponsor hosts the app (src/site/hosting.ts); here it is
-# absent and the SPA fallback answers with index.html, which the app reads as
-# "no sponsor". Never cached, in case that changes.
+# Not fingerprinted (it must keep its name to load from the landing page's
+# <head>), so revalidated like the pages.
+/skip-to-app.js
+  Cache-Control: no-cache
+
+# Who hosts this copy (src/site/hosting.ts). Here it is public/hosting.json,
+# which names no sponsor. Never cached, in case that changes.
 /hosting.json
   Cache-Control: no-store
 

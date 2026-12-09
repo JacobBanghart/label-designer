@@ -174,16 +174,26 @@ Press `?` in the app, or the `?` button in the toolbar, for the same list.
 The build is a static bundle, so anything that serves files works. Whatever
 you use, carry over the security headers (including the CSP), serve `.mjs` as
 JavaScript (pdf.js loads its worker as a module), cache `/assets/` forever and
-revalidate `index.html`. Both setups below already do.
+revalidate the HTML pages. Both setups below already do.
 
-The build has two pages: the editor at `/` and a short pitch page at `/why`
-(`why.html`, served without the extension). Serve unknown paths with
-`index.html`, as both setups below do.
+The build has three pages: the landing page at `/` (`index.html`), the editor
+at `/app` (`app.html`, served without the extension) and a not-found page
+(`404.html`). Answer unknown paths with `404.html` and a 404 status, and
+redirect the old `/why` to `/`, as both setups below do. `public/_redirects`
+and `deploy/nginx.conf` hold the rules.
+
+Set `SITE_ORIGIN` (for example `https://labels.example.com`) when you build
+for a known address: the landing page then gets its canonical link and
+absolute share-preview URLs, and the build writes a `sitemap.xml`. Without it
+those are left out, which is right for an image anyone can serve anywhere.
+
+A browser that already has saved labels skips the landing page and goes
+straight to `/app` (`public/skip-to-app.js`), unless it came from a link on
+the site or the address ends in `?home`.
 
 `/hosting.json` is optional. A host that sponsors the public instance writes
 `{"sponsor":"ferrix"}` there, and the app then shows a "Hosting sponsored by"
-line. Leave it out on your own copy; a 404 or the `index.html` fallback both
-mean "no sponsor". Donate links appear only once `DONATE_URL` in
+line. Leave it out on your own copy; any 404 means "no sponsor". Donate links appear only once `DONATE_URL` in
 `src/site/links.ts` is set.
 
 ### Cloudflare Workers
@@ -352,7 +362,7 @@ fetches its own files from the server it was loaded from (plus `/hosting.json`,
 below); the Content Security Policy (`connect-src 'self'`) blocks anything
 else. Labels live in this browser's `localStorage` on this device, and imported
 images, PDFs and CSV files are read in the browser and never uploaded. The same
-statement is on the app's `/why` page.
+statement is on the landing page (`/`).
 
 ## Printing
 

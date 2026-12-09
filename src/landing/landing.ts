@@ -7,7 +7,7 @@
  */
 
 import "../ui/app.css";
-import "./why.css";
+import "./landing.css";
 
 import { type HostingSponsor, loadHosting, readStoredHosting } from "../site/hosting.ts";
 import { DONATE_URL, FERRIX_URL } from "../site/links.ts";

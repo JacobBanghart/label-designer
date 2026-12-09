@@ -29,10 +29,21 @@ function listFiles(dir: string): string[] {
  * file of the build except the host's headers file and the worker itself.
  *
  * Pages are listed by the path they are visited at, not their file name:
- * index.html is "/" and why.html is "/why". Cloudflare serves why.html only at
- * /why (it redirects /why.html there), and a redirected copy cannot answer a
- * navigation.
+ * index.html is "/", app.html is "/app" and 404.html is "/404". Cloudflare
+ * serves app.html only at /app (it redirects /app.html there), and a
+ * redirected copy cannot answer a navigation.
  */
+/** Files for the host or for crawlers, never fetched by the app itself. */
+const HOST_ONLY = new Set([
+  "_headers",
+  "_redirects",
+  "sw.js",
+  "sitemap.xml",
+  "og.png",
+  // Always fetched from the network (src/site/hosting.ts).
+  "hosting.json",
+]);
+
 function serviceWorkerPlugin(): Plugin {
   let outDir = "dist";
   return {
@@ -43,7 +54,7 @@ function serviceWorkerPlugin(): Plugin {
     },
     closeBundle() {
       const precache = listFiles(outDir)
-        .filter((file) => file !== "_headers" && file !== "sw.js" && !file.endsWith(".txt"))
+        .filter((file) => !HOST_ONLY.has(file) && !file.endsWith(".txt"))
         .map((file) => (file === "index.html" ? "/" : `/${file.replace(/^([^/]+)\.html$/, "$1")}`))
         .sort();
       const template = readFileSync("src/serviceWorker/sw.js", "utf8");
@@ -55,12 +66,76 @@ function serviceWorkerPlugin(): Plugin {
   };
 }
 
+/**
+ * The public address of this copy, for the things that must be absolute: the
+ * landing page's canonical link and share-preview URLs, and the sitemap. Set
+ * SITE_ORIGIN (e.g. https://labels.example.com) when building for a known
+ * host; left unset (the Docker image, which anyone can serve anywhere) those
+ * are left out, and robots.txt lists no sitemap.
+ */
+function siteOrigin(): string {
+  const raw = process.env.SITE_ORIGIN?.trim() ?? "";
+  if (raw === "") return "";
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`SITE_ORIGIN must be an http(s) origin, got ${raw}`);
+  }
+  return url.origin;
+}
+
+/** Search-engine extras for the landing page: see siteOrigin(). */
+function seoPlugin(): Plugin {
+  const origin = siteOrigin();
+  return {
+    name: "label-designer:seo",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        if (ctx.path !== "/index.html" || origin === "") return html;
+        return {
+          html: html.replace(
+            'property="og:image" content="/',
+            `property="og:image" content="${origin}/`,
+          ),
+          tags: [
+            { tag: "link", attrs: { rel: "canonical", href: `${origin}/` }, injectTo: "head" },
+            { tag: "meta", attrs: { property: "og:url", content: `${origin}/` }, injectTo: "head" },
+          ],
+        };
+      },
+    },
+    generateBundle() {
+      const sitemapLine = origin === "" ? "" : `\nSitemap: ${origin}/sitemap.xml`;
+      this.emitFile({
+        type: "asset",
+        fileName: "robots.txt",
+        source: `User-agent: *\nAllow: /${sitemapLine}\n`,
+      });
+      if (origin === "") return;
+      this.emitFile({
+        type: "asset",
+        fileName: "sitemap.xml",
+        source: [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          `  <url><loc>${origin}/</loc></url>`,
+          `  <url><loc>${origin}/app</loc></url>`,
+          "</urlset>",
+          "",
+        ].join("\n"),
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorkerPlugin()],
+  plugins: [react(), serviceWorkerPlugin(), seoPlugin()],
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: {
-    // Two pages: the editor, and the /why pitch page (plain HTML, a little JS).
-    rolldownOptions: { input: { main: "index.html", why: "why.html" } },
+    // Three pages: the landing page at / (plain HTML, a little JS), the
+    // editor at /app, and the not-found page the hosts serve for unknown paths.
+    rolldownOptions: { input: { main: "index.html", app: "app.html", notFound: "404.html" } },
   },
   // Spreadsheet test fixtures, loaded with ?inline (src/editor/spreadsheet).
   assetsInclude: ["**/*.xlsx", "**/*.ods"],

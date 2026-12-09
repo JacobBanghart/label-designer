@@ -59,7 +59,12 @@ jobs:
 
       - run: bun install --frozen-lockfile --ignore-scripts
 
+      # The address the build is for: canonical link, share previews and
+      # sitemap (vite.config.ts, siteOrigin). The Docker image is built
+      # without it, since it can be served anywhere.
       - run: node node_modules/vite-plus/bin/vp build
+        env:
+          SITE_ORIGIN: https://labels.jacobbanghart.com
 
       # Static assets only, configured in wrangler.jsonc. Wrangler is pinned
       # here rather than added as a dependency: it is a deploy tool, not part

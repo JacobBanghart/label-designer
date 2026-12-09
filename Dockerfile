@@ -29,10 +29,10 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
-# public/_headers is Cloudflare's header config for the hosted copy; nginx
-# carries the same headers in deploy/nginx.conf and would otherwise serve the
-# file itself as a page.
-RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers
+# public/_headers and _redirects are Cloudflare's config for the hosted copy; nginx
+# carries the same rules in deploy/nginx.conf and would otherwise serve the
+# files themselves.
+RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers dist/_redirects
 
 # --- Runtime stage -----------------------------------------------------------
 # nginx-unprivileged runs the master process as a non-root user (uid 101)

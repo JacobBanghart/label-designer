@@ -4,10 +4,11 @@
  * The line must only appear where the sponsor really serves the app: not on
  * the Cloudflare deploy, and not on anyone's self-hosted copy. The host says
  * so itself: a sponsored container writes a same-origin `/hosting.json`
- * containing `{"sponsor":"ferrix"}` at startup. Everywhere else the file is
- * absent, which shows up as a 404 (nginx), or as the app's own index.html with
- * a 200 (Cloudflare's single-page-app fallback answers every unknown path that
- * way). Anything but a JSON object naming a known sponsor means "no sponsor".
+ * containing `{"sponsor":"ferrix"}` at startup. Everywhere else it says no
+ * sponsor: the build's own public/hosting.json (`{"sponsor": null}`, served
+ * as is by Cloudflare), or a 404 (the container, whose nginx serves this path
+ * only from what the start-up script wrote). Anything but a JSON object
+ * naming a known sponsor means "no sponsor".
  *
  * The answer is fetched once per page load and remembered in localStorage, so
  * an offline visit still shows what the last online one learned. Only a real

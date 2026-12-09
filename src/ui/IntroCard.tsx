@@ -4,7 +4,7 @@
  * corner, never over the work, and once closed stays closed in this browser.
  */
 
-import { PRIVACY_PATH, WHY_PATH } from "../site/links.ts";
+import { PRIVACY_PATH, LANDING_PATH } from "../site/links.ts";
 import { HostingSponsorLine } from "./AboutLinks.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
@@ -21,7 +21,7 @@ export function IntroCard() {
         <strong>No BS Labels</strong> designs and prints thermal labels in your browser. Free, no
         account, no tracking.{" "}
         <span className="intro-links">
-          <a href={WHY_PATH} target="_blank" rel="noopener">
+          <a href={LANDING_PATH} target="_blank" rel="noopener">
             Why
           </a>
           {" · "}

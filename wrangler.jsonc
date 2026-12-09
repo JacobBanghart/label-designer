@@ -7,9 +7,10 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    // Any path that isn't a real file serves index.html, so page refreshes and
-    // deep links keep working.
-    "not_found_handling": "single-page-application",
+    // Any path that isn't a real file gets 404.html with a 404 status. The
+    // editor has no client-side routes, so no SPA fallback is needed, and a
+    // real 404 keeps search engines from indexing every mistyped path.
+    "not_found_handling": "404-page",
   },
   "routes": [{ "pattern": "labels.jacobbanghart.com", "custom_domain": true }],
   // Served only on the custom domain: no second public URL on workers.dev.

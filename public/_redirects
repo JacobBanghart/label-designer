@@ -1,0 +1,6 @@
+# Redirects for Cloudflare Workers static assets (see wrangler.jsonc).
+# Mirrors deploy/nginx.conf: keep the two in step.
+#
+# The landing page used to live at /why; it is the home page now.
+/why / 301
+/why/ / 301

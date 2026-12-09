@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 import cloudflare from "../public/_headers?raw";
 import nginx from "../deploy/nginx.conf?raw";
 import security from "../deploy/security-headers.conf?raw";
+import redirectsFile from "../public/_redirects?raw";
 
 /** public/_headers as path → header name (lowercase) → value. */
 function parseHeadersFile(text: string): Map<string, Map<string, string>> {
@@ -62,12 +63,40 @@ describe("container headers match the hosted copy's", () => {
 
   it.each([
     ["/assets/*", "/assets/"],
+    ["/", "= /"],
     ["/index.html", "= /index.html"],
+    ["/app", "= /app"],
+    ["/404", "= /404"],
     ["/sw.js", "= /sw.js"],
+    ["/skip-to-app.js", "= /skip-to-app.js"],
   ])("caches %s the same way", (path, location) => {
     expect(blocks.get(location)?.headers.get("cache-control")).toBe(
       rules.get(path)?.get("cache-control"),
     );
+  });
+
+  it("redirects /why to / and /app.html to /app, as public/_redirects does", () => {
+    const redirects = new Map(
+      redirectsFile
+        .split("\n")
+        .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+        .map((line) => {
+          const [from, to, status] = line.trim().split(/\s+/);
+          return [from!, `${status} ${to}`];
+        }),
+    );
+    for (const [from, to] of redirects) {
+      expect(blocks.get(`= ${from}`)?.body, from).toMatch(
+        new RegExp(`return ${to.replace("/", "\\/")};`),
+      );
+    }
+    expect(blocks.get("= /app.html")?.body).toMatch(/return 301 \/app;/);
+  });
+
+  it("answers unknown paths with the 404 page, but not /hosting.json", () => {
+    expect(blocks.get("/")?.body).toMatch(/error_page 404 \/404\.html;/);
+    expect(blocks.get("/")?.body).toMatch(/try_files \$uri =404;/);
+    expect(blocks.get("= /hosting.json")?.body).not.toMatch(/error_page/);
   });
 
   it("never caches /hosting.json, and never answers it with the app page", () => {

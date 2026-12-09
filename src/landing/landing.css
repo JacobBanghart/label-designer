@@ -1,5 +1,5 @@
 /*
- * The /why page. Shares the editor's colour tokens, UI font and base styles
+ * The landing page (index.html, at /). Shares the editor's colour tokens, UI font and base styles
  * (app.css is imported first), so only page layout lives here. Like the
  * editor, the only vermilion is the button that opens it.
  */
@@ -27,7 +27,7 @@ body.why {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 24px;
   padding: 18px 0;
 }
 
@@ -44,6 +44,7 @@ body.why {
 .why-nav {
   display: flex;
   gap: 22px;
+  margin-left: auto;
   font-size: 14px;
 }
 
@@ -67,6 +68,11 @@ body.why {
   font-size: 16px;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.why .why-button-small {
+  padding: 8px 14px;
+  font-size: 14px;
 }
 
 .why .why-button:hover {
@@ -184,6 +190,41 @@ body.why {
   margin-bottom: 6px;
   font-size: 17px;
   letter-spacing: -0.01em;
+}
+
+.why-inline-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 0 0 72px;
+  color: var(--muted);
+}
+
+/* Lines up with the section content, past the section-title column. */
+@media (min-width: 821px) {
+  .why-inline-cta {
+    padding-left: 280px;
+  }
+}
+
+.why-faq {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px 40px;
+  margin: 0;
+}
+
+.why-faq dt {
+  margin-bottom: 4px;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.why-faq dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
 }
 
 .why-table-wrap {
@@ -323,8 +364,13 @@ body.why {
     gap: 22px;
   }
 
-  .why-priv {
+  .why-priv,
+  .why-faq {
     grid-template-columns: 1fr;
+  }
+
+  .why-inline-cta {
+    margin-bottom: 48px;
   }
 
   .why-cta {
@@ -368,4 +414,10 @@ body.why {
   .why-table tbody th {
     font-size: 17px;
   }
+}
+
+/* ---- not-found page (404.html) ---- */
+
+.why-notfound {
+  padding: 72px 0 120px;
 }

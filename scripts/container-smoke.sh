@@ -2,8 +2,8 @@
 # Smoke test for the container image: starts it the way the hosted copy runs
 # it (read-only root, tmpfs /tmp, no capabilities, HOSTING_SPONSOR set) and
 # the way a self-hoster does (nothing set), then checks what the browser
-# relies on: the page, SPA fallback, cache headers, the service worker and
-# /hosting.json.
+# relies on: the pages, redirects, the 404 page, cache headers, the service
+# worker and /hosting.json.
 #
 #   scripts/container-smoke.sh <image>      e.g. label-designer:local
 set -euo pipefail
@@ -49,7 +49,13 @@ expect() {
 CSP="^content-security-policy: default-src 'self'"
 for name in "$HOSTED" "$PLAIN"; do
   expect "$name" / 200 "$CSP" "^x-frame-options: DENY" "^cache-control: no-cache"
-  expect "$name" /some/deep/route 200 "^content-type: text/html" "^cache-control: no-cache"
+  expect "$name" /app 200 "$CSP" "^content-type: text/html" "^cache-control: no-cache"
+  expect "$name" /some/deep/route 404 "$CSP" "^content-type: text/html" "^cache-control: no-cache"
+  expect "$name" /why 301 "^location: /$"
+  expect "$name" /app.html 301 "^location: /app$"
+  expect "$name" /404 200 "^cache-control: no-cache"
+  expect "$name" /skip-to-app.js 200 "^cache-control: no-cache"
+  expect "$name" /robots.txt 200
   expect "$name" /sw.js 200 "^cache-control: no-cache" "^content-type: application/javascript"
   expect "$name" /manifest.webmanifest 200 "^content-type: application/manifest+json"
   asset=$(curl -fsS "$(url "$name")/" | grep -o '/assets/[^"]*\.js' | head -n1)
