@@ -59,6 +59,43 @@ describe("barcode box", () => {
     expect(small.x + small.widthPx).toBeLessThanOrEqual(documentGeometry(doc2x1).widthPx);
   });
 
+  it("starts GS1-128 and ITF-14 bars at GS1's minimum height, 31.75 mm, where the label has room", () => {
+    // 31.75 mm is 254 dots at 203 DPI and 375 at 300; the caption sits below.
+    const cases = [
+      { sizeId: "4x6", orientation: "landscape", dpi: 203, symbology: "gs1_128", bars: 254 },
+      { sizeId: "4x6", orientation: "portrait", dpi: 300, symbology: "gs1_128", bars: 375 },
+      { sizeId: "4x6", orientation: "portrait", dpi: 203, symbology: "itf14", bars: 254 },
+      { sizeId: "4x6", orientation: "landscape", dpi: 300, symbology: "itf14", bars: 375 },
+    ] as const;
+    for (const { sizeId, orientation, dpi, symbology, bars } of cases) {
+      const doc = { ...createDocument(sizeId, orientation), dpi };
+      const el = createBarcodeElement(doc, symbology);
+      const name = `${sizeId} ${orientation} ${dpi} ${symbology}`;
+      const placed = placeBarcode(el);
+      if (!placed.ok) throw new Error(placed.error);
+      expect(placed.placement.showCaption, name).toBe(true);
+      expect(placed.placement.barHeight, name).toBeGreaterThanOrEqual(bars);
+      // No taller than it needs: a dot or two over at most.
+      expect(placed.placement.barHeight, name).toBeLessThanOrEqual(bars + 2);
+      const geometry = documentGeometry(doc);
+      expect(el.y, name).toBeGreaterThanOrEqual(0);
+      expect(el.y + el.heightPx, name).toBeLessThanOrEqual(geometry.heightPx);
+    }
+  });
+
+  it("makes a GS1 box as tall as the label when the label is shorter than GS1's height", () => {
+    // A 2x1 is 203 dots tall at 203 DPI, short of the 254-dot bars.
+    const doc = createDocument("2x1");
+    expect(documentGeometry(doc).heightPx).toBe(203);
+    const el = createBarcodeElement(doc, "itf14");
+    expect([el.y, el.heightPx]).toEqual([0, documentGeometry(doc).heightPx]);
+  });
+
+  it("leaves other symbologies at their usual height", () => {
+    const doc = createDocument("4x6");
+    expect(createBarcodeElement(doc, "code128").heightPx).toBe(203);
+  });
+
   it("starts inside a receipt's printable band", () => {
     const doc = createDocument("receipt80");
     const geometry = documentGeometry(doc);

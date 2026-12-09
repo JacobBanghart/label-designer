@@ -30,6 +30,7 @@ import {
   type SizeChoice,
 } from "../core/label.ts";
 import { barcodeModuleSize, fitBarcodeBox } from "./barcodeFit.ts";
+import { placeBarcode } from "../core/barcode/placement.ts";
 import { LINE_HEIGHT } from "../core/textLayout.ts";
 import { DPI } from "../core/units.ts";
 
@@ -217,11 +218,47 @@ export function createBarcodeElement(
   const module = barcodeModuleSize(el);
   if (gs1Min !== null && (module === null || module < gs1Min)) {
     const widened = fitBarcodeBox(el, gs1Min, geometry);
-    if (barcodeModuleSize(widened) !== null && widened.widthPx <= acrossPx) return widened;
+    if (barcodeModuleSize(widened) !== null && widened.widthPx <= acrossPx) {
+      return withGs1Height(widened, doc);
+    }
   }
 
   // Then shrunk to the bars it actually draws, about the same centre.
-  return fitBarcodeBox(el);
+  const fitted = fitBarcodeBox(el);
+  return gs1Min === null ? fitted : withGs1Height(fitted, doc);
+}
+
+/**
+ * GS1's minimum bar height for GS1-128 and ITF-14 on logistics labels: 31.75
+ * mm (1.25 in), the minimum symbol height at the minimum X-dimension in the
+ * GS1 General Specifications' symbol specification tables (section 5.12.3)
+ * for logistic units and trade items in general distribution.
+ */
+export const GS1_LOGISTICS_MIN_HEIGHT_MM = 31.75;
+
+/**
+ * A new GS1-128 or ITF-14 box made tall enough for GS1's minimum bar height,
+ * not counting the caption under the bars (which eats into the box, see
+ * placeBarcode), about the same centre. Capped at the label's printable
+ * height: on a shorter label it takes the tallest box that fits, and the
+ * inspector's warnings speak for the rest. Only ever grows the box.
+ */
+function withGs1Height(el: BarcodeElement, doc: LabelDocument): BarcodeElement {
+  const geometry = documentGeometry(doc);
+  const maxPx = geometry.heightPx - 2 * geometry.unprintableYPx;
+  const barsPx = Math.ceil((GS1_LOGISTICS_MIN_HEIGHT_MM / 25.4) * doc.dpi - 1e-9);
+  let heightPx = Math.min(barsPx, maxPx);
+  // The caption's height depends on the box's, so grow until the bars clear
+  // the minimum; it settles in a step or two.
+  for (let i = 0; i < 8 && heightPx < maxPx; i++) {
+    const placed = placeBarcode({ ...el, heightPx });
+    if (!placed.ok || placed.placement.barHeight >= barsPx) break;
+    heightPx = Math.min(maxPx, heightPx + (barsPx - placed.placement.barHeight));
+  }
+  if (heightPx <= el.heightPx) return el;
+  const top = geometry.unprintableYPx;
+  const y = Math.round(el.y + (el.heightPx - heightPx) / 2);
+  return { ...el, heightPx, y: Math.min(Math.max(y, top), top + maxPx - heightPx) };
 }
 
 /**
