@@ -15,28 +15,82 @@
  * the resulting inconsistent bar widths as garbage.
  */
 
-import { canEncodeCode128, encodeCode128 } from "./code128.ts";
+import { canEncodeCode128, encodeCode128, encodeCode128Gs1 } from "./code128.ts";
+import { checkCode39, encodeCode39 } from "./code39.ts";
+import { checkDataMatrix, encodeDataMatrix } from "./datamatrix.ts";
 import { checkEan13, encodeEan13 } from "./ean13.ts";
+import { hasPredefinedLength, parseGs1 } from "./gs1.ts";
+import { checkItf14, encodeItf14 } from "./itf14.ts";
+import { checkPdf417, encodePdf417 } from "./pdf417.ts";
 import { encodeQr, fitVersion, MAX_VERSION, type QrEcc } from "./qr.ts";
 
 export type { QrEcc } from "./qr.ts";
 export { checkEan13, ean13CheckDigit } from "./ean13.ts";
+export { gs1CheckDigit } from "./gs1.ts";
 
-export type Symbology = "code128" | "ean13" | "qr";
+export type Symbology =
+  | "code128"
+  | "ean13"
+  | "qr"
+  | "code39"
+  | "itf14"
+  | "gs1_128"
+  | "datamatrix"
+  | "pdf417";
 
-export const SYMBOLOGIES: readonly Symbology[] = ["code128", "ean13", "qr"];
+export const SYMBOLOGIES: readonly Symbology[] = [
+  "code128",
+  "ean13",
+  "qr",
+  "code39",
+  "itf14",
+  "gs1_128",
+  "datamatrix",
+  "pdf417",
+];
 
 export const SYMBOLOGY_LABELS: Record<Symbology, string> = {
   code128: "Code 128",
   ean13: "EAN-13 / UPC-A",
   qr: "QR",
+  code39: "Code 39",
+  itf14: "ITF-14",
+  gs1_128: "GS1-128",
+  datamatrix: "Data Matrix",
+  pdf417: "PDF417",
 };
+
+/**
+ * Two-dimensional symbologies: no caption underneath, and each module or row
+ * carries its own height rather than every bar spanning the box.
+ */
+export function isTwoDimensional(symbology: Symbology): boolean {
+  return symbology === "qr" || symbology === "datamatrix" || symbology === "pdf417";
+}
+
+/** Symbologies drawn square: their box keeps a 1:1 aspect. */
+export function isSquareSymbology(symbology: Symbology): boolean {
+  return symbology === "qr" || symbology === "datamatrix";
+}
 
 /**
  * Quiet zone in modules. Not decoration -- a scanner uses it to find the edge
  * of the symbol, and a barcode butted against artwork frequently will not read.
+ * Data Matrix needs one module; two survive a neighbour's dot gain.
  */
-const QUIET: Record<Symbology, number> = { code128: 10, ean13: 9, qr: 4 };
+const QUIET: Record<Symbology, number> = {
+  code128: 10,
+  ean13: 9,
+  qr: 4,
+  code39: 10,
+  itf14: 10,
+  gs1_128: 10,
+  datamatrix: 2,
+  pdf417: 2,
+};
+
+/** PDF417 rows are at least this many modules tall, the standard's minimum. */
+const PDF417_ROW_MODULES = 3;
 
 export interface BarcodeSpec {
   symbology: Symbology;
@@ -73,7 +127,35 @@ export function validateBarcode(spec: BarcodeSpec): string | null {
         ? `Too long for QR version ${MAX_VERSION} at ECC ${spec.ecc} (${bytes} bytes)`
         : null;
     }
+    case "code39":
+      return checkCode39(value);
+    case "itf14":
+      return checkItf14(value).error ?? null;
+    case "gs1_128": {
+      const parsed = parseGs1(value);
+      if (!parsed.ok) return parsed.error;
+      return gs1Fields(parsed.fields).length > 48 ? "Too long for GS1-128 (48 characters)" : null;
+    }
+    case "datamatrix":
+      return checkDataMatrix(value);
+    case "pdf417":
+      return checkPdf417(value);
   }
+}
+
+/** The element string without brackets, as its length counts against the limit. */
+function gs1Fields(fields: readonly { ai: string; data: string }[]): string {
+  return fields.map((f) => f.ai + f.data).join("");
+}
+
+function encodeGs1_128(value: string): boolean[] {
+  const parsed = parseGs1(value);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const { fields } = parsed;
+  return encodeCode128Gs1(
+    fields.map((f) => f.ai + f.data),
+    fields.map((f, i) => i < fields.length - 1 && !hasPredefinedLength(f.ai)),
+  );
 }
 
 /* --------------------------------------------------------------------------
@@ -91,7 +173,15 @@ export interface MatrixSymbol {
   size: number;
 }
 
-export type Symbol_ = LinearSymbol | MatrixSymbol;
+/** Rows of bars, each row many modules tall: PDF417. */
+export interface StackedSymbol {
+  kind: "stacked";
+  rows: readonly (readonly boolean[])[];
+  /** Modules across every row. */
+  width: number;
+}
+
+export type Symbol_ = LinearSymbol | MatrixSymbol | StackedSymbol;
 
 export function encodeBarcode(spec: BarcodeSpec): Symbol_ {
   switch (spec.symbology) {
@@ -102,6 +192,20 @@ export function encodeBarcode(spec: BarcodeSpec): Symbol_ {
     case "qr": {
       const qr = encodeQr(spec.value, spec.ecc);
       return { kind: "matrix", modules: qr.modules, size: qr.size };
+    }
+    case "code39":
+      return { kind: "linear", modules: encodeCode39(spec.value) };
+    case "itf14":
+      return { kind: "linear", modules: encodeItf14(spec.value) };
+    case "gs1_128":
+      return { kind: "linear", modules: encodeGs1_128(spec.value) };
+    case "datamatrix": {
+      const dm = encodeDataMatrix(spec.value);
+      return { kind: "matrix", modules: dm.modules, size: dm.size };
+    }
+    case "pdf417": {
+      const pdf = encodePdf417(spec.value);
+      return { kind: "stacked", rows: pdf.rows, width: pdf.width };
     }
   }
 }
@@ -161,6 +265,8 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
   }
 
   const quiet = QUIET[spec.symbology];
+
+  if (symbol.kind === "stacked") return layoutStacked(symbol, quiet, box);
 
   if (symbol.kind === "matrix") {
     const total = symbol.size + quiet * 2;
@@ -247,6 +353,62 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
       heightPx: height,
       offsetX: Math.floor((box.widthPx - width) / 2),
       offsetY: 0,
+    },
+  };
+}
+
+/**
+ * A stacked symbol: modules a whole number of dots wide, rows a whole number
+ * of dots tall and at least three modules, the quiet zone on all four sides.
+ * The module width comes from the box's width, capped so the minimum row
+ * height still fits its height; any spare height goes into taller rows, which
+ * a scanner tolerates far better than thinner bars.
+ */
+function layoutStacked(symbol: StackedSymbol, quiet: number, box: LayoutBox): LayoutResult {
+  const rows = symbol.rows.length;
+  const across = symbol.width + quiet * 2;
+  const tall = rows * PDF417_ROW_MODULES + quiet * 2;
+  const moduleSizePx = Math.min(Math.floor(box.widthPx / across), Math.floor(box.heightPx / tall));
+  if (moduleSizePx < 1) {
+    return {
+      ok: false,
+      error: `Needs at least ${across}x${tall} px for this much data; box is ${Math.floor(box.widthPx)}x${Math.floor(box.heightPx)}`,
+    };
+  }
+  const margin = quiet * moduleSizePx;
+  const rowHeight = Math.floor((Math.floor(box.heightPx) - 2 * margin) / rows);
+
+  const bars: Bar[] = [];
+  symbol.rows.forEach((row, r) => {
+    let i = 0;
+    while (i < row.length) {
+      if (!row[i]) {
+        i++;
+        continue;
+      }
+      let end = i;
+      while (end < row.length && row[end]) end++;
+      bars.push({
+        x: margin + i * moduleSizePx,
+        y: margin + r * rowHeight,
+        w: (end - i) * moduleSizePx,
+        h: rowHeight,
+      });
+      i = end;
+    }
+  });
+
+  const width = across * moduleSizePx;
+  const height = rows * rowHeight + 2 * margin;
+  return {
+    ok: true,
+    layout: {
+      bars,
+      moduleSizePx,
+      widthPx: width,
+      heightPx: height,
+      offsetX: Math.floor((box.widthPx - width) / 2),
+      offsetY: Math.floor((box.heightPx - height) / 2),
     },
   };
 }

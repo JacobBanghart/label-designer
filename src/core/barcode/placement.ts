@@ -11,7 +11,7 @@
 
 import type { BarcodeElement } from "../document.ts";
 import { snapToDevicePixel } from "../pixelSnap.ts";
-import { layoutBarcode, type BarcodeLayout } from "./index.ts";
+import { isTwoDimensional, layoutBarcode, type BarcodeLayout } from "./index.ts";
 
 export interface BarcodePlacement {
   layout: BarcodeLayout;
@@ -37,7 +37,7 @@ export function placeBarcode(el: BarcodeElement): PlacementResult {
   const { layout } = result;
 
   const captionSize = Math.min(layout.moduleSizePx * 7, el.heightPx * 0.22);
-  const showCaption = el.showText && el.symbology !== "qr" && captionSize >= 6;
+  const showCaption = el.showText && !isTwoDimensional(el.symbology) && captionSize >= 6;
   // The caption eats into the bars rather than overflowing the box. Rounded,
   // because a fractional bar height leaves a grey bottom edge that the 1-bit
   // threshold resolves differently from one bar to the next.

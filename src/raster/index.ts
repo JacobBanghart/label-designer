@@ -26,6 +26,7 @@ import {
   type RectElement,
   type TextElement,
 } from "../core/document.ts";
+import { isTwoDimensional } from "../core/barcode/index.ts";
 import { placeBarcode } from "../core/barcode/placement.ts";
 import { snapToDevicePixel } from "../core/pixelSnap.ts";
 import { drawTextLayout, layoutText } from "../core/textLayout.ts";
@@ -452,7 +453,7 @@ function drawBarcodeElement(ctx: Ctx2D, el: BarcodeElement): void {
 
     ctx.fillStyle = "#000000";
     for (const bar of layout.bars) {
-      const h = el.symbology === "qr" ? bar.h : barHeight;
+      const h = isTwoDimensional(el.symbology) ? bar.h : barHeight;
       ctx.fillRect(left + bar.x, top + bar.y, bar.w, h);
     }
 

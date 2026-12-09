@@ -12,6 +12,8 @@
  */
 
 import {
+  isSquareSymbology,
+  isTwoDimensional,
   layoutBarcode,
   SYMBOLOGIES,
   SYMBOLOGY_LABELS,
@@ -127,7 +129,9 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
         </label>
       )}
 
-      {element.symbology !== "qr" && (
+      {VALUE_HINTS[element.symbology] && <p className="hint">{VALUE_HINTS[element.symbology]}</p>}
+
+      {!isTwoDimensional(element.symbology) && (
         <label className="field-check">
           <input
             type="checkbox"
@@ -140,7 +144,7 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
 
       {result.ok ? (
         <p className={result.layout.moduleSizePx < 2 ? "warning" : "hint"}>
-          {densityHint(result.layout.moduleSizePx, element.symbology === "qr", dpi)}
+          {densityHint(result.layout.moduleSizePx, isSquareSymbology(element.symbology), dpi)}
         </p>
       ) : (
         <p className="warning">Will not print: {result.error}</p>
@@ -183,6 +187,16 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
     </div>
   );
 }
+
+/** What the value must look like, for the symbologies with a format to follow. */
+const VALUE_HINTS: Partial<Record<Symbology, string>> = {
+  ean13: "12 digits for a UPC-A, 13 for an EAN-13, check digit last.",
+  itf14: "14 digits, check digit last.",
+  code39: "Capitals, digits, spaces and - . $ / + %.",
+  gs1_128: "Each Application Identifier in brackets, then its data: (01)09506000134352(10)ABC123.",
+  datamatrix: "Any text, including accented Latin letters.",
+  pdf417: "Any text, including accented Latin letters; holds hundreds of characters.",
+};
 
 /**
  * How scannable the code is, in words. "2 px per module" meant nothing to

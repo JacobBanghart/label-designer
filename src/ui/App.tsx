@@ -169,6 +169,11 @@ const BARCODE_HINTS: Record<Symbology, string> = {
   code128: "Any text or number. The general-purpose choice.",
   ean13: "Retail product codes: UPC-A (12 digits) or EAN-13 (13 digits).",
   qr: "Square 2D code. Scannable by any phone camera.",
+  code39: "Older warehouse and industry systems: capitals, digits, - . $ / + %.",
+  itf14: "Shipping cartons: a 14-digit GTIN.",
+  gs1_128: "Supply-chain data with GS1 identifiers, like (01)GTIN(10)lot.",
+  datamatrix: "Small square 2D code for parts, healthcare and compact labels.",
+  pdf417: "Stacked 2D code for IDs, tickets and freight with lots of data.",
 };
 
 const TOOL_KEYS: Record<string, Tool> = {

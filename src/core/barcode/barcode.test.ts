@@ -12,7 +12,9 @@ import {
   rsEncode,
   TOTAL_CODEWORDS,
 } from "./qr.ts";
-import { layoutBarcode, validateBarcode } from "./index.ts";
+import { encodeCode39 } from "./code39.ts";
+import { encodeItf14 } from "./itf14.ts";
+import { encodeBarcode, layoutBarcode, validateBarcode, type Symbology } from "./index.ts";
 
 describe("Code 128", () => {
   it("brackets the symbol with a start pattern and a stop pattern", () => {
@@ -268,5 +270,130 @@ describe("Reed-Solomon", () => {
         expect(acc).toBe(0);
       }
     }
+  });
+});
+
+const spec = (symbology: Symbology, value: string) => ({ symbology, value, ecc: "M" as const });
+
+describe("Code 39", () => {
+  it("is 15 modules a character, a gap between, with * at each end", () => {
+    // Six narrow elements and three wide (three modules each): 15 modules.
+    const width = encodeCode39("AB").length;
+    expect(width).toBe(4 * 15 + 3);
+  });
+
+  it("refuses lower case and characters outside its set, saying why", () => {
+    expect(validateBarcode(spec("code39", "abc"))).toBe("Code 39 has no lower case: use capitals");
+    expect(validateBarcode(spec("code39", "A_B"))).toMatch(/not “_”/);
+    expect(validateBarcode(spec("code39", "A*B"))).toMatch(/not “\*”/);
+    expect(validateBarcode(spec("code39", "PART-42 $/+%."))).toBeNull();
+  });
+});
+
+describe("ITF-14", () => {
+  it("verifies the check digit", () => {
+    expect(validateBarcode(spec("itf14", "15400141288763"))).toBeNull();
+    expect(validateBarcode(spec("itf14", "15400141288764"))).toBe(
+      "ITF-14 check digit should be 3, not 4",
+    );
+  });
+
+  it("offers the full number when the check digit is missing", () => {
+    expect(validateBarcode(spec("itf14", "1540014128876"))).toBe(
+      "ITF-14 needs 14 digits; with its check digit this is 15400141288763",
+    );
+  });
+
+  it("takes digits only, and 14 of them", () => {
+    expect(validateBarcode(spec("itf14", "1540014128876X"))).toBe("ITF-14 takes digits only");
+    expect(validateBarcode(spec("itf14", "123"))).toBe("ITF-14 needs 14 digits, got 3");
+    // Spaces, as printed under the bars, are ignored.
+    expect(validateBarcode(spec("itf14", "1 54 00141 28876 3"))).toBeNull();
+  });
+
+  it("is start, seven digit pairs and stop", () => {
+    // Start 4, each pair 2x(3 narrow + 2 wide) = 2x9 = 18, stop 3+1+1.
+    expect(encodeItf14("15400141288763")).toHaveLength(4 + 7 * 18 + 5);
+  });
+});
+
+describe("GS1-128", () => {
+  it("accepts bracketed AIs", () => {
+    expect(validateBarcode(spec("gs1_128", "(01)09506000134352(17)251231(10)ABC123"))).toBeNull();
+  });
+
+  it("says what is wrong, field by field", () => {
+    const error = (value: string) => validateBarcode(spec("gs1_128", value));
+    expect(error("0109506000134352")).toMatch(/in brackets/);
+    expect(error("(01)09506000134353")).toBe("(01) GTIN: check digit should be 2, not 3");
+    expect(error("(01)0950600013435")).toBe("(01) GTIN takes 14 digits, got 13");
+    expect(error("(17)251399")).toBe("(17) Expiry date is YYMMDD; 251399 is not a date");
+    expect(error("(10)")).toBe("(10) has no data");
+    expect(error("(10)" + "A".repeat(21))).toBe(
+      "(10) Batch/lot takes at most 20 characters, got 21",
+    );
+    expect(error("(10)AB CD")).toBe("(10) has a character GS1 does not allow");
+    // An AI this table does not know still encodes, as long as its data is legal.
+    expect(error("(7240)ANYTHING")).toBeNull();
+  });
+  // FNC1 placement is checked by scanning, in src/barcodeScan.test.ts.
+});
+
+describe("Data Matrix", () => {
+  it("picks the smallest square that holds the data", () => {
+    const size = (value: string) => {
+      const symbol = encodeBarcode(spec("datamatrix", value));
+      return symbol.kind === "matrix" ? symbol.size : 0;
+    };
+    expect(size("A")).toBe(10);
+    // Six digits pack into three codewords: still the smallest symbol.
+    expect(size("123456")).toBe(10);
+    expect(size("ABCD")).toBe(12);
+    expect(size("X".repeat(150))).toBe(48);
+  });
+
+  it("has its finder: solid left and bottom, alternating top and right", () => {
+    const symbol = encodeBarcode(spec("datamatrix", "Hello"));
+    if (symbol.kind !== "matrix") throw new Error("matrix");
+    const { modules, size } = symbol;
+    for (let i = 0; i < size; i++) {
+      expect(modules[i]![0]).toBe(true);
+      expect(modules[size - 1]![i]).toBe(true);
+      expect(modules[0]![i]).toBe(i % 2 === 0);
+      expect(modules[i]![size - 1]).toBe((size - 1 - i) % 2 === 0);
+    }
+  });
+
+  it("refuses text outside Latin-1, and too much of it", () => {
+    expect(validateBarcode(spec("datamatrix", "Ship – fast"))).toBe(
+      "Data Matrix takes Latin-1 text only, not “–”",
+    );
+    expect(validateBarcode(spec("datamatrix", "café"))).toBeNull();
+    expect(validateBarcode(spec("datamatrix", "x".repeat(1400)))).toMatch(
+      /Too long for Data Matrix/,
+    );
+  });
+});
+
+describe("PDF417", () => {
+  it("lays out whole-dot modules and rows at least three modules tall", () => {
+    const result = layoutBarcode(spec("pdf417", "BIN-001"), { widthPx: 400, heightPx: 400 });
+    if (!result.ok) throw new Error(result.error);
+    const { bars, moduleSizePx } = result.layout;
+    expect(Number.isInteger(moduleSizePx)).toBe(true);
+    for (const bar of bars) {
+      for (const v of [bar.x, bar.y, bar.w, bar.h]) expect(Number.isInteger(v)).toBe(true);
+      expect(bar.h).toBeGreaterThanOrEqual(3 * moduleSizePx);
+    }
+  });
+
+  it("fails rather than squashing rows when the box is too short", () => {
+    const result = layoutBarcode(spec("pdf417", "BIN-001"), { widthPx: 400, heightPx: 30 });
+    expect(result.ok).toBe(false);
+  });
+
+  it("refuses text outside Latin-1, and too much of it", () => {
+    expect(validateBarcode(spec("pdf417", "→"))).toBe("PDF417 takes Latin-1 text only, not “→”");
+    expect(validateBarcode(spec("pdf417", "ÿ".repeat(1200)))).toMatch(/Too long for PDF417/);
   });
 });

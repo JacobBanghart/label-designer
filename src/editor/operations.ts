@@ -16,7 +16,7 @@ import {
   type TextElement,
 } from "../core/document.ts";
 
-import type { Symbology } from "../core/barcode/index.ts";
+import { isSquareSymbology, type Symbology } from "../core/barcode/index.ts";
 import {
   chooseStock,
   documentGeometry,
@@ -165,12 +165,19 @@ export function createShapeElement(doc: LabelDocument, kind: ShapeKind): ShapeEl
  * error before the user has touched it reads as broken rather than as a
  * constraint.
  */
+/** A value each symbology accepts, so a new barcode shows bars, not an error. */
+const SAMPLE_VALUES: Partial<Record<Symbology, string>> = {
+  ean13: "012345678905",
+  itf14: "15400141288763",
+  gs1_128: "(01)09506000134352(10)ABC123",
+};
+
 export function createBarcodeElement(
   doc: LabelDocument,
   symbology: Symbology = "code128",
 ): BarcodeElement {
   const geometry = documentGeometry(doc);
-  const square = symbology === "qr";
+  const square = isSquareSymbology(symbology);
 
   // Sized from the short side as well as the long one, so a QR code fits on a
   // wide 2x1 and a linear barcode is tall enough to scan on any stock.
@@ -194,7 +201,7 @@ export function createBarcodeElement(
     heightPx,
     rotation: 0,
     symbology,
-    value: symbology === "ean13" ? "012345678905" : "BIN-001",
+    value: SAMPLE_VALUES[symbology] ?? "BIN-001",
     ecc: "M",
     showText: true,
   });

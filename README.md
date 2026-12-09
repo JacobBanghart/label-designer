@@ -75,9 +75,11 @@ Currently supported:
   under your control. ZPL (Zebra) and ESC/POS (receipt printers) too, verified
   in software but not yet on a printer. See [docs/direct-usb.md](docs/direct-usb.md)
 - Printing via the browser's native print dialog, for everything else
-- **Barcodes and QR** — Code 128, EAN-13 / UPC-A and QR, encoded in the app
-  itself. A value that cannot be encoded refuses to print rather than printing a
-  code that will not scan
+- **Barcodes and 2D codes** — Code 128, GS1-128, Code 39, EAN-13 / UPC-A,
+  ITF-14, QR, Data Matrix and PDF417, encoded in the app itself with every bar
+  a whole number of printer dots. Check digits and GS1 Application Identifiers
+  are validated as you type; a value that cannot be encoded refuses to print
+  rather than printing a code that will not scan
 - **Bulk labels** — bind text or a barcode to a variable, fill the values by
   hand or from a CSV, step through the records on the canvas, and print the
   whole run in one go

@@ -168,14 +168,24 @@ function shouldUseC(value: string, i: number): boolean {
   return run >= 6;
 }
 
+/** FNC1, which GS1-128 puts first and between variable-length fields. In B and C alike. */
+const FNC1 = 102;
+/** Stands for FNC1 inside the strings below; not a printable character, so never data. */
+const FNC1_MARK = "\x1d";
+
 /** Symbol values for `value`, excluding the check symbol and stop. */
 function symbols(value: string): number[] {
   const out: number[] = [];
-  let inC = shouldUseC(value, 0);
+  let inC = shouldUseC(value.startsWith(FNC1_MARK) ? value.slice(1) : value, 0);
   out.push(inC ? START_C : START_B);
 
   let i = 0;
   while (i < value.length) {
+    if (value[i] === FNC1_MARK) {
+      out.push(FNC1);
+      i++;
+      continue;
+    }
     if (inC) {
       const run = digitRun(value, i);
       if (run >= 2) {
@@ -200,18 +210,8 @@ function symbols(value: string): number[] {
   return out;
 }
 
-/**
- * Encode to modules, `true` meaning a bar.
- *
- * Throws on unencodable input rather than substituting characters: a barcode
- * that scans as something other than what was asked for is worse than none.
- */
-export function encodeCode128(value: string): boolean[] {
-  if (!canEncodeCode128(value)) {
-    throw new Error("Code 128 here supports printable ASCII only");
-  }
-
-  const syms = symbols(value);
+/** Modules for a run of symbol values, with the check symbol and stop appended. */
+function modulesFor(syms: number[]): boolean[] {
   // Weighted mod-103 check symbol; the start symbol has weight 1, not 0.
   let sum = syms[0]!;
   for (let i = 1; i < syms.length; i++) sum += syms[i]! * i;
@@ -227,4 +227,34 @@ export function encodeCode128(value: string): boolean[] {
     }
   }
   return modules;
+}
+
+/**
+ * Encode to modules, `true` meaning a bar.
+ *
+ * Throws on unencodable input rather than substituting characters: a barcode
+ * that scans as something other than what was asked for is worse than none.
+ */
+export function encodeCode128(value: string): boolean[] {
+  if (!canEncodeCode128(value)) {
+    throw new Error("Code 128 here supports printable ASCII only");
+  }
+  return modulesFor(symbols(value));
+}
+
+/**
+ * GS1-128: Code 128 with FNC1 after the start symbol, and between fields.
+ * `fields` are AI + data strings in order; `separated[i]` says whether field i
+ * needs an FNC1 after it (a variable-length field that is not the last).
+ */
+export function encodeCode128Gs1(
+  fields: readonly string[],
+  separated: readonly boolean[],
+): boolean[] {
+  let value = FNC1_MARK;
+  fields.forEach((field, i) => {
+    if (!canEncodeCode128(field)) throw new Error("GS1-128 takes printable ASCII only");
+    value += field + (separated[i] ? FNC1_MARK : "");
+  });
+  return modulesFor(symbols(value));
 }

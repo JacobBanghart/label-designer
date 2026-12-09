@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Group, Label, Line, Rect, Tag, Text } from "react-konva";
 import type Konva from "konva";
 
+import { isTwoDimensional } from "../core/barcode/index.ts";
 import { placeBarcode } from "../core/barcode/placement.ts";
 import type { BarcodeElement } from "../core/document.ts";
 import { hatchSegments } from "./hatch.ts";
@@ -61,7 +62,7 @@ export function BarcodeNode({ element }: Props) {
           x={originX + bar.x}
           y={originY + bar.y}
           width={bar.w}
-          height={element.symbology === "qr" ? bar.h : barHeight}
+          height={isTwoDimensional(element.symbology) ? bar.h : barHeight}
           fill={INK}
           listening={false}
         />

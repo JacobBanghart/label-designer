@@ -10,7 +10,7 @@
  * quiet zone is part of the barcode: scanners need it).
  */
 
-import { layoutBarcode } from "../core/barcode/index.ts";
+import { encodeBarcode, isSquareSymbology, layoutBarcode } from "../core/barcode/index.ts";
 import { placeBarcode } from "../core/barcode/placement.ts";
 import type { BarcodeElement } from "../core/document.ts";
 import type { LabelGeometry } from "../core/label.ts";
@@ -25,6 +25,23 @@ function modulesAcross(el: BarcodeElement): number | null {
     { widthPx: UNBOUNDED, heightPx: UNBOUNDED },
   );
   return result.ok ? result.layout.widthPx / result.layout.moduleSizePx : null;
+}
+
+/**
+ * A PDF417's box height at `module` dots: its rows as tall as the box makes
+ * them, without the slack below the last row, and never shorter than the
+ * standard's three-module rows allow. Any other barcode keeps the height it
+ * has: its bars stretch to fill it.
+ */
+function stackedHeight(el: BarcodeElement, widthPx: number, module: number): number {
+  if (el.symbology !== "pdf417") return el.heightPx;
+  const spec = { symbology: el.symbology, value: el.value, ecc: el.ecc };
+  const symbol = encodeBarcode(spec);
+  if (symbol.kind !== "stacked") return el.heightPx;
+  // Rows of three modules, and the two-module quiet zone above and below.
+  const minimum = (symbol.rows.length * 3 + 4) * module;
+  const laid = layoutBarcode(spec, { widthPx, heightPx: Math.max(el.heightPx, minimum) });
+  return laid.ok ? laid.layout.heightPx : el.heightPx;
 }
 
 /** Dots per module the barcode draws at in its current box, or null if it does not draw. */
@@ -48,7 +65,7 @@ export function fitBarcodeBox(
   const modules = modulesAcross(el);
   if (modules === null || moduleSizePx === null) return el;
 
-  const square = el.symbology === "qr";
+  const square = isSquareSymbology(el.symbology);
   let module = moduleSizePx;
   if (within) {
     const roomX = within.widthPx - 2 * within.unprintableXPx;
@@ -59,7 +76,7 @@ export function fitBarcodeBox(
   module = Math.max(1, module);
 
   const widthPx = modules * module;
-  const heightPx = square ? widthPx : el.heightPx;
+  const heightPx = square ? widthPx : stackedHeight(el, widthPx, module);
   if (widthPx === el.widthPx && heightPx === el.heightPx) return el;
   return {
     ...el,

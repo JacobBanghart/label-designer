@@ -134,6 +134,9 @@ describe("barcode bars land on whole device pixels", () => {
   const cases: { symbology: Symbology; value: string }[] = [
     { symbology: "code128", value: "ABC-12345" },
     { symbology: "ean13", value: "012345678905" },
+    { symbology: "code39", value: "PART-42" },
+    { symbology: "itf14", value: "15400141288763" },
+    { symbology: "gs1_128", value: "(01)09506000134352(10)AB1" },
   ];
 
   for (const [stockName, stock] of STOCKS) {
@@ -143,6 +146,7 @@ describe("barcode bars land on whole device pixels", () => {
       // Three dots per module, plus 39 spare pixels: an odd remainder, so a
       // naively centred symbol starts on a half pixel.
       const symbol = encodeBarcode({ symbology, value, ecc: "M" });
+      if (symbol.kind !== "linear") throw new Error("linear only");
       const quiet = symbology === "ean13" ? 9 : 10;
       const widthPx = (symbol.modules.length + quiet * 2) * 3 + 39;
       const layout = layoutBarcode({ symbology, value, ecc: "M" }, { widthPx, heightPx: 151 });
