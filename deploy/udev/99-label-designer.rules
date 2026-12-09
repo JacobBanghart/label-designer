@@ -1,4 +1,4 @@
-# Label Designer -- direct USB printing for the Rollo thermal printer (09c5:0588)
+# No BS Labels -- direct USB printing for the Rollo thermal printer (09c5:0588)
 #
 # Two conditions must hold before a browser can talk to the printer, and missing
 # either produces the same "could not claim the printer" error:

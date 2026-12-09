@@ -1,6 +1,6 @@
 {
-  "name": "Label Designer",
-  "short_name": "Label Designer",
+  "name": "No BS Labels",
+  "short_name": "No BS Labels",
   "description": "Design labels for thermal printers in the browser.",
   "start_url": "/",
   "scope": "/",

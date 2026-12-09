@@ -1,4 +1,4 @@
-# Label Designer is stateless (client-side only, no PVC, no secrets):
+# No BS Labels is stateless (client-side only, no PVC, no secrets):
 # Namespace, Deployment, Service, Traefik IngressRoute, cert-manager
 # Certificate.
 #

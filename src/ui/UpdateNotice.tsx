@@ -16,7 +16,7 @@ export function UpdateNotice({ update }: { update: AppUpdate }) {
           <span className="status-icon" aria-hidden="true">
             ↻
           </span>
-          <span className="toast-message">A new version of Label Designer is ready.</span>
+          <span className="toast-message">A new version of No BS Labels is ready.</span>
           <button type="button" className="toast-action" onClick={update.apply}>
             Reload
           </button>

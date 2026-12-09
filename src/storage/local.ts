@@ -130,7 +130,7 @@ export function parseLabelFile(text: string): LabelFileResult {
   if (typeof doc.schemaVersion === "number" && doc.schemaVersion > SCHEMA_VERSION) {
     return {
       ok: false,
-      reason: `it was saved by a newer version of Label Designer (format ${doc.schemaVersion}; this one reads up to ${SCHEMA_VERSION}). Reload the page to update, then try again.`,
+      reason: `it was saved by a newer version of No BS Labels (format ${doc.schemaVersion}; this one reads up to ${SCHEMA_VERSION}). Reload the page to update, then try again.`,
     };
   }
 

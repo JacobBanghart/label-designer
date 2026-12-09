@@ -1,4 +1,4 @@
-# Simple self-hosting path for Label Designer.
+# Simple self-hosting path for No BS Labels.
 #
 # No volumes and no environment variables are needed: the app is fully
 # client-side (canvas editor, no backend, no database). Everything a label

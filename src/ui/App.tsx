@@ -251,8 +251,7 @@ export function App() {
   const toast = useToast();
   const appUpdate = useAppUpdate(
     useCallback(
-      () =>
-        toast.show({ message: "Label Designer is saved on this device and now works offline." }),
+      () => toast.show({ message: "No BS Labels is saved on this device and now works offline." }),
       [toast.show],
     ),
   );
@@ -908,7 +907,7 @@ export function App() {
   return (
     <div className="app">
       <header className="toolbar">
-        <h1 className="visually-hidden">Label Designer</h1>
+        <h1 className="visually-hidden">No BS Labels</h1>
         <LabelSwitcher
           library={library}
           live={doc}

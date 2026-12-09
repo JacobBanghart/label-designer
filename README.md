@@ -1,8 +1,8 @@
-# Label Designer
+# No BS Labels
 
 A browser-based, label-size-aware canvas editor for thermal printers.
 
-![Label Designer editing a 4x6 shipping label, with the 1-bit view
+![No BS Labels editing a 4x6 shipping label, with the 1-bit view
 in the sidebar](docs/screenshot.jpg)
 
 ## Why
