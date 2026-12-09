@@ -105,6 +105,8 @@ export interface LabelSize extends StockSize {
   continuous?: boolean;
   /** Width the printhead reaches, centred, when less than the stock's (Brother DK). */
   printableWidthIn?: number;
+  /** Die-cut stock the printer leaves unprinted at each end, along the roll (Brother DK). */
+  endMarginIn?: number;
 }
 
 /**
@@ -255,6 +257,16 @@ export function unprintableSideIn(stock: StockSize): number {
   return roll ? (roll.widthMm - roll.printableMm) / 2 / MM_PER_INCH : 0;
 }
 
+/**
+ * Depth of the band at each end of the label, along the roll, that never
+ * prints, in inches: Brother's die-cut DK labels (see endMarginIn); 0 for
+ * every other stock.
+ */
+export function unprintableEndIn(stock: StockSize): number {
+  if (stock.shape !== "rect") return 0;
+  return "endMarginIn" in stock ? (stock.endMarginIn as number) : 0;
+}
+
 /** Which shelf of the stock library a named stock is on. */
 export function stockFamily(size: LabelSize): StockFamily {
   return size.family ?? (size.id.startsWith("receipt") ? "receipt" : "thermal");
@@ -309,11 +321,12 @@ export interface LabelGeometry {
   /** Die-cut corner radius in device pixels; 0 for square corners and round stock. */
   cornerRadiusPx: number;
   /**
-   * Bands along the left and right (X) or top and bottom (Y) edges, in device
-   * pixels, that the printer never reaches: a receipt printhead is narrower
-   * than its paper, and a Brother QL leaves 1.5 mm down each side of DK
-   * stock. Both 0 for other label stock. Which pair is set follows the
-   * orientation, as the printhead runs across the stock's width.
+   * Bands along the left and right (X) and top and bottom (Y) edges, in
+   * device pixels, that the printer never reaches: a receipt printhead is
+   * narrower than its paper, and a Brother QL leaves 1.5 mm down each side
+   * of DK stock and 3 mm at each end of a die-cut DK label. Both 0 for other
+   * label stock. Which is which follows the orientation: the sides run along
+   * the roll, the ends across it.
    */
   unprintableXPx: number;
   unprintableYPx: number;
@@ -350,6 +363,7 @@ export function resolveGeometry(
   const heightPx = inToPx(heightIn, dpi);
   const radiusIn = stock.shape === "rect" ? (stock.cornerRadiusIn ?? 0) : 0;
   const sidePx = inToPx(unprintableSideIn(stock), dpi);
+  const endPx = inToPx(unprintableEndIn(stock), dpi);
   return {
     widthIn,
     heightIn,
@@ -358,8 +372,8 @@ export function resolveGeometry(
     dpi,
     shape: stock.shape,
     cornerRadiusPx: Math.min(inToPx(radiusIn, dpi), Math.floor(Math.min(widthPx, heightPx) / 2)),
-    unprintableXPx: swap ? 0 : sidePx,
-    unprintableYPx: swap ? sidePx : 0,
+    unprintableXPx: swap ? endPx : sidePx,
+    unprintableYPx: swap ? sidePx : endPx,
   };
 }
 

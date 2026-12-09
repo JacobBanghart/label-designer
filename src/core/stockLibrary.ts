@@ -59,6 +59,11 @@ export interface LibraryStock {
    * of the stock's edges; absent when it prints edge to edge.
    */
   printableWidthIn?: number;
+  /**
+   * Die-cut labels: the band at each end (along the roll) the printer leaves
+   * unprinted; absent when it prints the whole length.
+   */
+  endMarginIn?: number;
 }
 
 export const LIBRARY_SIZES = [
@@ -186,7 +191,10 @@ export const LIBRARY_SIZES = [
    * 13-16; tables (a) continuous length tape and (b) die-cut labels), given
    * there in 300 DPI dots with a "width offset" of 18 dots (1.5 mm) down
    * each side: 29 mm stock prints 306 dots (25.9 mm), 38 mm 413 dots
-   * (35.0 mm) and 62 mm 696 dots (58.9 mm).
+   * (35.0 mm) and 62 mm 696 dots (58.9 mm). Die-cut labels (table (b)) also
+   * leave a "length offset" of 35 dots (3.0 mm) unprinted at each end:
+   * `endMarginIn`. Continuous rolls have none; the printer feeds a margin
+   * of its own choosing there instead.
    */
   {
     id: "brother-dk1201",
@@ -199,6 +207,7 @@ export const LIBRARY_SIZES = [
     widthIn: 29 * MM,
     heightIn: 90.3 * MM,
     printableWidthIn: 306 / 300,
+    endMarginIn: 35 / 300,
   },
   {
     id: "brother-dk1208",
@@ -211,6 +220,7 @@ export const LIBRARY_SIZES = [
     widthIn: 38 * MM,
     heightIn: 90.3 * MM,
     printableWidthIn: 413 / 300,
+    endMarginIn: 35 / 300,
   },
   {
     id: "brother-dk1209",
@@ -223,6 +233,7 @@ export const LIBRARY_SIZES = [
     widthIn: 62 * MM,
     heightIn: 29 * MM,
     printableWidthIn: 696 / 300,
+    endMarginIn: 35 / 300,
   },
   {
     id: "brother-dk1202",
@@ -235,6 +246,7 @@ export const LIBRARY_SIZES = [
     widthIn: 62 * MM,
     heightIn: 100 * MM,
     printableWidthIn: 696 / 300,
+    endMarginIn: 35 / 300,
   },
   {
     id: "brother-dk2205",

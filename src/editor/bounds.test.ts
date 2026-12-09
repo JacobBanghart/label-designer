@@ -89,6 +89,13 @@ describe("Brother DK side strips", () => {
     expect(isOutOfBounds(text("inside", 18, 100), dk)).toBe(false);
   });
 
+  it("flags content in a die-cut label's end margins, 35 dots at 300 DPI", () => {
+    expect(dk.unprintableYPx).toBe(35);
+    expect(isOutOfBounds(text("top", 100, 10), dk)).toBe(true);
+    expect(isOutOfBounds(text("bottom", 100, dk.heightPx - 60), dk)).toBe(true);
+    expect(isOutOfBounds(text("clear", 100, 35), dk)).toBe(false);
+  });
+
   it("moves strayed content in past the strip", () => {
     const doc: LabelDocument = {
       ...createDocument("brother-dk1202"),

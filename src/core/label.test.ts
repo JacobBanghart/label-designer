@@ -147,17 +147,19 @@ describe("resolveGeometry", () => {
   });
 
   it("leaves the strips a Brother QL never reaches down each side of DK stock", () => {
-    // Brother's QL-800 Raster Command Reference, 2.3.2: 18 dots a side at 300 DPI.
-    for (const id of [
-      "brother-dk1201",
-      "brother-dk1208",
-      "brother-dk1209",
-      "brother-dk1202",
-      "brother-dk2205",
-      "brother-dk2210",
-    ] as const) {
+    // Brother's QL-800 Raster Command Reference, 2.3.2: 18 dots a side at 300
+    // DPI, and 35 dots at each end of a die-cut label (not a continuous roll).
+    const cases = [
+      ["brother-dk1201", 35],
+      ["brother-dk1208", 35],
+      ["brother-dk1209", 35],
+      ["brother-dk1202", 35],
+      ["brother-dk2205", 0],
+      ["brother-dk2210", 0],
+    ] as const;
+    for (const [id, end] of cases) {
       const geometry = resolveGeometry(id, "portrait", 300);
-      expect([id, geometry.unprintableXPx, geometry.unprintableYPx]).toEqual([id, 18, 0]);
+      expect([id, geometry.unprintableXPx, geometry.unprintableYPx]).toEqual([id, 18, end]);
     }
     // The print area widths Brother lists, in its 300 DPI dots, give or take
     // the dot the stock's own width rounds by (29 mm is 343 dots here, 342 in
@@ -171,7 +173,9 @@ describe("resolveGeometry", () => {
     expect(Math.abs(printable("brother-dk1202") - 696)).toBeLessThanOrEqual(1);
     // Across the roll whichever way the label is turned, and in 203 DPI dots too.
     const wide = resolveGeometry("brother-dk1201", "landscape", 203);
-    expect([wide.unprintableXPx, wide.unprintableYPx]).toEqual([0, 12]);
+    expect([wide.unprintableXPx, wide.unprintableYPx]).toEqual([24, 12]);
+    const roll = resolveGeometry("brother-dk2205", "landscape", 203);
+    expect([roll.unprintableXPx, roll.unprintableYPx]).toEqual([0, 12]);
     expect(hasUnprintableArea(resolveGeometry("brother-dk1202", "portrait", 300))).toBe(true);
   });
 
