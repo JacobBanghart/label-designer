@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { goldenRaster } from "../../core/fixtures/index.ts";
 import { createMonoRaster, setPixel } from "../../core/raster.ts";
 import { DEFAULT_ZPL_SETTINGS, zplTextBlocks } from "../../core/zpl.ts";
-import { textQueueBlocks, textQueuePageHtml } from "./index.ts";
+import { TEXT_QUEUE_LAYOUT, textQueueBlocks, textQueuePageHtml } from "./index.ts";
 
 /** What a text-only driver takes from the page: the text of each <pre>, in order. */
 function pageText(html: string): string {
@@ -19,8 +19,8 @@ describe("text queue page", () => {
     setPixel(b, 3, 3, true);
     const blocks = textQueueBlocks([a, b], DEFAULT_ZPL_SETTINGS, 2);
     expect(blocks).toEqual([
-      ...zplTextBlocks(a, { ...DEFAULT_ZPL_SETTINGS, copies: 2 }),
-      ...zplTextBlocks(b, { ...DEFAULT_ZPL_SETTINGS, copies: 2 }),
+      ...zplTextBlocks(a, { ...DEFAULT_ZPL_SETTINGS, copies: 2 }, TEXT_QUEUE_LAYOUT),
+      ...zplTextBlocks(b, { ...DEFAULT_ZPL_SETTINGS, copies: 2 }, TEXT_QUEUE_LAYOUT),
     ]);
     const text = pageText(textQueuePageHtml(blocks));
     expect(text.match(/\^XA/g)).toHaveLength(2);

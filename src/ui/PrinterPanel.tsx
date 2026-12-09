@@ -8,7 +8,7 @@
  * (TSPL, ZPL or ESC/POS), so only those are shown.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { DEFAULT_ESCPOS_SETTINGS, type EscPosSettings } from "../core/escpos.ts";
 import { RECEIPT_ROLLS } from "../core/label.ts";
@@ -21,6 +21,7 @@ import {
   profileKey,
   saveProfile,
   suggestionReason,
+  type DeviceIdentity,
   type PrinterLanguage,
   type PrinterProfile,
 } from "../transports/webusb/profile.ts";
@@ -144,24 +145,36 @@ export function PrinterPanel({
 }
 
 interface DeviceSettingsProps {
-  device: USBDevice;
+  /** The printer: a USB device, a serial port's identity, or the text queue's. */
+  device: DeviceIdentity;
   receiptStock: boolean;
   printableWidthMm: number;
   notify: (options: ToastOptions) => void;
   onTestPrint: () => Promise<void>;
+  /**
+   * The one language this printer can be used in, for a route that carries
+   * only that (the text queue: ZPL). Hides the language choice.
+   */
+  only?: PrinterLanguage;
 }
 
-/** The connected printer's language and the settings that language has. */
-function DeviceSettings({
+/**
+ * A printer's language and the settings that language has. Used for USB
+ * printers here, and for serial ports and the text queue in their sections.
+ */
+export function DeviceSettings({
   device,
   receiptStock,
   printableWidthMm,
   notify,
   onTestPrint,
+  only,
 }: DeviceSettingsProps) {
   const [profile, setProfile] = useState<PrinterProfile>(() => loadProfile(device));
   const [testing, setTesting] = useState(false);
-  const language = effectiveLanguage(profile, device, receiptStock);
+  // Unique per instance: USB, serial and the text queue can all be on screen.
+  const uid = useId();
+  const language = only ?? effectiveLanguage(profile, device, receiptStock);
 
   const save = (next: PrinterProfile) => {
     setProfile(next);
@@ -179,27 +192,29 @@ function DeviceSettings({
 
   return (
     <>
-      <div className="field">
-        <span id="printer-language-label">Printer language</span>
-        <div className="segmented" role="group" aria-labelledby="printer-language-label">
-          {PRINTER_LANGUAGES.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={language === id}
-              className={language === id ? "active" : ""}
-              onClick={() => save({ ...profile, language: id })}
-            >
-              {label}
-            </button>
-          ))}
+      {!only && (
+        <div className="field">
+          <span id={`${uid}-printer-language-label`}>Printer language</span>
+          <div className="segmented" role="group" aria-labelledby={`${uid}-printer-language-label`}>
+            {PRINTER_LANGUAGES.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={language === id}
+                className={language === id ? "active" : ""}
+                onClick={() => save({ ...profile, language: id })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="hint">
+            {LANGUAGE_HINTS[language]}
+            {profile.language === undefined &&
+              ` Suggested: ${suggestionReason(device, receiptStock)}`}
+          </p>
         </div>
-        <p className="hint">
-          {LANGUAGE_HINTS[language]}
-          {profile.language === undefined &&
-            ` Suggested: ${suggestionReason(device, receiptStock)}`}
-        </p>
-      </div>
+      )}
 
       {language === "tspl" && (
         <>
@@ -272,8 +287,8 @@ function DeviceSettings({
       {language === "escpos" && (
         <>
           <div className="field">
-            <span id="receipt-paper-label">Paper width</span>
-            <div className="segmented" role="group" aria-labelledby="receipt-paper-label">
+            <span id={`${uid}-receipt-paper-label`}>Paper width</span>
+            <div className="segmented" role="group" aria-labelledby={`${uid}-receipt-paper-label`}>
               {([80, 58] as const).map((mm) => (
                 <button
                   key={mm}
@@ -299,8 +314,8 @@ function DeviceSettings({
             )}
           </div>
           <div className="field">
-            <span id="receipt-end-label">After each receipt</span>
-            <div className="segmented" role="group" aria-labelledby="receipt-end-label">
+            <span id={`${uid}-receipt-end-label`}>After each receipt</span>
+            <div className="segmented" role="group" aria-labelledby={`${uid}-receipt-end-label`}>
               {([true, false] as const).map((cut) => (
                 <button
                   key={String(cut)}

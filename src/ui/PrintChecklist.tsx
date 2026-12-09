@@ -23,6 +23,7 @@ export function PrintChecklist({ onExportPdf, ...props }: Props) {
           </div>
         ))}
       </dl>
+      {list.tip && <p className="hint print-checklist-tip">{list.tip}</p>}
       {list.alternative && <p className="hint">{list.alternative}</p>}
       {list.exportPdf && onExportPdf && (
         <button type="button" className="print-checklist-export" onClick={onExportPdf}>

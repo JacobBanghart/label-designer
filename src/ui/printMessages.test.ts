@@ -79,3 +79,20 @@ describe("printedMessage", () => {
     expect(renderingMessage({ records: 1, copies: 1 })).toBe("Preparing the label...");
   });
 });
+
+describe("printedMessage, other routes", () => {
+  it("names the serial port and the text queue", () => {
+    expect(
+      printedMessage(
+        { usb: true, via: "serial", printerName: "USB serial 0a5f:0164" },
+        {
+          records: 1,
+          copies: 1,
+        },
+      ),
+    ).toBe("Sent 1 label to USB serial 0a5f:0164 over the serial port.");
+    expect(printedMessage({ usb: false, text: true }, { records: 2, copies: 1 })).toBe(
+      "Sent 2 labels to the print dialog as ZPL text.",
+    );
+  });
+});

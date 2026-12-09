@@ -9,7 +9,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { forgetDevice, requestDevice, watchGrantedDevice } from "../transports/webusb/index.ts";
+import {
+  forgetDevice,
+  probeDevice,
+  requestDevice,
+  watchGrantedDevice,
+} from "../transports/webusb/index.ts";
+import { isAccessDenied, isWindows, WINDOWS_USB_BLOCKED } from "../transports/webusb/windows.ts";
 import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
 
 export interface UsbPrinter {
@@ -22,6 +28,11 @@ export interface UsbPrinter {
   device: USBDevice | null;
   /** Why the last connect failed, in words for the user. */
   error: string | null;
+  /**
+   * The last connect picked a printer Windows' own driver holds, so the
+   * browser cannot open it: show the Windows options, not a bare error.
+   */
+  blocked: boolean;
   /** Opens the browser's printer chooser. Must run from a click. */
   connect: () => Promise<boolean>;
   /** Revokes access. Resolves to the printer's name, or null if that failed. */
@@ -32,6 +43,7 @@ export interface UsbPrinter {
 export function useUsbPrinter(): UsbPrinter {
   const [device, setDevice] = useState<USBDevice | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false);
   const notice = directUsbNotice(
     typeof navigator === "undefined" ? undefined : navigator,
     isPhone(),
@@ -43,10 +55,25 @@ export function useUsbPrinter(): UsbPrinter {
 
   const connect = useCallback(async () => {
     setError(null);
+    setBlocked(false);
     try {
       const picked = await requestDevice();
-      if (picked) setDevice(picked);
-      return picked !== null;
+      if (!picked) return false;
+      /*
+       * On Windows the chooser lists printers the browser can never open, so
+       * find out now rather than at the first print, and do not keep one
+       * that cannot work: Print would keep aiming at it. Elsewhere connect
+       * is unchanged, and a printer the OS still holds is explained when
+       * printing.
+       */
+      if (isWindows() && isAccessDenied(await probeDevice(picked))) {
+        await forgetDevice(picked);
+        setBlocked(true);
+        setError(WINDOWS_USB_BLOCKED);
+        return false;
+      }
+      setDevice(picked);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       return false;
@@ -65,7 +92,10 @@ export function useUsbPrinter(): UsbPrinter {
     return name;
   }, [device]);
 
-  const clearError = useCallback(() => setError(null), []);
+  const clearError = useCallback(() => {
+    setError(null);
+    setBlocked(false);
+  }, []);
 
-  return { notice, device, error, connect, forget, clearError };
+  return { notice, device, error, blocked, connect, forget, clearError };
 }

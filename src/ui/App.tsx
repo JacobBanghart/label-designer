@@ -125,7 +125,14 @@ import { enlargeHint, nothingSelectedHint } from "./pointerCopy.ts";
 import { PrintTips } from "./PrintTips.tsx";
 import { PrintGuide } from "./PrintGuide.tsx";
 import { usePrintReminder } from "./PrintReminder.tsx";
-import { usePrintFlow } from "./PrintFlow.tsx";
+import { usePrintFlow, type PrintTarget } from "./PrintFlow.tsx";
+import { paperSize } from "./printChecklist.ts";
+import { SerialPanel } from "./SerialPanel.tsx";
+import { TextQueuePanel } from "./TextQueueSetup.tsx";
+import { useSerialPrinter } from "./useSerialPrinter.ts";
+import { WindowsPrintHelp } from "./WindowsPrintHelp.tsx";
+import { isTextQueueEnabled } from "../transports/textqueue/index.ts";
+import { isWindows } from "../transports/webusb/windows.ts";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
@@ -227,11 +234,41 @@ export function App() {
   const usbConnected = usb.device !== null;
   /** ZPL exports use the settings USB printing would: the plugged-in printer's, if any. */
   const zplSettings = () => loadProfile(usb.device).zpl;
+  const serial = useSerialPrinter();
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
-  // A paired printer can still be bypassed for the dialog; remembered per browser.
-  // A connected printer is where Print goes; the menu beside Print still
-  // offers the system dialog for one print.
-  const directUsb = usbConnected;
+  /** The Windows options, opened when Windows refuses a USB printer at print time. */
+  const [windowsHelpOpen, setWindowsHelpOpen] = useState(false);
+  const windows = useMemo(() => isWindows(), []);
+  const [textQueue, setTextQueue] = useState(isTextQueueEnabled);
+  /*
+   * Where Print goes. A connected printer first (USB, then a serial port),
+   * then the Windows text queue when it is turned on, then the dialog. The
+   * menu beside Print still offers the system dialog for one print.
+   */
+  const printTarget: PrintTarget = usbConnected
+    ? "usb"
+    : serial.port
+      ? "serial"
+      : windows && textQueue
+        ? "text"
+        : "dialog";
+  const directUsb = printTarget === "usb" || printTarget === "serial";
+  /** The connected printer's name, for the toolbar and the menu beside Print. */
+  const directName =
+    printTarget === "usb"
+      ? (usb.device?.productName ?? "the USB printer")
+      : printTarget === "serial"
+        ? (serial.name ?? "the serial port")
+        : null;
+  /** What the Print button says it goes through. */
+  const routeTag =
+    printTarget === "usb"
+      ? " (USB)"
+      : printTarget === "serial"
+        ? " (Serial)"
+        : printTarget === "text"
+          ? " (ZPL)"
+          : "";
   const printReminder = usePrintReminder();
   const pdfPicker = usePdfPagePicker();
   const [zoom, setZoom] = useState<number | "fit">("fit");
@@ -295,12 +332,17 @@ export function App() {
    * USB section, which sits below the fold at most heights. After the tab's
    * scroll reset above, which runs first in the same commit.
    */
-  const [showUsbSettings, setShowUsbSettings] = useState(false);
+  const [showUsbSettings, setShowUsbSettings] = useState<string | false>(false);
   useEffect(() => {
     if (!showUsbSettings || sidebarTab !== "printer") return;
     setShowUsbSettings(false);
-    document.getElementById("direct-usb")?.scrollIntoView({ block: "start" });
+    document.getElementById(showUsbSettings)?.scrollIntoView({ block: "start" });
   }, [showUsbSettings, sidebarTab]);
+  /** The Printer tab, scrolled to one of its sections. */
+  const openPrinterSection = useCallback((id: string) => {
+    setSidebarTab("printer");
+    setShowUsbSettings(id);
+  }, []);
   /** Phone: the sidebar is a bottom sheet with a grab handle. */
   const sheet = useBottomSheet(sidebarRef, selectedIds, sidebarTab);
   /** Desktop: the sidebar's width, set by dragging the divider beside it. */
@@ -580,14 +622,30 @@ export function App() {
     () => ({
       widthIn: geometry.widthIn,
       heightIn: geometry.heightIn,
-      route: directUsb ? ("usb" as const) : ("dialog" as const),
+      route:
+        printTarget === "text"
+          ? ("text" as const)
+          : directUsb
+            ? ("usb" as const)
+            : ("dialog" as const),
+      printerName: directName,
+      windows,
       // A phone has navigator.usb on Android, but nobody pairs a printer there.
       webUsb: isWebUsbSupported() && !isPhone(),
-      usbPaired: usbConnected,
+      usbPaired: directUsb,
       touch: coarse,
       dpi: doc.dpi,
     }),
-    [geometry.widthIn, geometry.heightIn, directUsb, usbConnected, coarse, doc.dpi],
+    [
+      geometry.widthIn,
+      geometry.heightIn,
+      printTarget,
+      directUsb,
+      directName,
+      windows,
+      coarse,
+      doc.dpi,
+    ],
   );
 
   /*
@@ -920,7 +978,9 @@ export function App() {
     dataset,
     recordIndex: recordIndexSafe,
     copies,
-    directUsb,
+    route: printTarget,
+    serialName: serial.name,
+    onUsbBlocked: () => setWindowsHelpOpen(true),
     printGuide,
     reminder: printReminder,
     dispatch,
@@ -932,6 +992,43 @@ export function App() {
     onExportPdf: () => exportPdfNow(),
   });
   const handlePrint = printFlow.print;
+
+  /** Print the calibration label through one transport; resolves to an error, or null. */
+  const testPrintVia = async (id: string): Promise<string | null> => {
+    const transport = getTransport(id);
+    if (!transport) return "That print route is unavailable.";
+    try {
+      const raster = await rasterizeDocument(createAlignmentDoc(doc));
+      const result = await transport.print(raster, { copies: 1 });
+      return result.ok ? null : (result.message ?? "Test print failed.");
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  /** The Windows options card's actions, wherever it is shown. */
+  const windowsHelpProps = {
+    paperSize: paperSize(geometry.widthIn, geometry.heightIn),
+    onPrintDialog: () => {
+      setWindowsHelpOpen(false);
+      setUsbSetupOpen(false);
+      void handlePrint({ via: "dialog" });
+    },
+    onConnectSerial: serial.supported
+      ? async () => {
+          if (!(await serial.connect())) return;
+          setWindowsHelpOpen(false);
+          setUsbSetupOpen(false);
+          toast.show({ message: "Serial port connected. Print now sends labels straight to it." });
+          openPrinterSection("serial-printer");
+        }
+      : undefined,
+    onTextQueue: () => {
+      setWindowsHelpOpen(false);
+      setUsbSetupOpen(false);
+      openPrinterSection("text-queue");
+    },
+  };
 
   /** Export formats: the toolbar's Export menu, and the phone's More sheet. */
   const exportActions: ExportAction[] = [
@@ -1186,22 +1283,26 @@ export function App() {
           {!usb.notice && (
             <button
               type="button"
-              className={`usb-button${usbConnected ? " connected" : ""}`}
+              className={`usb-button${directUsb ? " connected" : ""}`}
               aria-haspopup="dialog"
               aria-label={
-                usbConnected
+                printTarget === "usb"
                   ? `USB printer: ${usb.device?.productName ?? "connected"}`
-                  : "Connect a USB printer"
+                  : printTarget === "serial"
+                    ? `Serial printer: ${serial.name ?? "connected"}`
+                    : "Connect a USB printer"
               }
               title={
-                usbConnected
-                  ? `${usb.device?.productName ?? "USB printer"} connected`
-                  : "Connect a USB label printer: print with no dialog"
+                directUsb
+                  ? `${directName} connected`
+                  : windows
+                    ? "Printing from Windows: your options"
+                    : "Connect a USB label printer: print with no dialog"
               }
               onClick={() => setUsbSetupOpen(true)}
             >
               <ToolIcon name="usb" />
-              <span className="usb-button-text">USB</span>
+              <span className="usb-button-text">{printTarget === "serial" ? "Serial" : "USB"}</span>
             </button>
           )}
           {usbSetupOpen && (
@@ -1212,16 +1313,25 @@ export function App() {
                 usb.clearError();
                 setUsbSetupOpen(false);
               }}
-              onOpenSettings={() => {
-                setSidebarTab("printer");
-                setShowUsbSettings(true);
-              }}
+              onOpenSettings={() => openPrinterSection("direct-usb")}
+              windowsHelp={windowsHelpProps}
+              serial={serial}
+              onOpenSerialSettings={() => openPrinterSection("serial-printer")}
             />
+          )}
+          {windowsHelpOpen && (
+            <Modal
+              title="Print from Windows"
+              onClose={() => setWindowsHelpOpen(false)}
+              className="preview-modal-inner usb-setup"
+            >
+              <WindowsPrintHelp {...windowsHelpProps} blocked />
+            </Modal>
           )}
           <button
             type="button"
             className="primary"
-            aria-label={`${printLabel}${directUsb ? " (USB)" : ""}`}
+            aria-label={`${printLabel}${routeTag}`}
             onClick={() => void handlePrint()}
             title={
               directUsb
@@ -1233,10 +1343,10 @@ export function App() {
             {/* Dropped from 721–1439px so the toolbar keeps one row; the name keeps it. */}
             {printLabel.endsWith(" labels") && <span className="print-noun"> labels</span>}
             {/* Below 1440px the plug's green dot says USB; the name still does. */}
-            {directUsb && <span className="print-route-tag"> (USB)</span>}
+            {routeTag && <span className="print-route-tag">{routeTag}</span>}
           </button>
           {/* The little arrow beside Print: the other ways to print this. */}
-          {(printCount > 1 || directUsb) && (
+          {(printCount > 1 || printTarget !== "dialog") && (
             <ExportMenu
               label=""
               ariaLabel="More print options"
@@ -1251,12 +1361,15 @@ export function App() {
                       },
                     ]
                   : []),
-                ...(directUsb
+                ...(printTarget !== "dialog"
                   ? [
                       {
                         id: "dialog",
                         label: "Print with the system dialog",
-                        hint: `To any printer, instead of straight to ${usb.device?.productName ?? "the USB printer"}`,
+                        hint:
+                          printTarget === "text"
+                            ? "The label as an image, to any printer, instead of ZPL text"
+                            : `To any printer, instead of straight to ${directName}`,
                         run: () => handlePrint({ via: "dialog" }),
                       },
                     ]
@@ -1723,19 +1836,29 @@ export function App() {
                   }
                   onShowSetup={() => setUsbSetupOpen(true)}
                   notify={toast.show}
-                  onTestPrint={async () => {
-                    const transport = getTransport("webusb");
-                    if (!transport) return "Direct USB transport unavailable.";
-                    try {
-                      const alignment = createAlignmentDoc(doc);
-                      const raster = await rasterizeDocument(alignment);
-                      const result = await transport.print(raster, { copies: 1 });
-                      return result.ok ? null : (result.message ?? "Test print failed.");
-                    } catch (err) {
-                      return err instanceof Error ? err.message : String(err);
-                    }
-                  }}
+                  onTestPrint={() => testPrintVia("webusb")}
                 />
+                <SerialPanel
+                  serial={serial}
+                  receiptStock={isReceiptWidth(geometry.widthPx, geometry.dpi)}
+                  printableWidthMm={
+                    ((geometry.widthPx - 2 * geometry.unprintableXPx) / geometry.dpi) * 25.4
+                  }
+                  notify={toast.show}
+                  onTestPrint={() => testPrintVia("webserial")}
+                />
+                {/* Windows only: elsewhere the browser reaches the printer directly. */}
+                {windows && (
+                  <TextQueuePanel
+                    receiptStock={isReceiptWidth(geometry.widthPx, geometry.dpi)}
+                    printableWidthMm={
+                      ((geometry.widthPx - 2 * geometry.unprintableXPx) / geometry.dpi) * 25.4
+                    }
+                    notify={toast.show}
+                    onTestPrint={() => testPrintVia("zpl-text")}
+                    onChange={setTextQueue}
+                  />
+                )}
                 {/* After Direct USB, so Connect printer is in view at 900px tall. */}
                 <PrintGuide
                   checklist={printGuide}

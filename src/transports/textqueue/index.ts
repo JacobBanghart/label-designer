@@ -33,7 +33,7 @@ import {
   type TransportCaps,
 } from "../../core/transport.ts";
 import { DPI } from "../../core/units.ts";
-import { zplTextBlocks, type ZplSettings } from "../../core/zpl.ts";
+import { zplTextBlocks, type ZplSettings, type ZplTextOptions } from "../../core/zpl.ts";
 import { printInFrame } from "../printFrame.ts";
 import { loadProfile, type DeviceIdentity } from "../webusb/profile.ts";
 
@@ -60,13 +60,23 @@ export function setTextQueueEnabled(on: boolean): void {
   }
 }
 
+/**
+ * Lines as long as fit across a Letter or A4 page at the page's text size
+ * (6px monospace is about 3.6px a character, and the printable width about
+ * 720px), so the label runs to as few pages as it can: a 4x6 label's ~250 KB
+ * of hex is about ten Letter pages. A longer line would only wrap.
+ */
+export const TEXT_QUEUE_LAYOUT: ZplTextOptions = { bandRows: 32, lineChars: 192 };
+
 /** Every label's ZPL blocks, in order, with the text queue printer's settings. */
 export function textQueueBlocks(
   rasters: readonly MonoRaster[],
   settings: ZplSettings,
   copies: number,
 ): string[] {
-  return rasters.flatMap((raster) => zplTextBlocks(raster, { ...settings, copies }));
+  return rasters.flatMap((raster) =>
+    zplTextBlocks(raster, { ...settings, copies }, TEXT_QUEUE_LAYOUT),
+  );
 }
 
 const escapeHtml = (text: string) =>
@@ -76,8 +86,8 @@ const escapeHtml = (text: string) =>
  * The print page: each block of ZPL in a box the page may not break inside.
  *
  * Small monospace text, so a 4x6 label's ~250 KB of hex runs to a few pages
- * rather than dozens; the size does not reach the printer, only the
- * characters do. Lines wrap anywhere rather than run off the page, where they
+ * rather than dozens (TEXT_QUEUE_LAYOUT); the size does not reach the
+ * printer, only the characters do. Lines wrap anywhere rather than run off the page, where they
  * would be cut and lost; a wrap only adds a CR LF, which ZPL ignores.
  */
 export function textQueuePageHtml(blocks: readonly string[]): string {
@@ -87,7 +97,7 @@ export function textQueuePageHtml(blocks: readonly string[]): string {
     html, body { margin: 0; padding: 0; background: #fff; color: #000; }
     pre {
       margin: 0;
-      font: 7px/1.15 monospace;
+      font: 6px/1 monospace;
       white-space: pre-wrap;
       word-break: break-all;
       break-inside: avoid;

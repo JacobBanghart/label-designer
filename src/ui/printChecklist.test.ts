@@ -90,3 +90,24 @@ describe("printChecklist, USB route", () => {
     expect(list.alternative).toBeNull();
   });
 });
+
+describe("printChecklist on Windows", () => {
+  const dialog = { widthIn: 4, heightIn: 6, route: "dialog", webUsb: true } as const;
+
+  it("says where the paper size is set, with the label's size and 100% scale", () => {
+    const list = printChecklist({ ...dialog, windows: true });
+    expect(list.tip).toBe(
+      "On Windows, set the paper size to 4 × 6 in in the printer's Printing preferences (its driver), and keep scale at 100%.",
+    );
+    // Not "connect over USB": Windows' driver would refuse it.
+    expect(list.alternative).toBeNull();
+    expect(printChecklist(dialog).tip).toBeNull();
+  });
+
+  it("tells the text queue route to pick the text-only queue", () => {
+    const list = printChecklist({ ...dialog, route: "text", windows: true });
+    expect(settings({ ...dialog, route: "text" }).Printer).toMatch(/Generic \/ Text Only/);
+    expect(list.steps.map((s) => s.setting)).not.toContain("Scale");
+    expect(list.tip).toMatch(/pages of code/);
+  });
+});

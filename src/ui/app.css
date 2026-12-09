@@ -2021,7 +2021,8 @@ dialog.modal:not([open]) {
 
 /* ---- inline link-style button in a hint ---- */
 
-.hint button.link {
+.hint button.link,
+.usb-setup-serial button.link {
   border: none;
   background: none;
   padding: 0;
@@ -3929,4 +3930,62 @@ dialog.modal[data-scroll~="down"]::after {
 
 .about-links .hosting-sponsor {
   font-size: inherit;
+/* ---- Windows: printing options, serial port, text queue ---- */
+
+.windows-help-options {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.windows-help-options > li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.usb-setup .windows-help-options h3,
+.windows-help-options h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.windows-help-options p {
+  margin: 0 0 8px;
+}
+
+.usb-setup-serial {
+  margin-top: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.text-queue-steps {
+  margin: 8px 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.text-queue-setup summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.text-queue-setup {
+  margin: 8px 0 10px;
+}
+
+.text-queue h2 .badge {
+  text-transform: uppercase;
+  vertical-align: middle;
 }

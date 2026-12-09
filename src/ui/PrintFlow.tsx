@@ -24,6 +24,7 @@ import { onlyRows, runProblems, skippedReport, type RunProblems } from "../edito
 import type { EditorAction } from "../editor/store.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { getGrantedDevice } from "../transports/webusb/index.ts";
+import { isWindows } from "../transports/webusb/windows.ts";
 import { LabelProblemsList } from "./LabelProblemsList.tsx";
 import { Modal } from "./Modal.tsx";
 import { PrintChecklist } from "./PrintChecklist.tsx";
@@ -60,8 +61,18 @@ interface Options {
   /** The previewed record, for "Print this record only". */
   recordIndex: number;
   copies: number;
-  /** A USB printer is connected, so Print goes to it unless told otherwise. */
-  directUsb: boolean;
+  /**
+   * Where Print goes unless told otherwise: a connected USB printer or serial
+   * port ("usb", "serial"), the Windows text queue ("text"), or the dialog.
+   */
+  route: PrintTarget;
+  /** The serial port's name, for the report after printing. */
+  serialName?: string | null;
+  /**
+   * Windows refused the USB printer ("Access denied"): show the Windows
+   * options rather than leaving it at an error.
+   */
+  onUsbBlocked?: () => void;
   printGuide: PrintChecklistInput;
   reminder: PrintReminder;
   dispatch: Dispatch<EditorAction>;
@@ -71,6 +82,15 @@ interface Options {
   /** Export a PDF instead, offered in the checklist on phones and tablets. */
   onExportPdf?: () => void;
 }
+
+export type PrintTarget = "usb" | "serial" | "text" | "dialog";
+
+const TRANSPORT_FOR: Record<PrintTarget, string> = {
+  usb: "webusb",
+  serial: "webserial",
+  text: "zpl-text",
+  dialog: "pdf",
+};
 
 /**
  * What a click on Print asks for. `only: "current"` prints the previewed
@@ -121,17 +141,20 @@ export function usePrintFlow(options: Options): {
   const print = useCallback(async (request: PrintRequest = {}) => {
     const { only } = request;
     const { reminder, showStatus } = latest.current;
-    const directUsb = latest.current.directUsb && request.via !== "dialog";
     // Prefer the direct connection when there is one: it skips the dialog, the
     // OS driver, and every layer that has caused a printing bug here.
-    const transport = getTransport(directUsb ? "webusb" : "pdf");
+    const target: PrintTarget = request.via === "dialog" ? "dialog" : latest.current.route;
+    const direct = target === "usb" || target === "serial";
+    const transport = getTransport(TRANSPORT_FOR[target]);
     if (!transport) {
       showStatus("error", "No print transport registered.");
       return;
     }
 
     let checked = planRef.current(only);
-    const checklist = !directUsb && reminder.due();
+    // The once-a-session checklist is for the image dialog; the text queue's
+    // dialog needs only its queue picked, which its own setup says.
+    const checklist = target === "dialog" && reminder.due();
     if (checked.plan.ask || checklist) {
       if (checklist) reminder.markShown();
       setDontShow(false);
@@ -157,14 +180,31 @@ export function usePrintFlow(options: Options): {
       for (const each of docs) rasters.push(await rasterizeDocument(each));
 
       const result = await printAll(transport, rasters, { copies: now.copies });
-      const printer = directUsb ? (await getGrantedDevice())?.productName : null;
+      const printer =
+        target === "usb"
+          ? (await getGrantedDevice())?.productName
+          : target === "serial"
+            ? now.serialName
+            : null;
       if (result.ok) {
         showStatus(
           "success",
-          printedMessage({ usb: directUsb, printerName: printer }, plan.run) +
-            (run ? skippedReport(run) : ""),
+          printedMessage(
+            {
+              usb: direct,
+              via: target === "serial" ? "serial" : undefined,
+              text: target === "text",
+              printerName: printer,
+            },
+            plan.run,
+          ) + (run ? skippedReport(run) : ""),
         );
-      } else showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+      } else {
+        showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+        if (target === "usb" && result.reason === "access-denied" && isWindows()) {
+          now.onUsbBlocked?.();
+        }
+      }
     } catch (err) {
       showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
     }

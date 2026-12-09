@@ -14,7 +14,13 @@
 
 import { stockDimensions } from "../core/label.ts";
 
-export type PrintRouteKind = "usb" | "dialog";
+/**
+ * "usb": straight to a printer with no dialog (USB or a serial port).
+ * "dialog": the system print dialog with the printer's driver.
+ * "text": the dialog, but the label goes as ZPL text to a Windows Generic /
+ * Text Only queue (transports/textqueue).
+ */
+export type PrintRouteKind = "usb" | "dialog" | "text";
 
 export interface PrintChecklistInput {
   /** The label's printed width and height, orientation applied. */
@@ -40,6 +46,11 @@ export interface PrintChecklistInput {
    * the page the reader is already on, and the Connect button is just above.
    */
   inPrinterTab?: boolean;
+  /**
+   * Running on Windows: the paper size has to exist in the printer's driver
+   * before the dialog can offer it, and direct USB is not an option.
+   */
+  windows?: boolean;
 }
 
 export interface ChecklistStep {
@@ -55,6 +66,8 @@ export interface PrintChecklist {
   steps: readonly ChecklistStep[];
   /** A pointer to another route, when one would serve better. */
   alternative: string | null;
+  /** Advice for this platform, when it has its own (Windows' driver settings). */
+  tip: string | null;
   /**
    * Offer an Export PDF button beside the advice: on a phone or tablet, where
    * Export is tucked inside More and the PDF is the route that works.
@@ -82,6 +95,8 @@ function resolutionStep(dpi: number | undefined): ChecklistStep[] {
 
 /** The pointer to another route, when one would serve better. */
 function alternative(input: PrintChecklistInput): string | null {
+  // Windows' driver holds USB printers, so "connect over USB" would not work.
+  if (input.windows) return null;
   if (!input.webUsb) {
     return input.touch
       ? "On a phone or tablet: export a PDF, then print it from your printer's app at 100%."
@@ -105,6 +120,20 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
         { setting: "Faint or blotchy", value: "change Darkness" },
       ],
       alternative: null,
+      tip: null,
+      exportPdf: false,
+    };
+  }
+  if (input.route === "text") {
+    return {
+      intro: "Print opens the dialog with the label as ZPL text, for the text-only queue:",
+      steps: [
+        { setting: "Printer", value: "your Generic / Text Only queue (e.g. Zebra RAW)" },
+        { setting: "Other settings", value: "leave them: only the text reaches the printer" },
+        ...resolutionStep(input.dpi),
+      ],
+      alternative: null,
+      tip: "Any other printer prints pages of code. For an ordinary print, use the arrow beside Print.",
       exportPdf: false,
     };
   }
@@ -119,6 +148,15 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
       ...resolutionStep(input.dpi),
     ],
     alternative: alternative(input),
+    tip: input.windows ? windowsTip(input.widthIn, input.heightIn) : null,
     exportPdf: !input.webUsb && input.touch === true,
   };
+}
+
+/**
+ * Windows lists only the paper sizes its driver offers, so a label size has
+ * to be set there first. Short, because it is shown before every first print.
+ */
+export function windowsTip(widthIn: number, heightIn: number): string {
+  return `On Windows, set the paper size to ${paperSize(widthIn, heightIn)} in the printer's Printing preferences (its driver), and keep scale at 100%.`;
 }

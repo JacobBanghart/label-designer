@@ -21,7 +21,12 @@ import {
   parseUsbId,
   type SetupOs,
 } from "./usbSetup.ts";
+import type { SerialPrinter } from "./useSerialPrinter.ts";
 import type { UsbPrinter } from "./useUsbPrinter.ts";
+import { WindowsPrintHelp } from "./WindowsPrintHelp.tsx";
+import { isWindows } from "../transports/webusb/windows.ts";
+
+type WindowsHelpProps = Parameters<typeof WindowsPrintHelp>[0];
 
 export const SETUP_GUIDE_URL =
   "https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md";
@@ -39,9 +44,23 @@ interface Props {
   /** Opens the Printer tab, where darkness, direction and the test label are. */
   onOpenSettings: () => void;
   notify: (options: ToastOptions) => void;
+  /** The Windows options card, shown in place of the setup steps on Windows. */
+  windowsHelp: Omit<WindowsHelpProps, "blocked">;
+  /** The serial-port printer, offered beside USB where the browser has Web Serial. */
+  serial: SerialPrinter;
+  /** Opens the Printer tab at the serial port's settings. */
+  onOpenSerialSettings: () => void;
 }
 
-export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) {
+export function UsbSetupDialog({
+  usb,
+  onClose,
+  onOpenSettings,
+  notify,
+  windowsHelp,
+  serial,
+  onOpenSerialSettings,
+}: Props) {
   const { device } = usb;
   const connect = async () => {
     if (await usb.connect()) {
@@ -110,12 +129,12 @@ export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) 
 
   return (
     <Modal
-      title="Connect a USB label printer"
+      title={isWindowsOs() ? "Printing from Windows" : "Connect a USB label printer"}
       onClose={onClose}
       className="preview-modal-inner usb-setup"
     >
-      <SetupSteps />
-      {usb.error && (
+      <SetupSteps windowsHelp={windowsHelp} blocked={usb.blocked} />
+      {usb.error && !usb.blocked && (
         <p className="error" role="alert">
           {usb.error}{" "}
           <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
@@ -123,6 +142,18 @@ export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) 
           </a>
         </p>
       )}
+      <SerialOption
+        serial={serial}
+        onOpenSettings={() => {
+          onClose();
+          onOpenSerialSettings();
+        }}
+        onConnected={() => {
+          onClose();
+          notify({ message: "Serial port connected. Print now sends labels straight to it." });
+          onOpenSerialSettings();
+        }}
+      />
       <div className="usb-setup-actions">
         <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
           Full setup guide
@@ -130,29 +161,97 @@ export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) 
         <button type="button" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="primary" onClick={() => void connect()}>
-          Connect printer
+        {/* On Windows, USB only works for the odd printer Windows lets go
+            of, so it is offered, not pressed on. */}
+        <button
+          type="button"
+          className={isWindowsOs() ? "" : "primary"}
+          onClick={() => void connect()}
+        >
+          {isWindowsOs() ? "Try USB anyway" : "Connect printer"}
         </button>
       </div>
     </Modal>
   );
 }
 
-function SetupSteps() {
-  const [os, setOs] = useState<SetupOs>(() =>
-    detectOs(typeof navigator === "undefined" ? "" : navigator.userAgent),
+/** The OS to show steps for: Client Hints' answer on Windows, else the user agent's. */
+function initialOs(): SetupOs {
+  if (isWindows()) return "windows";
+  return detectOs(typeof navigator === "undefined" ? "" : navigator.userAgent);
+}
+
+const isWindowsOs = () => initialOs() === "windows";
+
+/**
+ * A printer on a serial port, offered beside USB: the toolbar's USB button is
+ * where people look for any direct connection. Hidden without Web Serial.
+ */
+function SerialOption({
+  serial,
+  onOpenSettings,
+  onConnected,
+}: {
+  serial: SerialPrinter;
+  onOpenSettings: () => void;
+  onConnected: () => void;
+}) {
+  if (!serial.supported) return null;
+  return (
+    <div className="usb-setup-serial">
+      <h3>Printer on a serial port?</h3>
+      {serial.port ? (
+        <p>
+          Connected: <strong>{serial.name}</strong>. Print sends labels straight to it.{" "}
+          <button type="button" className="link" onClick={onOpenSettings}>
+            Serial settings
+          </button>
+        </p>
+      ) : (
+        <p>
+          Some printers show up as a serial (COM) port instead: USB serial, Bluetooth, or a
+          vendor&rsquo;s virtual COM port.{" "}
+          <button
+            type="button"
+            className="link"
+            onClick={async () => {
+              if (await serial.connect()) onConnected();
+            }}
+          >
+            Connect a serial port
+          </button>
+        </p>
+      )}
+      {serial.error && (
+        <p className="error" role="alert">
+          {serial.error}
+        </p>
+      )}
+    </div>
   );
+}
+
+function SetupSteps({
+  windowsHelp,
+  blocked,
+}: {
+  windowsHelp: Omit<WindowsHelpProps, "blocked">;
+  blocked: boolean;
+}) {
+  const [os, setOs] = useState<SetupOs>(initialOs);
   const [idText, setIdText] = useState("");
   const id = useId();
   const usbId = parseUsbId(idText) ?? parseUsbId(EXAMPLE_USB_ID)!;
 
   return (
     <>
-      <p>
-        Print straight to a thermal label printer, with no print dialog. Works with printers that
-        speak TSPL: Rollo, TSC and most of their rebadges. Zebra (ZPL) and receipt printers
-        (ESC/POS) are supported too, verified in software but not yet on a printer.
-      </p>
+      {os !== "windows" && (
+        <p>
+          Print straight to a thermal label printer, with no print dialog. Works with printers that
+          speak TSPL: Rollo, TSC and most of their rebadges. Zebra (ZPL) and receipt printers
+          (ESC/POS) are supported too, verified in software but not yet on a printer.
+        </p>
+      )}
 
       <div className="segmented usb-setup-os" role="group" aria-label="Your computer">
         {(Object.keys(OS_LABELS) as SetupOs[]).map((value) => (
@@ -213,11 +312,8 @@ function SetupSteps() {
       )}
 
       {os === "windows" && (
-        <p>
-          Windows keeps USB printers for its own driver, and the browser cannot reach them without
-          replacing it, which breaks normal printing. Use <b>Print</b> with the system dialog
-          instead: install the printer&rsquo;s driver and choose the label&rsquo;s paper size.
-        </p>
+        // The serial option has its own section below the steps.
+        <WindowsPrintHelp {...windowsHelp} onConnectSerial={undefined} blocked={blocked} />
       )}
 
       {os === "chromeos" && (

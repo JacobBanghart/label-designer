@@ -12,8 +12,12 @@
  */
 
 export interface PrintRoute {
-  /** True when printing goes straight to a USB printer, no dialog. */
+  /** True when printing goes straight to a printer, no dialog (USB or serial). */
   usb: boolean;
+  /** How a no-dialog print got there; USB unless said otherwise. */
+  via?: "serial";
+  /** The label went as ZPL text to the dialog, for a text-only queue. */
+  text?: boolean;
   /** The USB printer's product name, when known. */
   printerName?: string | null;
 }
@@ -87,7 +91,8 @@ export function printedMessage(route: PrintRoute, run: PrintRun): string {
   const what = `${plural(total, "label")}${breakdown ? ` (${breakdown})` : ""}`;
   if (route.usb) {
     const printer = route.printerName?.trim() || "the printer";
-    return `Sent ${what} to ${printer} over USB.`;
+    return `Sent ${what} to ${printer} over ${route.via === "serial" ? "the serial port" : "USB"}.`;
   }
+  if (route.text) return `Sent ${what} to the print dialog as ZPL text.`;
   return `Sent ${what} to the print dialog.`;
 }
