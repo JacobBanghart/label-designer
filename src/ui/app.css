@@ -5,7 +5,14 @@
   --text: #1c1f23;
   /* 4.5:1 or better on every panel and highlight background used here. */
   --muted: #646b78;
-  --accent: #4f46e5;
+  /* Brand: the icon's vermilion (#e8461e) only reaches 3.9:1 on white, so UI
+     text and buttons use a deeper shade that clears 4.5:1 on --panel and --bg
+     and stays clearly more orange than --danger. */
+  --brand: #e8461e;
+  --accent: #c2410c;
+  --accent-strong: #9a3412;
+  --accent-soft: #fff1eb;
+  --accent-faint: #fff8f5;
   --danger: #b42318;
 }
 
@@ -316,7 +323,7 @@ input[type="number"] {
 
 .library-list li.active .open {
   border-color: var(--accent);
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .library-list .name {
@@ -343,7 +350,7 @@ input[type="number"] {
 .stage-area.drag-over {
   outline: 2px dashed var(--accent);
   outline-offset: -12px;
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .field input[type="range"] {
@@ -596,7 +603,7 @@ input[type="number"] {
 }
 
 .menu-items button:hover {
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .menu-label {
@@ -651,7 +658,7 @@ input[type="number"] {
 }
 
 .zoom-controls button:hover {
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .zoom-controls .zoom-value {
@@ -682,7 +689,7 @@ input[type="number"] {
 }
 
 .sidebar-tabs button.active {
-  background: #f2f1ff;
+  background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -761,8 +768,8 @@ input[type="number"] {
   letter-spacing: 0.04em;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
 }
 
 .badge.muted {
@@ -1186,7 +1193,7 @@ input[type="number"] {
 }
 
 .zoom-controls .mono-toggle.active:hover {
-  background: #4338ca;
+  background: var(--accent-strong);
 }
 
 /* ---- zoom readout and Fit ---- */
@@ -1531,7 +1538,7 @@ input[type="number"] {
 }
 
 .menu-items button:focus-visible {
-  background: #f2f1ff;
+  background: var(--accent-soft);
   outline-offset: -2px;
 }
 
@@ -1686,7 +1693,7 @@ kbd {
 }
 
 .template-list button:hover {
-  background: #f8f7ff;
+  background: var(--accent-faint);
 }
 
 .template-name {
@@ -1828,7 +1835,7 @@ dialog.modal:not([open]) {
 .field-row > button.aspect-lock.active {
   color: var(--accent);
   border-color: #c9ccf7;
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 /* ---- notice dock and caption band (desktop and tablet) ---- */
@@ -2272,7 +2279,7 @@ label.check {
 
 .pdf-page.active {
   border-color: var(--accent);
-  background: #f2f1ff;
+  background: var(--accent-soft);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
@@ -2346,7 +2353,7 @@ label.check {
 
 .doc-name:hover,
 .doc-name:focus {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234f46e5' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c2410c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
 }
 
 /* Sized to the name, so the pencil sits right after it rather than far off. */
@@ -2443,7 +2450,7 @@ label.check {
 
 .layer-list li.selected button,
 .layer-list li.selected button:hover:not(:disabled) {
-  background: #f2f1ff;
+  background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
   font-weight: 600;
@@ -2644,7 +2651,7 @@ label.check {
 
 /* The press is the only hint a plain title gets that it can be renamed. */
 .phone-title:active {
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 /* A tap leaves :hover behind on a touch screen; no border to linger. */
@@ -3016,7 +3023,7 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .context-menu button:focus-visible {
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .context-menu button[aria-disabled="true"] {
@@ -3146,7 +3153,7 @@ dialog.modal[data-scroll~="down"]::after {
 
 .variable-list button.variable-insert:hover {
   color: var(--accent);
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 /* "Add row" and "Delete record 120" each stay on one line. */
@@ -3180,7 +3187,7 @@ dialog.modal[data-scroll~="down"]::after {
 
 .record-list-tools button.active {
   border-color: var(--accent);
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .record-rows {
@@ -3215,7 +3222,7 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .record-rows button[aria-current="true"] {
-  background: #f2f1ff;
+  background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -3276,7 +3283,7 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .font-picker-items button[aria-checked="true"] {
-  background: #f2f1ff;
+  background: var(--accent-soft);
 }
 
 .font-picker-items button[aria-checked="true"] .menu-label::after {

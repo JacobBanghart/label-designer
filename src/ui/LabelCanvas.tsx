@@ -939,8 +939,8 @@ export function LabelCanvas({
               y={Math.min(marquee[1], marquee[3])}
               width={Math.abs(marquee[2] - marquee[0])}
               height={Math.abs(marquee[3] - marquee[1])}
-              fill="rgba(79,70,229,0.08)"
-              stroke="#4f46e5"
+              fill="rgba(194,65,12,0.08)"
+              stroke="#c2410c"
               strokeWidth={1 / scale}
               listening={false}
             />
