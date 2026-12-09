@@ -4426,3 +4426,33 @@ dialog.modal[data-scroll~="down"]::after {
     mask-image: none;
   }
 }
+
+/*
+ * Label list with a mouse: Move up / Move down appear on the hovered row, or
+ * the row holding keyboard focus (LibraryPanel.tsx), so a label can be
+ * reordered without dragging. Mouse-sized, and on the row, not wrapped under.
+ */
+.library-list li:has(> .move-buttons.on-hover) {
+  flex-wrap: nowrap;
+}
+
+.library-list li:has(> .move-buttons.on-hover) > .open {
+  flex: 1 1 auto;
+}
+
+.library-list .move-buttons.on-hover {
+  display: none;
+  align-self: center;
+  margin-left: 0;
+}
+
+.library-list li:is(:hover, :focus-within) > .move-buttons.on-hover {
+  display: flex;
+}
+
+.library-list .move-buttons.on-hover button {
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 14px;
+}

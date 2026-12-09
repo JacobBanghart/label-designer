@@ -270,13 +270,14 @@ export function LibraryPanel({
                     </span>
                   </span>
                 </button>
-                {coarse && (
-                  <MoveButtons
-                    name={doc.name || untitledName()}
-                    moves={rowMoves(order, doc.id, filtering)}
-                    onMove={(direction) => moveByKeyboard(doc, direction === "up" ? -1 : 1, false)}
-                  />
-                )}
+                {/* Always shown on touch; with a mouse on hover or keyboard focus,
+                    so reordering never needs a drag (WCAG 2.5.7). */}
+                <MoveButtons
+                  name={doc.name || untitledName()}
+                  moves={rowMoves(order, doc.id, filtering)}
+                  onMove={(direction) => moveByKeyboard(doc, direction === "up" ? -1 : 1, false)}
+                  onHover={!coarse}
+                />
                 <button
                   type="button"
                   className="remove"

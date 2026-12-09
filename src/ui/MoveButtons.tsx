@@ -1,5 +1,6 @@
 /**
- * A row's Move up / Move down pair, for touch (see reorderMoves.ts).
+ * A row's Move up / Move down pair, for touch (see reorderMoves.ts), and in
+ * the label list for a mouse too, on hover (`onHover`).
  *
  * Out of the tab order: a keyboard has Alt+Up / Alt+Down on the row itself,
  * and the list keeps its single tab stop. Screen readers on a phone move by
@@ -18,9 +19,14 @@ interface Props {
   name: string;
   moves: Moves;
   onMove: (direction: "up" | "down") => void;
+  /**
+   * Shown only while the row is hovered or holds focus: a mouse's way to
+   * reorder without dragging, out of the way the rest of the time.
+   */
+  onHover?: boolean;
 }
 
-export function MoveButtons({ name, moves, onMove }: Props) {
+export function MoveButtons({ name, moves, onMove, onHover = false }: Props) {
   const up = useRef<HTMLButtonElement>(null);
   const down = useRef<HTMLButtonElement>(null);
   /** The button just pressed, which should still have focus after the move. */
@@ -47,7 +53,7 @@ export function MoveButtons({ name, moves, onMove }: Props) {
   if (!moves.up && !moves.down) return null;
 
   return (
-    <span className="move-buttons">
+    <span className={onHover ? "move-buttons on-hover" : "move-buttons"}>
       <button
         ref={up}
         type="button"

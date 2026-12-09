@@ -4,6 +4,12 @@
  * Drag it, or focus it and use the arrow keys (Shift for bigger steps, Home
  * and End for the limits, Enter for the default). Double-click resets it.
  * The phone layout has no divider: the sidebar is a bottom sheet there.
+ *
+ * WCAG 2.5.7 (Dragging Movements) asks for a single-pointer alternative to a
+ * drag. There deliberately is none beyond the double-click reset: the width
+ * is a convenience, not a function -- every control works at the default
+ * width -- and the keyboard covers fine adjustment. Reviewed in the December
+ * 2026 accessibility audit and left as is.
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
