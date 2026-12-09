@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { goldenRaster, unalignedRaster } from "./fixtures/index.ts";
 import { bytesPerRow, createMonoRaster, setPixel, type MonoRaster } from "./raster.ts";
-import { DEFAULT_ZPL_SETTINGS, encodeZpl, zplCompressedHex } from "./zpl.ts";
+import { DEFAULT_ZPL_SETTINGS, encodeZpl, zplCompressedHex, zplTextBlocks } from "./zpl.ts";
 import { DPI } from "./units.ts";
 
 const asText = (bytes: Uint8Array) => new TextDecoder("latin1").decode(bytes);
@@ -149,5 +149,86 @@ describe("encodeZpl", () => {
       encodeZpl(createMonoRaster(8, 8, DPI), { ...DEFAULT_ZPL_SETTINGS, darkness: 5 }),
     );
     expect(text.startsWith("~SD05\n")).toBe(true);
+  });
+});
+
+/** Rebuild a raster from zplTextBlocks' output: every ^FO0,y^GFA band, placed at y. */
+function decodeBands(zpl: string, dpi = DPI): MonoRaster {
+  const width = Number(/\^PW(\d+)/.exec(zpl)![1]);
+  const height = Number(/\^LL(\d+)/.exec(zpl)![1]);
+  const rowBytes = bytesPerRow(width);
+  const bits = new Uint8Array(rowBytes * height);
+  let covered = 0;
+  for (const match of zpl.matchAll(/\^FO0,(\d+)\^GFA,(\d+),(\d+),(\d+),([^^]*)\^FS/g)) {
+    const [, top, total, fieldCount, bandRowBytes, data] = match;
+    expect(Number(bandRowBytes)).toBe(rowBytes);
+    expect(fieldCount).toBe(total);
+    // Line breaks are the only thing besides hex digits, and ZPL ignores them.
+    const hex = data!.replace(/[\r\n]/g, "");
+    expect(hex).toMatch(/^[0-9A-F]*$/);
+    expect(hex.length).toBe(Number(total) * 2);
+    const offset = Number(top) * rowBytes;
+    for (let i = 0; i < Number(total); i++) {
+      bits[offset + i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    covered += Number(total);
+  }
+  expect(covered).toBe(bits.length);
+  return { widthPx: width, heightPx: height, dpi, bits };
+}
+
+describe("zplTextBlocks", () => {
+  it("round-trips the shared fixtures and a 4x6 label exactly, band by band", () => {
+    for (const raster of [goldenRaster(), unalignedRaster(), labelish(812, 1218)]) {
+      const zpl = zplTextBlocks(raster, DEFAULT_ZPL_SETTINGS).join("");
+      expect(decodeBands(zpl, raster.dpi).bits).toEqual(raster.bits);
+    }
+  });
+
+  it("uses only printable ASCII and line feeds, so no code page can change it", () => {
+    const zpl = zplTextBlocks(labelish(812, 1218), DEFAULT_ZPL_SETTINGS).join("");
+    expect(zpl).toMatch(/^[\x20-\x7e\n]*$/);
+    // No form feed, and no compression letters a reader could mistake.
+    expect(zpl).not.toContain("\f");
+  });
+
+  it("keeps every line short", () => {
+    const zpl = zplTextBlocks(labelish(812, 1218), DEFAULT_ZPL_SETTINGS, {
+      bandRows: 32,
+      lineChars: 64,
+    }).join("");
+    const longest = Math.max(...zpl.split("\n").map((line) => line.length));
+    expect(longest).toBeLessThanOrEqual(64);
+  });
+
+  it("has the same settings and framing as encodeZpl, only the bitmap differs", () => {
+    const raster = labelish(406, 203);
+    const settings = {
+      ...DEFAULT_ZPL_SETTINGS,
+      darkness: 22,
+      speedIps: 3,
+      inverted: true,
+      offsetXDots: 7,
+      offsetYDots: -5,
+      copies: 3,
+    };
+    const withoutGraphics = (text: string) => text.replace(/\^FO[^]*?\^FS\n/g, "");
+    const usb = asText(encodeZpl(raster, settings));
+    const blocks = zplTextBlocks(raster, settings);
+    expect(withoutGraphics(blocks.join(""))).toBe(withoutGraphics(usb));
+    // Header, one block per 32 rows, footer.
+    expect(blocks).toHaveLength(2 + Math.ceil(203 / 32));
+    expect(blocks[0]).toMatch(/^~SD22\n\^XA\n/);
+    expect(blocks.at(-1)).toBe("^PQ3\n^XZ\n");
+  });
+
+  it("puts each band in a block of its own, so a page can break between them", () => {
+    const blocks = zplTextBlocks(labelish(406, 100), DEFAULT_ZPL_SETTINGS, {
+      bandRows: 40,
+      lineChars: 64,
+    });
+    const bands = blocks.slice(1, -1);
+    expect(bands.map((band) => /^\^FO0,(\d+)\^GFA/.exec(band)?.[1])).toEqual(["0", "40", "80"]);
+    for (const band of bands) expect(band.endsWith("^FS\n")).toBe(true);
   });
 });

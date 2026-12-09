@@ -25,7 +25,12 @@ import { createCanvas } from "@napi-rs/canvas";
 import type { CanvasFactory, CanvasLike } from "../src/core/canvas.ts";
 import { SCHEMA_VERSION, type LabelDocument } from "../src/core/document.ts";
 import { createMonoRaster, getPixel, setPixel, type MonoRaster } from "../src/core/raster.ts";
-import { DEFAULT_ZPL_SETTINGS, encodeZpl, type ZplSettings } from "../src/core/zpl.ts";
+import {
+  DEFAULT_ZPL_SETTINGS,
+  encodeZpl,
+  zplTextBlocks,
+  type ZplSettings,
+} from "../src/core/zpl.ts";
 import { rasterizeDocument } from "../src/raster/index.ts";
 
 const ENDPOINT = "https://api.labelary.com/v1/printers/8dpmm/labels";
@@ -274,17 +279,31 @@ interface Case {
    * so the comparison shifts by half the extra width.
    */
   padDots?: number;
+  /**
+   * Send the plain-text form (zplTextBlocks) as a Windows text-only queue
+   * might deliver it: CR LF line ends, and a form feed between every two
+   * blocks, as if each band had landed on a page of its own.
+   */
+  text?: boolean;
 }
 
-async function check({ name, raster, settings, padDots = 0 }: Case): Promise<boolean> {
-  const zpl = encodeZpl(raster, settings);
+function zplFor({ raster, settings, text }: Case): string {
+  if (!text) return new TextDecoder().decode(encodeZpl(raster, settings));
+  return zplTextBlocks(raster, settings)
+    .map((block) => block.replace(/\n/g, "\r\n"))
+    .join("\f");
+}
+
+async function check(item: Case): Promise<boolean> {
+  const { name, raster, settings, padDots = 0 } = item;
+  const zpl = zplFor(item);
   const widthIn = ((raster.widthPx + padDots) / 203).toFixed(3);
   const heightIn = ((raster.heightPx + padDots) / 203).toFixed(3);
   const response = await fetch(`${ENDPOINT}/${widthIn}x${heightIn}/0/`, {
     method: "POST",
     headers: { Accept: "image/png", "Content-Type": "application/x-www-form-urlencoded" },
     // ZPL here is plain ASCII, so the text is the bytes.
-    body: new TextDecoder().decode(zpl),
+    body: zpl,
   });
   if (!response.ok) {
     console.log(`${name}: Labelary answered ${response.status}: ${await response.text()}`);
@@ -315,6 +334,7 @@ async function check({ name, raster, settings, padDots = 0 }: Case): Promise<boo
 }
 
 const pattern = patternRaster(406, 203);
+const rendered = await renderedLabel();
 const cases: Case[] = [
   { name: "2x1 pattern", raster: pattern, settings: DEFAULT_ZPL_SETTINGS },
   {
@@ -323,7 +343,7 @@ const cases: Case[] = [
     settings: DEFAULT_ZPL_SETTINGS,
     padDots: 8,
   },
-  { name: "4x6 rendered label", raster: await renderedLabel(), settings: DEFAULT_ZPL_SETTINGS },
+  { name: "4x6 rendered label", raster: rendered, settings: DEFAULT_ZPL_SETTINGS },
   {
     name: "2x1 pattern, Flipped (^POI)",
     raster: pattern,
@@ -333,6 +353,25 @@ const cases: Case[] = [
     name: "2x1 pattern, offset +13,+8 (^LS/^LT)",
     raster: pattern,
     settings: { ...DEFAULT_ZPL_SETTINGS, offsetXDots: 13, offsetYDots: 8 },
+  },
+  { name: "2x1 pattern, text queue", raster: pattern, settings: DEFAULT_ZPL_SETTINGS, text: true },
+  {
+    name: "4x6 rendered label, text queue",
+    raster: rendered,
+    settings: DEFAULT_ZPL_SETTINGS,
+    text: true,
+  },
+  {
+    name: "2x1 pattern, text queue, Flipped",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, inverted: true },
+    text: true,
+  },
+  {
+    name: "2x1 pattern, text queue, offset +13,+8",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, offsetXDots: 13, offsetYDots: 8 },
+    text: true,
   },
 ];
 

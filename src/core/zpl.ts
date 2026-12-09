@@ -115,9 +115,17 @@ export function zplCompressedHex(raster: MonoRaster): string {
 export function encodeZpl(raster: MonoRaster, settings: ZplSettings): Uint8Array {
   const rowBytes = bytesPerRow(raster.widthPx);
   const total = rowBytes * raster.heightPx;
-  const copies = Math.max(1, Math.round(settings.copies));
+  const graphic = `^FO0,0^GFA,${total},${total},${rowBytes},${zplCompressedHex(raster)}^FS\n`;
+  return new TextEncoder().encode(zplFormat(raster, settings, graphic));
+}
 
-  const zpl =
+/** One label format around `graphics`: the settings, size and copies. */
+function zplFormat(raster: MonoRaster, settings: ZplSettings, graphics: string): string {
+  return zplHeader(raster, settings) + graphics + zplFooter(settings);
+}
+
+function zplHeader(raster: MonoRaster, settings: ZplSettings): string {
+  return (
     // ~SD is a tilde command, carried out on arrival rather than with the format.
     `~SD${String(clamp(settings.darkness, 0, 30)).padStart(2, "0")}\n` +
     `^XA\n` +
@@ -128,12 +136,65 @@ export function encodeZpl(raster: MonoRaster, settings: ZplSettings): Uint8Array
     `^LS${-Math.round(settings.offsetXDots)}\n` +
     `^LT${clamp(settings.offsetYDots, -120, 120)}\n` +
     `^PO${settings.inverted ? "I" : "N"}\n` +
-    `^PR${clamp(settings.speedIps, 1, 14)}\n` +
-    `^FO0,0^GFA,${total},${total},${rowBytes},${zplCompressedHex(raster)}^FS\n` +
-    `^PQ${copies}\n` +
-    `^XZ\n`;
+    `^PR${clamp(settings.speedIps, 1, 14)}\n`
+  );
+}
 
-  return new TextEncoder().encode(zpl);
+function zplFooter(settings: ZplSettings): string {
+  const copies = Math.max(1, Math.round(settings.copies));
+  return `^PQ${copies}\n^XZ\n`;
+}
+
+/** Layout of the plain-text form of a label; see zplTextBlocks. */
+export interface ZplTextOptions {
+  /** Raster rows per graphic field. Each band is its own ^GF at its own ^FO. */
+  bandRows: number;
+  /** Hex digits per line of text. */
+  lineChars: number;
+}
+
+export const DEFAULT_ZPL_TEXT_OPTIONS: ZplTextOptions = { bandRows: 32, lineChars: 64 };
+
+/**
+ * One label as ZPL text in blocks that are each safe to put on their own
+ * printed page: the header, one block per band of rows, and the footer.
+ * Joined, they are a complete label, the same as encodeZpl's but for how the
+ * bitmap is written.
+ *
+ * For printing through a text-only print queue (Windows' "Generic / Text
+ * Only" driver), where the page's TEXT is what reaches the printer. That path
+ * adds things on its way: CR LF wherever the text starts a new line on the
+ * page, and the driver may add a form feed between pages. So the bitmap is:
+ *
+ * - plain uppercase hex, never the ASCII compression: nothing but 0-9 and A-F
+ *   in the data, which every Windows code page passes through unchanged;
+ * - broken into lines of `lineChars`, since ZPL ignores CR and LF;
+ * - cut into bands of `bandRows`, each a separate ^FO/^GF field, so the page
+ *   can break between fields instead of inside a bitmap's data, where a form
+ *   feed would corrupt it.
+ */
+export function zplTextBlocks(
+  raster: MonoRaster,
+  settings: ZplSettings,
+  options: ZplTextOptions = DEFAULT_ZPL_TEXT_OPTIONS,
+): string[] {
+  const rowBytes = bytesPerRow(raster.widthPx);
+  const bandRows = Math.max(1, Math.floor(options.bandRows));
+  const lineChars = Math.max(2, Math.floor(options.lineChars / 2) * 2);
+  const bands: string[] = [];
+  for (let top = 0; top < raster.heightPx; top += bandRows) {
+    const rows = Math.min(bandRows, raster.heightPx - top);
+    const total = rowBytes * rows;
+    let hex = "";
+    for (let i = top * rowBytes; i < (top + rows) * rowBytes; i++) {
+      const byte = raster.bits[i]!;
+      hex += HEX[byte >> 4]! + HEX[byte & 0xf]!;
+    }
+    const lines: string[] = [];
+    for (let i = 0; i < hex.length; i += lineChars) lines.push(hex.slice(i, i + lineChars));
+    bands.push(`^FO0,${top}^GFA,${total},${total},${rowBytes},\n${lines.join("\n")}\n^FS\n`);
+  }
+  return [zplHeader(raster, settings), ...bands, zplFooter(settings)];
 }
 
 function clamp(value: number, min: number, max: number): number {
