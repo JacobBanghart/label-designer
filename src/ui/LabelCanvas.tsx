@@ -186,17 +186,17 @@ export function LabelCanvas({
   const geometry = documentGeometry(doc);
   /**
    * Not all of the bounding box prints: round, rounded corners, or a receipt
-   * whose printhead stops short of the paper's edges.
+   * or Brother DK roll whose printhead stops short of the paper's edges.
    */
   const diecut = hasUnprintableArea(geometry);
-  /** A receipt's printable band: the paper less the side bands. */
+  /** The printable band: the paper less the side bands (receipts, Brother DK). */
   const band = {
     x: geometry.unprintableXPx,
     y: geometry.unprintableYPx,
     width: geometry.widthPx - 2 * geometry.unprintableXPx,
     height: geometry.heightPx - 2 * geometry.unprintableYPx,
   };
-  const receiptBands = band.x > 0 || band.y > 0;
+  const sideBands = band.x > 0 || band.y > 0;
   const transformerRef = useRef<Konva.Transformer>(null);
   const layerRef = useRef<Konva.Layer>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -817,7 +817,7 @@ export function LabelCanvas({
               listening={false}
             />
           )}
-          {receiptBands && <Rect {...band} fill="#ffffff" listening={false} />}
+          {sideBands && <Rect {...band} fill="#ffffff" listening={false} />}
           {geometry.shape === "round" && (
             <Ellipse
               x={geometry.widthPx / 2}
@@ -850,7 +850,7 @@ export function LabelCanvas({
                     );
                     ctx.closePath();
                   }
-                : receiptBands
+                : sideBands
                   ? (ctx) => {
                       ctx.beginPath();
                       ctx.rect(band.x, band.y, band.width, band.height);

@@ -103,6 +103,8 @@ export interface LabelSize extends StockSize {
   sheet?: SheetLayout;
   /** A continuous roll, whose length is only a starting point. */
   continuous?: boolean;
+  /** Width the printhead reaches, centred, when less than the stock's (Brother DK). */
+  printableWidthIn?: number;
 }
 
 /**
@@ -240,11 +242,14 @@ export const RECEIPT_ROLLS: readonly { widthMm: number; printableMm: number }[] 
 ];
 
 /**
- * Width of the band down each side of a receipt that never prints, in inches;
- * 0 for every other stock.
+ * Width of the band down each side that never prints, in inches: a receipt's,
+ * or that of named stock whose printer stops short of its edges (Brother DK,
+ * see printableWidthIn); 0 for every other stock.
  */
 export function unprintableSideIn(stock: StockSize): number {
   if (stock.shape !== "rect") return 0;
+  const printableIn = "printableWidthIn" in stock ? (stock.printableWidthIn as number) : undefined;
+  if (printableIn !== undefined) return Math.max(0, (stock.widthIn - printableIn) / 2);
   const widthMm = stock.widthIn * MM_PER_INCH;
   const roll = RECEIPT_ROLLS.find((r) => Math.abs(r.widthMm - widthMm) < 0.5);
   return roll ? (roll.widthMm - roll.printableMm) / 2 / MM_PER_INCH : 0;
@@ -306,7 +311,8 @@ export interface LabelGeometry {
   /**
    * Bands along the left and right (X) or top and bottom (Y) edges, in device
    * pixels, that the printer never reaches: a receipt printhead is narrower
-   * than its paper. Both 0 for label stock. Which pair is set follows the
+   * than its paper, and a Brother QL leaves 1.5 mm down each side of DK
+   * stock. Both 0 for other label stock. Which pair is set follows the
    * orientation, as the printhead runs across the stock's width.
    */
   unprintableXPx: number;
@@ -357,7 +363,7 @@ export function resolveGeometry(
   };
 }
 
-/** True when part of the stock's rectangle never prints: a die-cut, or a receipt's side bands. */
+/** True when part of the stock's rectangle never prints: a die-cut, or side bands. */
 export function hasUnprintableArea(geometry: LabelGeometry): boolean {
   return (
     geometry.shape === "round" ||

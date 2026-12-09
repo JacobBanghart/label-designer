@@ -10,6 +10,7 @@ import {
   stockSheet,
   documentGeometry,
   formatDimensions,
+  hasUnprintableArea,
   resolveGeometry,
   sizeName,
   stockUse,
@@ -143,6 +144,35 @@ describe("resolveGeometry", () => {
     const long = { shape: "rect", widthIn: 80 / 25.4, heightIn: 11 } as const;
     expect(resolveGeometry(long, "portrait", 203).unprintableXPx).toBe(32);
     expect(resolveGeometry("4x6", "portrait").unprintableXPx).toBe(0);
+  });
+
+  it("leaves the strips a Brother QL never reaches down each side of DK stock", () => {
+    // Brother's QL-800 Raster Command Reference, 2.3.2: 18 dots a side at 300 DPI.
+    for (const id of [
+      "brother-dk1201",
+      "brother-dk1208",
+      "brother-dk1209",
+      "brother-dk1202",
+      "brother-dk2205",
+      "brother-dk2210",
+    ] as const) {
+      const geometry = resolveGeometry(id, "portrait", 300);
+      expect([id, geometry.unprintableXPx, geometry.unprintableYPx]).toEqual([id, 18, 0]);
+    }
+    // The print area widths Brother lists, in its 300 DPI dots, give or take
+    // the dot the stock's own width rounds by (29 mm is 343 dots here, 342 in
+    // Brother's table).
+    const printable = (id: "brother-dk1201" | "brother-dk1208" | "brother-dk1202") => {
+      const g = resolveGeometry(id, "portrait", 300);
+      return g.widthPx - 2 * g.unprintableXPx;
+    };
+    expect(Math.abs(printable("brother-dk1201") - 306)).toBeLessThanOrEqual(1);
+    expect(Math.abs(printable("brother-dk1208") - 413)).toBeLessThanOrEqual(1);
+    expect(Math.abs(printable("brother-dk1202") - 696)).toBeLessThanOrEqual(1);
+    // Across the roll whichever way the label is turned, and in 203 DPI dots too.
+    const wide = resolveGeometry("brother-dk1201", "landscape", 203);
+    expect([wide.unprintableXPx, wide.unprintableYPx]).toEqual([0, 12]);
+    expect(hasUnprintableArea(resolveGeometry("brother-dk1202", "portrait", 300))).toBe(true);
   });
 
   it("has no corner radius on presets or round stock", () => {

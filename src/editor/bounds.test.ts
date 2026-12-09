@@ -78,6 +78,30 @@ describe("isOutOfBounds", () => {
   });
 });
 
+describe("Brother DK side strips", () => {
+  // DK-1202, 62 mm across at 300 DPI: 732 dots, of which the middle 696 print.
+  const dk = resolveGeometry("brother-dk1202", "portrait", 300);
+
+  it("flags content in the strip the printer can't reach, inside the label's edge", () => {
+    expect(dk.unprintableXPx).toBe(18);
+    expect(isOutOfBounds(text("edge", 5, 100), dk)).toBe(true);
+    expect(isOutOfBounds(text("right", dk.widthPx - 105, 100), dk)).toBe(true);
+    expect(isOutOfBounds(text("inside", 18, 100), dk)).toBe(false);
+  });
+
+  it("moves strayed content in past the strip", () => {
+    const doc: LabelDocument = {
+      ...createDocument("brother-dk1202"),
+      dpi: 300,
+      elements: [text("edge", 2, 100)],
+    };
+    expect(outOfBoundsIds(doc)).toEqual(["edge"]);
+    const fixed = clampIntoBounds(doc, ["edge"]);
+    expect(fixed.elements[0]!.x).toBe(18);
+    expect(outOfBoundsIds(fixed)).toEqual([]);
+  });
+});
+
 describe("outOfBoundsIds", () => {
   it("lists only the offending elements", () => {
     const doc: LabelDocument = {

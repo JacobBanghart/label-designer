@@ -556,7 +556,7 @@ export async function rasterizeDocument(
     ctx.clip();
     ctx.translate(-geometry.widthPx / 2, -geometry.heightPx / 2);
   } else if (geometry.unprintableXPx > 0 || geometry.unprintableYPx > 0) {
-    // Receipt paper: the printhead never reaches the side bands, so the 1-bit
+    // Receipt paper and Brother DK rolls: the printhead never reaches the side bands, so the 1-bit
     // output shows them blank rather than promising ink there.
     ctx.beginPath();
     ctx.rect(

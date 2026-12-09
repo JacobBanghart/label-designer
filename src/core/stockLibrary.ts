@@ -54,6 +54,11 @@ export interface LibraryStock {
   sheet?: SheetLayout;
   /** A continuous roll: the length is only a starting point, like a receipt's. */
   continuous?: boolean;
+  /**
+   * How much of the width the printer reaches, centred, when it stops short
+   * of the stock's edges; absent when it prints edge to edge.
+   */
+  printableWidthIn?: number;
 }
 
 export const LIBRARY_SIZES = [
@@ -175,7 +180,13 @@ export const LIBRARY_SIZES = [
    * product pages (brother-usa.com/products/dk1201 and so on), width across
    * the printhead as in Brother's QL-800 Raster Command Reference, pp. 14-15,
    * download.brother.com/welcome/docp100278/cv_ql800_eng_raster_101.pdf.
-   * The printer leaves about 1.5 mm unprinted down each side.
+   *
+   * The printhead stops short of the edges: `printableWidthIn` is the "print
+   * area width" in that reference's section 2.3.2, Page size (printed pp.
+   * 13-16; tables (a) continuous length tape and (b) die-cut labels), given
+   * there in 300 DPI dots with a "width offset" of 18 dots (1.5 mm) down
+   * each side: 29 mm stock prints 306 dots (25.9 mm), 38 mm 413 dots
+   * (35.0 mm) and 62 mm 696 dots (58.9 mm).
    */
   {
     id: "brother-dk1201",
@@ -187,6 +198,7 @@ export const LIBRARY_SIZES = [
     shape: "rect",
     widthIn: 29 * MM,
     heightIn: 90.3 * MM,
+    printableWidthIn: 306 / 300,
   },
   {
     id: "brother-dk1208",
@@ -198,6 +210,7 @@ export const LIBRARY_SIZES = [
     shape: "rect",
     widthIn: 38 * MM,
     heightIn: 90.3 * MM,
+    printableWidthIn: 413 / 300,
   },
   {
     id: "brother-dk1209",
@@ -209,6 +222,7 @@ export const LIBRARY_SIZES = [
     shape: "rect",
     widthIn: 62 * MM,
     heightIn: 29 * MM,
+    printableWidthIn: 696 / 300,
   },
   {
     id: "brother-dk1202",
@@ -220,6 +234,7 @@ export const LIBRARY_SIZES = [
     shape: "rect",
     widthIn: 62 * MM,
     heightIn: 100 * MM,
+    printableWidthIn: 696 / 300,
   },
   {
     id: "brother-dk2205",
@@ -233,6 +248,7 @@ export const LIBRARY_SIZES = [
     widthIn: 62 * MM,
     heightIn: 100 * MM,
     continuous: true,
+    printableWidthIn: 696 / 300,
   },
   {
     id: "brother-dk2210",
@@ -246,6 +262,7 @@ export const LIBRARY_SIZES = [
     widthIn: 29 * MM,
     heightIn: 90 * MM,
     continuous: true,
+    printableWidthIn: 306 / 300,
   },
 
   /*

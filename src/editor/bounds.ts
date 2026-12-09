@@ -27,7 +27,7 @@ const TOLERANCE_PX = 1;
 export function isOutOfBounds(element: Element, geometry: LabelGeometry): boolean {
   const box = boundingBox(element);
 
-  // A receipt's side bands are off the printhead, as good as off the paper.
+  // Side bands (receipts, Brother DK) are off the printhead, as good as off the paper.
   const sideX = geometry.unprintableXPx;
   const sideY = geometry.unprintableYPx;
   if (
