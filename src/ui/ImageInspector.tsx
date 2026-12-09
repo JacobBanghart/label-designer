@@ -12,6 +12,7 @@ import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { useAspectLock } from "./aspectLock.ts";
 import { useInkLossIds } from "./useImageInk.ts";
+import { FieldGroup } from "./FieldGroup.tsx";
 import type { MessageId } from "../i18n/index.ts";
 import { rich, useT } from "../i18n/react.ts";
 
@@ -81,8 +82,7 @@ export function ImageInspector({
         aspectLock={{ locked, onChange: setLocked }}
       />
 
-      <div className="field">
-        <span>{t("inspector.image.rendering")}</span>
+      <FieldGroup label={t("inspector.image.rendering")}>
         <div className="segmented">
           {MODES.map(({ mode, label }) => (
             <button
@@ -97,7 +97,7 @@ export function ImageInspector({
           ))}
         </div>
         {active && <p className="hint">{t(active.hint)}</p>}
-      </div>
+      </FieldGroup>
 
       {element.halftone === "threshold" && (
         <label className="field">
@@ -112,8 +112,7 @@ export function ImageInspector({
         </label>
       )}
 
-      <div className="field">
-        <span>{t("inspector.image.invert")}</span>
+      <FieldGroup label={t("inspector.image.invert")}>
         <div className="segmented">
           <button
             type="button"
@@ -132,7 +131,7 @@ export function ImageInspector({
             {t("inspector.image.inverted")}
           </button>
         </div>
-      </div>
+      </FieldGroup>
 
       <label className="field">
         <span>{t("inspector.rotation")}</span>

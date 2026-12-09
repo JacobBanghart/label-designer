@@ -11,6 +11,7 @@ import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { LengthField } from "./LengthField.tsx";
+import { FieldGroup } from "./FieldGroup.tsx";
 import type { MessageId } from "../i18n/index.ts";
 import { useT } from "../i18n/react.ts";
 
@@ -62,8 +63,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
       </div>
 
       {isFilledShape(element) && (
-        <div className="field">
-          <span>{t("inspector.fill")}</span>
+        <FieldGroup label={t("inspector.fill")}>
           <div className="segmented">
             <button
               type="button"
@@ -82,7 +82,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
               {t("inspector.solid")}
             </button>
           </div>
-        </div>
+        </FieldGroup>
       )}
 
       {element.kind === "rect" && (

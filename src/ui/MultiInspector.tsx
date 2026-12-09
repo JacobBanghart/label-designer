@@ -18,6 +18,7 @@ import { AlignToLabel } from "./AlignToLabel.tsx";
 import { FontPicker } from "./FontPicker.tsx";
 import { LengthField } from "./LengthField.tsx";
 import { NumberInput } from "./NumberInput.tsx";
+import { FieldGroup } from "./FieldGroup.tsx";
 import { getLocale, t as translate, type MessageId } from "../i18n/index.ts";
 import { useT } from "../i18n/react.ts";
 
@@ -124,8 +125,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
             />
           </div>
 
-          <div className="field">
-            <span>{t("inspector.style")}</span>
+          <FieldGroup label={t("inspector.style")}>
             <div className="segmented">
               <button
                 type="button"
@@ -144,7 +144,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
                 {t("inspector.italic")}
               </button>
             </div>
-          </div>
+          </FieldGroup>
 
           <Segmented
             label={t("inspector.multi.textAlign")}
@@ -199,8 +199,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
         </div>
       )}
 
-      <div className="field">
-        <span>{t("inspector.quickRotate")}</span>
+      <FieldGroup label={t("inspector.quickRotate")}>
         <div className="segmented">
           {[0, 90, 180, 270].map((deg) => (
             <button
@@ -214,44 +213,41 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
       <AlignToLabel dispatch={dispatch} subject="selection" />
 
-      <div className="field">
-        <span>{t("inspector.multi.alignHorizontally")}</span>
+      <FieldGroup label={t("inspector.multi.alignHorizontally")}>
         <div className="segmented">
           {HORIZONTAL.map(({ edge, label, name }) => (
             <button
               key={edge}
               type="button"
-              aria-label={t(name)}
+              title={t(name)}
               onClick={() => dispatch({ type: "align", edge })}
             >
               {t(label)}
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
-      <div className="field">
-        <span>{t("inspector.multi.alignVertically")}</span>
+      <FieldGroup label={t("inspector.multi.alignVertically")}>
         <div className="segmented">
           {VERTICAL.map(({ edge, label, name }) => (
             <button
               key={edge}
               type="button"
-              aria-label={t(name)}
+              title={t(name)}
               onClick={() => dispatch({ type: "align", edge })}
             >
               {t(label)}
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
-      <div className="field">
-        <span>{t("inspector.multi.distribute")}</span>
+      <FieldGroup label={t("inspector.multi.distribute")}>
         <div className="segmented">
           {AXES.map(({ axis, label }) => (
             <button
@@ -265,7 +261,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
           ))}
         </div>
         {!canDistribute && <p className="hint">{t("inspector.multi.distributeHint")}</p>}
-      </div>
+      </FieldGroup>
 
       <div className="field-row">
         <button
@@ -322,11 +318,14 @@ function Segmented<T extends string | boolean>({
 }) {
   const t = useT();
   return (
-    <div className="field">
-      <span>
-        {label}
-        {value === null && <span className="mixed-note"> · {t("common.mixed")}</span>}
-      </span>
+    <FieldGroup
+      label={
+        <>
+          {label}
+          {value === null && <span className="mixed-note"> · {t("common.mixed")}</span>}
+        </>
+      }
+    >
       <div className="segmented">
         {options.map((option) => (
           <button
@@ -340,6 +339,6 @@ function Segmented<T extends string | boolean>({
           </button>
         ))}
       </div>
-    </div>
+    </FieldGroup>
   );
 }

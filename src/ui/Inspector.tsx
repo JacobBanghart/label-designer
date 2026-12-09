@@ -15,6 +15,7 @@ import { TextFit } from "./TextFit.tsx";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { textGestureTip } from "./pointerCopy.ts";
 import { FontPicker } from "./FontPicker.tsx";
+import { FieldGroup } from "./FieldGroup.tsx";
 import type { MessageId } from "../i18n/index.ts";
 import { useT } from "../i18n/react.ts";
 
@@ -100,8 +101,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         <FontPicker value={element.fontFamily} onChange={(fontFamily) => update({ fontFamily })} />
       </div>
 
-      <div className="field">
-        <span>{t("inspector.text.align")}</span>
+      <FieldGroup label={t("inspector.text.align")}>
         <div className="segmented">
           {ALIGNMENTS.map(({ value, label }) => (
             <button
@@ -115,10 +115,9 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
-      <div className="field">
-        <span>{t("inspector.verticalAlign")}</span>
+      <FieldGroup label={t("inspector.verticalAlign")}>
         <div className="segmented">
           {VERTICAL.map(({ value, label }) => (
             <button
@@ -132,10 +131,9 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
-      <div className="field">
-        <span>{t("inspector.style")}</span>
+      <FieldGroup label={t("inspector.style")}>
         <div className="segmented">
           <button
             type="button"
@@ -154,10 +152,9 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             {t("inspector.italic")}
           </button>
         </div>
-      </div>
+      </FieldGroup>
 
-      <div className="field">
-        <span>{t("inspector.quickRotate")}</span>
+      <FieldGroup label={t("inspector.quickRotate")}>
         <div className="segmented">
           {[0, 90, 180, 270].map((deg) => (
             <button
@@ -171,7 +168,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             </button>
           ))}
         </div>
-      </div>
+      </FieldGroup>
 
       <div className="field-row">
         <button

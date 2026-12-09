@@ -29,6 +29,7 @@ import {
 } from "../transports/webusb/profile.ts";
 import type { ToastOptions } from "./Toast.tsx";
 import type { UsbPrinter } from "./useUsbPrinter.ts";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 interface Props {
   usb: UsbPrinter;
@@ -419,8 +420,7 @@ function Direction({
 }) {
   const t = useT();
   return (
-    <div className="field">
-      <span>{t("print.device.direction")}</span>
+    <FieldGroup label={t("print.device.direction")}>
       <div className="segmented">
         {([false, true] as const).map((value) => (
           <button
@@ -437,7 +437,7 @@ function Direction({
       {/* This is the setting that was unreachable through the print
           dialog and made 2x1 stock print upside down. */}
       <p className="hint">{t("print.device.flippedHint")}</p>
-    </div>
+    </FieldGroup>
   );
 }
 
