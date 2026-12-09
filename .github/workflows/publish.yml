@@ -97,6 +97,19 @@ jobs:
             type=sha,format=long
             type=semver,pattern={{version}}
 
+      # Build once into the local daemon and smoke-test it the way it is run
+      # (read-only root, hosting sponsor on and off) before anything is pushed.
+      # The push below reuses this build's cache.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: label-designer:ci
+          cache-from: type=gha
+
+      - name: Smoke-test the image
+        run: scripts/container-smoke.sh label-designer:ci
+
       - uses: docker/build-push-action@v6
         with:
           context: .
