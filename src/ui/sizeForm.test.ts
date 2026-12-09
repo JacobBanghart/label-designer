@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createDocument, setCustomLabelSize, setOrientation } from "../editor/operations.ts";
+import {
+  createDocument,
+  setCustomLabelSize,
+  setLabelSize,
+  setOrientation,
+} from "../editor/operations.ts";
 import {
   CUSTOM_OPTION,
+  LIBRARY_OPTION,
   RECENT_SIZES_LIMIT,
   formFromDocument,
   parseRecentSizes,
@@ -160,5 +166,29 @@ describe("the Size menu", () => {
     expect(readSizeMenu(CUSTOM_OPTION, [])).toEqual({ kind: "dialog" });
     expect(readSizeMenu("current", [])).toEqual({ kind: "none" });
     expect(readSizeMenu("recent:5", [stock])).toEqual({ kind: "none" });
+  });
+});
+
+describe("the Size menu and the stock library", () => {
+  it("lists the everyday presets, and the open label's library stock on its own", () => {
+    const doc = createDocument("dymo-30252");
+    const menu = sizeMenu(doc, []);
+    expect(menu.presets.map((o) => o.value)).not.toContain("dymo-30252");
+    expect(menu.library).toEqual([
+      expect.objectContaining({ value: "dymo-30252", short: "DYMO 30252" }),
+    ]);
+    expect(menu.value).toBe("dymo-30252");
+    expect(sizeMenu(createDocument("4x6"), []).library).toEqual([]);
+  });
+
+  it("opens the library, and reads a library stock as a preset", () => {
+    expect(readSizeMenu(LIBRARY_OPTION, [])).toEqual({ kind: "library" });
+    expect(readSizeMenu("avery-5160", [])).toEqual({ kind: "preset", sizeId: "avery-5160" });
+  });
+
+  it("stands a wide label upright when a sheet is chosen, since sheets don't turn", () => {
+    const wide = { ...createDocument("4x6"), orientation: "landscape" as const };
+    expect(setLabelSize(wide, "avery-5163").orientation).toBe("portrait");
+    expect(setLabelSize(wide, "dymo-30256").orientation).toBe("landscape");
   });
 });

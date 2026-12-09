@@ -3,7 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   CUSTOM_SIZE_ID,
   LABEL_SIZES,
+  LIBRARY_SIZES,
+  PRESET_SIZES,
   chooseStock,
+  documentSheet,
+  stockSheet,
   documentGeometry,
   formatDimensions,
   resolveGeometry,
@@ -20,7 +24,7 @@ describe("presets", () => {
   });
 
   it("names every preset by what it is for, once", () => {
-    const uses = LABEL_SIZES.map((size) => size.use);
+    const uses = PRESET_SIZES.map((size) => size.use);
     expect(uses.every((use) => use.trim().length > 0)).toBe(true);
     expect(new Set(uses).size).toBe(uses.length);
     expect(stockUse({ sizeId: "4x6" })).toBe("Shipping label");
@@ -28,7 +32,7 @@ describe("presets", () => {
   });
 
   it("offers the common thermal stocks and receipt rolls", () => {
-    const names = LABEL_SIZES.map((size) => sizeName(size, "portrait"));
+    const names = PRESET_SIZES.map((size) => sizeName(size, "portrait"));
     expect(names).toEqual([
       '4" x 6"',
       '4" x 4"',
@@ -50,6 +54,60 @@ describe("presets", () => {
       const { id: _id, label: _label, ...stock } = size;
       expect(validateCustomSize(stock).ok).toBe(true);
     }
+  });
+});
+
+describe("stock library", () => {
+  it("gives every stock its own id, after the presets", () => {
+    const ids = LABEL_SIZES.map((size) => size.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(LABEL_SIZES.slice(PRESET_SIZES.length).map((s) => s.id)).toEqual(
+      LIBRARY_SIZES.map((s) => s.id),
+    );
+  });
+
+  it("names every library stock by brand and part number, findable by it", () => {
+    for (const size of LIBRARY_SIZES) {
+      expect(size.label.startsWith(size.brand) || size.brand === "Zebra").toBe(true);
+      expect(size.codes.length).toBeGreaterThan(0);
+    }
+  });
+
+  const sheets = LIBRARY_SIZES.filter((size) => "sheet" in size);
+
+  it("has US Letter and A4 sheets", () => {
+    expect(sheets.filter((s) => s.sheet.paper === "letter").length).toBeGreaterThanOrEqual(8);
+    expect(sheets.filter((s) => s.sheet.paper === "a4").length).toBeGreaterThanOrEqual(5);
+  });
+
+  for (const size of sheets) {
+    it(`${size.label}: every label fits on the page, without overlapping`, () => {
+      const { sheet } = size;
+      expect(sheet.pitchXIn).toBeGreaterThanOrEqual(size.widthIn - 1e-9);
+      expect(sheet.pitchYIn).toBeGreaterThanOrEqual(size.heightIn - 1e-9);
+      const right = sheet.leftIn + (sheet.columns - 1) * sheet.pitchXIn + size.widthIn;
+      const bottom = sheet.topIn + (sheet.rows - 1) * sheet.pitchYIn + size.heightIn;
+      expect(right).toBeLessThanOrEqual(sheet.pageWidthIn);
+      expect(bottom).toBeLessThanOrEqual(sheet.pageHeightIn + 1e-3);
+      // Manufacturers centre the grid; a big difference means a typo.
+      expect(Math.abs(sheet.pageWidthIn - right - sheet.leftIn)).toBeLessThan(0.03);
+      expect(Math.abs(sheet.pageHeightIn - bottom - sheet.topIn)).toBeLessThan(0.03);
+      // "30 per sheet" in the name is the grid's count.
+      const perSheet = Number(/(\d+) per sheet/.exec(size.use)?.[1]);
+      expect(sheet.columns * sheet.rows).toBe(perSheet);
+    });
+  }
+
+  it("prints sheets onto their sheet, at a fixed orientation", () => {
+    expect(stockSheet(LABEL_SIZES.find((s) => s.id === "avery-5160")!)?.columns).toBe(3);
+    expect(documentSheet({ sizeId: "avery-l7160" })?.paper).toBe("a4");
+    expect(documentSheet({ sizeId: "4x6" })).toBeNull();
+    expect(supportsOrientation("avery-5160")).toBe(false);
+  });
+
+  it("never turns a custom size into a sheet, which would change how it prints", () => {
+    const choice = chooseStock({ shape: "rect", widthIn: 2.625, heightIn: 1 }, "portrait");
+    expect(choice.sizeId).toBe(CUSTOM_SIZE_ID);
   });
 });
 

@@ -20,8 +20,10 @@ import {
 import type { DisplayUnit } from "../core/units.ts";
 import { Modal } from "./Modal.tsx";
 import { useMediaQuery } from "./useMediaQuery.ts";
+import { StockLibraryDialog } from "./StockLibrary.tsx";
 import {
   CUSTOM_OPTION,
+  LIBRARY_OPTION,
   formFromDocument,
   onScreen,
   parseRecentSizes,
@@ -75,6 +77,7 @@ interface Props {
 export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props) {
   const [recent, remember] = useRecentSizes();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const menu = sizeMenu(doc, recent);
   const roomy = useMediaQuery(ROOMY_TOOLBAR);
 
@@ -84,7 +87,7 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
       <select
         id={id}
         value={menu.value}
-        title="Label stock. Custom size sets any other size."
+        title="Label stock. Browse label stock finds DYMO, Brother and Avery sheets by part number; Custom size sets any other size."
         onChange={(event) => {
           const choice = readSizeMenu(event.target.value, recent);
           if (choice.kind === "preset") onPreset(choice.sizeId);
@@ -92,6 +95,7 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
             remember(choice.stock);
             onStock(onScreen(choice.stock, doc.orientation));
           } else if (choice.kind === "dialog") setDialogOpen(true);
+          else if (choice.kind === "library") setLibraryOpen(true);
         }}
       >
         {menu.presets.map((option) => (
@@ -102,6 +106,17 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
             {option.value === menu.value && !roomy && option.short ? option.short : option.label}
           </option>
         ))}
+        {menu.library.length > 0 && (
+          <optgroup label="Label stock">
+            {menu.library.map((option) => (
+              <option key={option.value} value={option.value} title={option.title}>
+                {option.value === menu.value && !roomy && option.short
+                  ? option.short
+                  : option.label}
+              </option>
+            ))}
+          </optgroup>
+        )}
         {menu.custom.length > 0 && (
           <optgroup label="Custom">
             {menu.custom.map((option) => (
@@ -111,8 +126,19 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
             ))}
           </optgroup>
         )}
+        <option value={LIBRARY_OPTION}>Browse label stock…</option>
         <option value={CUSTOM_OPTION}>Custom size…</option>
       </select>
+      {libraryOpen && (
+        <StockLibraryDialog
+          current={doc.sizeId}
+          onClose={() => setLibraryOpen(false)}
+          onPick={(sizeId) => {
+            setLibraryOpen(false);
+            onPreset(sizeId);
+          }}
+        />
+      )}
       {dialogOpen && (
         <CustomSizeDialog
           doc={doc}

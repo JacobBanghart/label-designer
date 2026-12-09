@@ -4051,3 +4051,116 @@ dialog.modal[data-scroll~="down"]::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- Stock library (Size menu: Browse label stock…) ---- */
+
+.stock-library {
+  width: min(560px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(20, 22, 26, 0.22);
+}
+
+.stock-library::backdrop {
+  background: rgba(20, 22, 26, 0.45);
+}
+
+.stock-library-inner {
+  padding: 18px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-library h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.stock-search {
+  width: 100%;
+}
+
+.stock-families {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stock-families button {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.stock-families button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--accent);
+}
+
+.stock-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.stock-results li + li {
+  border-top: 1px solid var(--border);
+}
+
+.stock-results li.hint {
+  padding: 12px;
+}
+
+.stock-results button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.stock-results button:hover,
+.stock-results button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+
+.stock-results button[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.stock-name {
+  font-weight: 600;
+}
+
+.stock-size {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stock-use {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.stock-library .hint {
+  margin: 0;
+}

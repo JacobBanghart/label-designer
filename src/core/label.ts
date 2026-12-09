@@ -10,11 +10,20 @@
  * becomes 6x4. It changes the *output* dimensions, not just the editing view.
  */
 
+import {
+  LIBRARY_SIZES,
+  type LibrarySizeId,
+  type SheetLayout,
+  type StockFamily,
+} from "./stockLibrary.ts";
 import { DPI, inToPx } from "./units.ts";
+
+export { LIBRARY_SIZES, type SheetLayout, type StockFamily };
 
 const MM_PER_INCH = 25.4;
 
-export type LabelSizeId =
+/** The everyday presets in the Size menu. */
+export type PresetSizeId =
   | "4x6"
   | "4x4"
   | "4x3"
@@ -27,6 +36,8 @@ export type LabelSizeId =
   | "round144"
   | "receipt80"
   | "receipt58";
+/** Any named stock: an everyday preset, or one from the stock library (stockLibrary.ts). */
+export type LabelSizeId = PresetSizeId | LibrarySizeId;
 export type Orientation = "portrait" | "landscape";
 
 /** sizeId of a document whose stock is described by its `customSize`. */
@@ -82,6 +93,16 @@ export interface LabelSize extends StockSize {
   use: string;
   /** Where the size turns up, for a tooltip; omitted when the use says it all. */
   examples?: string;
+  /** Which shelf of the stock library it is on. */
+  family?: StockFamily;
+  /** The maker, for stock sold by part number ("DYMO"). */
+  brand?: string;
+  /** Part numbers and words to find it by in the stock library. */
+  codes?: readonly string[];
+  /** For sheet stock: where every label sits on the page. */
+  sheet?: SheetLayout;
+  /** A continuous roll, whose length is only a starting point. */
+  continuous?: boolean;
 }
 
 /**
@@ -93,25 +114,40 @@ export interface LabelSize extends StockSize {
  *
  * The rectangular presets are the common thermal stocks, width across the
  * printhead first, the way suppliers list them. Their ids are persisted in
- * saved documents: never rename or remove one.
+ * saved documents: never rename or remove one. The Zebra part numbers are
+ * Z-Perform 2000D rolls in the ZipShip Supplies Catalog (effective
+ * 2026-02-20), p. 32, so a search for one finds its size.
  */
-export const LABEL_SIZES: readonly LabelSize[] = [
+export const PRESET_SIZES: readonly (LabelSize & { id: PresetSizeId })[] = [
   {
     id: "4x6",
     label: '4" x 6"',
     use: "Shipping label",
     examples: "USPS, UPS, FedEx, DHL and marketplace shipping labels",
+    family: "thermal",
+    codes: ["Zebra", "10010034", "direct thermal"],
     shape: "rect",
     widthIn: 4,
     heightIn: 6,
   },
-  { id: "4x4", label: '4" x 4"', use: "Square label", shape: "rect", widthIn: 4, heightIn: 4 },
+  {
+    id: "4x4",
+    label: '4" x 4"',
+    use: "Square label",
+    family: "thermal",
+    codes: ["Zebra", "10010033", "direct thermal"],
+    shape: "rect",
+    widthIn: 4,
+    heightIn: 4,
+  },
   { id: "4x3", label: '4" x 3"', use: "Box label", shape: "rect", widthIn: 4, heightIn: 3 },
   {
     id: "3x2",
     label: '3" x 2"',
     use: "Product label",
     examples: "Product, shelf and storage labels",
+    family: "thermal",
+    codes: ["Zebra", "10010029", "direct thermal"],
     shape: "rect",
     widthIn: 3,
     heightIn: 2,
@@ -121,6 +157,8 @@ export const LABEL_SIZES: readonly LabelSize[] = [
     label: '2.25" x 1.25"',
     use: "Barcode label",
     examples: "Amazon FNSKU, UPC and inventory barcode labels",
+    family: "thermal",
+    codes: ["Zebra", "10015781", "direct thermal"],
     shape: "rect",
     widthIn: 2.25,
     heightIn: 1.25,
@@ -130,6 +168,8 @@ export const LABEL_SIZES: readonly LabelSize[] = [
     label: '2" x 1"',
     use: "Price label",
     examples: "Price, SKU and small barcode labels",
+    family: "thermal",
+    codes: ["Zebra", "10010028", "direct thermal"],
     shape: "rect",
     widthIn: 2,
     heightIn: 1,
@@ -181,6 +221,13 @@ export const LABEL_SIZES: readonly LabelSize[] = [
 ];
 
 /**
+ * Every named stock: the everyday presets, then the stock library. The Size
+ * menu lists the presets; the library is searched (see the Size menu's
+ * "Browse label stock…").
+ */
+export const LABEL_SIZES: readonly LabelSize[] = [...PRESET_SIZES, ...LIBRARY_SIZES];
+
+/**
  * Receipt rolls and how much of each the printhead reaches. An 80 mm printer
  * prints 72 mm (576 dots at 203 DPI) and a 58 mm one 48 mm (384 dots), centred,
  * so a band down each side never prints. Matched on the stock's width (across
@@ -201,6 +248,21 @@ export function unprintableSideIn(stock: StockSize): number {
   const widthMm = stock.widthIn * MM_PER_INCH;
   const roll = RECEIPT_ROLLS.find((r) => Math.abs(r.widthMm - widthMm) < 0.5);
   return roll ? (roll.widthMm - roll.printableMm) / 2 / MM_PER_INCH : 0;
+}
+
+/** Which shelf of the stock library a named stock is on. */
+export function stockFamily(size: LabelSize): StockFamily {
+  return size.family ?? (size.id.startsWith("receipt") ? "receipt" : "thermal");
+}
+
+/** Where the labels sit on the sheet, for sheet stock; null for rolls and custom stock. */
+export function stockSheet(stock: StockSize): SheetLayout | null {
+  return "sheet" in stock && stock.sheet ? (stock.sheet as SheetLayout) : null;
+}
+
+/** The sheet layout a document prints onto, or null when it prints label by label. */
+export function documentSheet(doc: SizedDocument): SheetLayout | null {
+  return stockSheet(documentStock(doc));
 }
 
 export function isLabelSizeId(value: unknown): value is LabelSizeId {
@@ -264,6 +326,8 @@ function stockOf(size: LabelSizeId | StockSize): StockSize {
  */
 export function supportsOrientation(size: LabelSizeId | StockSize): boolean {
   const stock = stockOf(size);
+  // A sheet's labels are fixed on the page; turning one would not fit its slot.
+  if (stockSheet(stock)) return false;
   return stock.shape !== "round" && stock.widthIn !== stock.heightIn;
 }
 
@@ -475,7 +539,9 @@ export interface SizeChoice {
  *
  * A custom size that is really a preset becomes that preset, turned whichever
  * way makes it match: entering 6 x 4 on a tall 4x6 label is choosing 4x6 wide,
- * not inventing a second 4x6. The current orientation wins a tie.
+ * not inventing a second 4x6. The current orientation wins a tie. Sheet stock
+ * is never matched: choosing one changes how the label prints, so it is only
+ * ever chosen by name.
  */
 export function chooseStock(onScreen: StockSize, orientation: Orientation): SizeChoice {
   const other: Orientation = orientation === "portrait" ? "landscape" : "portrait";
@@ -486,7 +552,7 @@ export function chooseStock(onScreen: StockSize, orientation: Orientation): Size
       widthIn: swap ? onScreen.heightIn : onScreen.widthIn,
       heightIn: swap ? onScreen.widthIn : onScreen.heightIn,
     };
-    const preset = LABEL_SIZES.find((size) => sameStock(size, stock));
+    const preset = LABEL_SIZES.find((size) => !size.sheet && sameStock(size, stock));
     if (preset) return { sizeId: preset.id, orientation: candidate };
   }
   const swap = orientation === "landscape";

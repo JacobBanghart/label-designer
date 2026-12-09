@@ -20,6 +20,8 @@ import { isSquareSymbology, type Symbology } from "../core/barcode/index.ts";
 import {
   chooseStock,
   documentGeometry,
+  getLabelSize,
+  stockSheet,
   type CustomLabelSize,
   type LabelSizeId,
   type Orientation,
@@ -334,7 +336,11 @@ export function reorderElement(
  * off-canvas. See scaleElementsToFit for how.
  */
 export function setLabelSize(doc: LabelDocument, size: LabelSizeId | SizeChoice): LabelDocument {
-  const choice = typeof size === "string" ? { sizeId: size, orientation: doc.orientation } : size;
+  // A sheet's labels sit on the page one way only (supportsOrientation), so
+  // choosing one turns a wide label back upright rather than leaving it stuck.
+  const orientation =
+    typeof size === "string" && stockSheet(getLabelSize(size)) ? "portrait" : doc.orientation;
+  const choice = typeof size === "string" ? { sizeId: size, orientation } : size;
   const resized = withSize(doc, choice);
   if (
     choice.sizeId === doc.sizeId &&

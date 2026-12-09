@@ -8,6 +8,7 @@ import {
   CUSTOM_SIZE_ID,
   CUSTOM_SIZE_LIMITS,
   LABEL_SIZES,
+  PRESET_SIZES,
   documentGeometry,
   documentStock,
   sameStock,
@@ -20,6 +21,7 @@ import {
   type StockSize,
 } from "../core/label.ts";
 import type { DisplayUnit } from "../core/units.ts";
+import { stockSizeText } from "./stockSearch.ts";
 
 /** Label sizes are entered in inches or millimetres; printer dots mean nothing before a DPI is chosen. */
 export type SizeUnit = "in" | "mm";
@@ -166,6 +168,9 @@ export function parseRecentSizes(raw: unknown): CustomLabelSize[] {
 /** Value of the option that opens the Custom size dialog. */
 export const CUSTOM_OPTION = "custom-dialog";
 
+/** Value of the option that opens the stock library. */
+export const LIBRARY_OPTION = "library-dialog";
+
 export interface SizeOption {
   value: string;
   label: string;
@@ -182,6 +187,8 @@ export interface SizeMenu {
   presets: SizeOption[];
   /** Recently used custom sizes, plus the open label's own if it is custom. */
   custom: SizeOption[];
+  /** The open label's stock when it came from the library (a DYMO roll, an Avery sheet). */
+  library: SizeOption[];
   /** Which option is the open label. */
   value: string;
 }
@@ -210,7 +217,7 @@ export function sizeMenu(
 ): SizeMenu {
   // Led by what the stock is for: plenty of people know they are printing a
   // shipping label without knowing it is 4" x 6".
-  const presets = LABEL_SIZES.map((size) => ({
+  const presets = PRESET_SIZES.map((size) => ({
     value: size.id,
     // Thin spaces round the dot: the closed menu is tight even at 1440px.
     // Beside a use, a round stock's "round" goes without saying.
@@ -223,6 +230,19 @@ export function sizeMenu(
     label: sizeName(stock, doc.orientation),
   }));
 
+  const own = LABEL_SIZES.find((size) => size.id === doc.sizeId);
+  const library =
+    own && !PRESET_SIZES.some((size) => size.id === own.id)
+      ? [
+          {
+            value: own.id,
+            label: `${own.label}\u2009·\u2009${stockSizeText(own)}`,
+            short: own.label,
+            title: own.use,
+          },
+        ]
+      : [];
+
   let value: string = doc.sizeId;
   if (doc.sizeId === CUSTOM_SIZE_ID && doc.customSize) {
     const own = doc.customSize;
@@ -234,7 +254,7 @@ export function sizeMenu(
       custom.unshift({ value, label: sizeName(own, doc.orientation) });
     }
   }
-  return { presets, custom, value };
+  return { presets, custom, library, value };
 }
 
 /** What choosing `value` in the Size menu means. */
@@ -242,10 +262,12 @@ export type SizeMenuChoice =
   | { kind: "preset"; sizeId: LabelSizeId }
   | { kind: "custom"; stock: CustomLabelSize }
   | { kind: "dialog" }
+  | { kind: "library" }
   | { kind: "none" };
 
 export function readSizeMenu(value: string, recent: readonly CustomLabelSize[]): SizeMenuChoice {
   if (value === CUSTOM_OPTION) return { kind: "dialog" };
+  if (value === LIBRARY_OPTION) return { kind: "library" };
   const preset = LABEL_SIZES.find((size) => size.id === value);
   if (preset) return { kind: "preset", sizeId: preset.id };
   const match = /^recent:(\d+)$/.exec(value);
