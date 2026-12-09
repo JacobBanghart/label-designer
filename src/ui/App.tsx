@@ -15,7 +15,7 @@ import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
-import { isWebUsbSupported, watchGrantedDevice } from "../transports/webusb/index.ts";
+import { isWebUsbSupported } from "../transports/webusb/index.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { EMPTY_WIFI, encodeWifi } from "../editor/qrContent.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
@@ -57,6 +57,8 @@ import { LayersPanel } from "./LayersPanel.tsx";
 import { LabelSwitcher, labelSwitcherActions } from "./LabelSwitcher.tsx";
 import { DocNameField } from "./DocNameField.tsx";
 import { PrinterPanel } from "./PrinterPanel.tsx";
+import { UsbSetupDialog } from "./UsbSetupDialog.tsx";
+import { useUsbPrinter } from "./useUsbPrinter.ts";
 import { MonoPreview } from "./MonoPreview.tsx";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { useMergeExport } from "./MergeExport.tsx";
@@ -205,7 +207,9 @@ export function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [unit, setUnit] = useDisplayUnit();
-  const [usbConnected, setUsbConnected] = useState(false);
+  const usb = useUsbPrinter();
+  const usbConnected = usb.device !== null;
+  const [usbSetupOpen, setUsbSetupOpen] = useState(false);
   // A paired printer can still be bypassed for the dialog; remembered per browser.
   const [preferDialog, setPreferDialog] = usePersistentFlag(
     "label-designer:print-via-dialog",
@@ -312,9 +316,6 @@ export function App() {
   useEffect(() => {
     saveDataset(doc.id, dataset);
   }, [doc.id, dataset]);
-
-  // Whether Print goes straight to a USB printer, known from page load.
-  useEffect(() => watchGrantedDevice(setUsbConnected), []);
 
   /**
    * The document as it will actually print, with bindings resolved against the
@@ -1078,6 +1079,41 @@ export function App() {
             onChange={(event) => setCopies(Math.max(1, Number(event.target.value) || 1))}
           />
           <PrintTips {...printGuide} onExportPdf={() => exportPdfNow()} />
+          {/* Beside Print, where people look for it; it used to be three
+              scrolls down the Printer tab. Not shown where USB cannot work. */}
+          {!usb.notice && (
+            <button
+              type="button"
+              className={`usb-button${usbConnected ? " connected" : ""}`}
+              aria-haspopup="dialog"
+              aria-label={
+                usbConnected
+                  ? `USB printer: ${usb.device?.productName ?? "connected"}`
+                  : "Connect a USB printer"
+              }
+              title={
+                usbConnected
+                  ? `${usb.device?.productName ?? "USB printer"} connected`
+                  : "Connect a USB label printer: print with no dialog"
+              }
+              onClick={() => setUsbSetupOpen(true)}
+            >
+              <ToolIcon name="usb" />
+              <span className="usb-button-text">USB</span>
+            </button>
+          )}
+          {usbSetupOpen && (
+            <UsbSetupDialog
+              usb={usb}
+              directUsb={directUsb}
+              notify={toast.show}
+              onClose={() => {
+                usb.clearError();
+                setUsbSetupOpen(false);
+              }}
+              onOpenSettings={() => setSidebarTab("printer")}
+            />
+          )}
           <button
             type="button"
             className="primary"
@@ -1546,7 +1582,8 @@ export function App() {
                 </div>
 
                 <PrinterPanel
-                  onConnectedChange={setUsbConnected}
+                  usb={usb}
+                  onShowSetup={() => setUsbSetupOpen(true)}
                   preferDialog={preferDialog}
                   onPreferDialogChange={setPreferDialog}
                   notify={toast.show}

@@ -7,24 +7,17 @@
  * registration offset.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
-import {
-  forgetDevice,
-  getGrantedDevice,
-  loadTsplSettings,
-  requestDevice,
-  saveTsplSettings,
-} from "../transports/webusb/index.ts";
-import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
+import { loadTsplSettings, saveTsplSettings } from "../transports/webusb/index.ts";
 import type { ToastOptions } from "./Toast.tsx";
-
-const SETUP_GUIDE_URL =
-  "https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md";
+import type { UsbPrinter } from "./useUsbPrinter.ts";
 
 interface Props {
-  onConnectedChange: (connected: boolean) => void;
+  usb: UsbPrinter;
+  /** Opens the setup dialog (the toolbar's USB button opens the same one). */
+  onShowSetup: () => void;
   /** Print through the system dialog even though a USB printer is paired. */
   preferDialog: boolean;
   onPreferDialogChange: (preferDialog: boolean) => void;
@@ -35,29 +28,18 @@ interface Props {
 }
 
 export function PrinterPanel({
-  onConnectedChange,
+  usb,
+  onShowSetup,
   preferDialog,
   onPreferDialogChange,
   notify,
   onTestPrint,
 }: Props) {
   const [testing, setTesting] = useState(false);
-  const [device, setDevice] = useState<USBDevice | null>(null);
+  const { device } = usb;
   const [settings, setSettings] = useState<TsplSettings>(() => loadTsplSettings());
-  const [error, setErrorText] = useState<string | null>(null);
-  // Whether the error is one the setup guide helps with (a failed connect).
-  const [errorGuide, setErrorGuide] = useState(false);
-  const setError = (text: string | null) => {
-    setErrorText(text);
-    setErrorGuide(false);
-  };
-
-  useEffect(() => {
-    void getGrantedDevice().then((found) => {
-      setDevice(found);
-      onConnectedChange(found !== null);
-    });
-  }, [onConnectedChange]);
+  // A failed test print; a failed connect is the hook's (usb.error).
+  const [error, setError] = useState<string | null>(null);
 
   const update = (patch: Partial<TsplSettings>) => {
     const next = { ...settings, ...patch };
@@ -65,15 +47,11 @@ export function PrinterPanel({
     saveTsplSettings(next);
   };
 
-  const notice = directUsbNotice(
-    typeof navigator === "undefined" ? undefined : navigator,
-    isPhone(),
-  );
-  if (notice) {
+  if (usb.notice) {
     return (
       <div className="printer-panel">
         <h2>Direct USB</h2>
-        <p className="hint">{notice}</p>
+        <p className="hint">{usb.notice}</p>
       </div>
     );
   }
@@ -89,45 +67,29 @@ export function PrinterPanel({
         </p>
       ) : (
         <p className="hint">
-          Print without the system dialog. Needs the printer detached from the OS driver first
-          &mdash; see the{" "}
-          <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-            direct USB setup guide
-          </a>
-          .
+          Print without the system dialog. Most computers need a one-time step first: the setup
+          shows it for yours.
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={async () => {
-          setError(null);
-          try {
-            const picked = await requestDevice();
-            if (picked) {
-              setDevice(picked);
-              onConnectedChange(true);
-            }
-          } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
-            setErrorGuide(true);
-          }
-        }}
-      >
-        {device ? "Change printer" : "Connect printer"}
-      </button>
+      {device ? (
+        <button type="button" onClick={() => void usb.connect()}>
+          Change printer
+        </button>
+      ) : (
+        // Through the setup steps, not straight to the chooser: on Linux the
+        // connect fails until the driver lets go of the printer.
+        <button type="button" onClick={onShowSetup}>
+          Set up and connect…
+        </button>
+      )}
       {device && typeof device.forget === "function" && (
         <button
           type="button"
           onClick={async () => {
-            const name = device.productName ?? "the printer";
-            if (!(await forgetDevice(device))) {
-              setError(`Could not forget ${name}.`);
-              return;
-            }
+            const name = await usb.forget();
+            if (name === null) return;
             setError(null);
-            setDevice(null);
-            onConnectedChange(false);
             notify({
               message: `Forgot ${name}. Print uses the system dialog until you connect it again.`,
             });
@@ -137,17 +99,9 @@ export function PrinterPanel({
         </button>
       )}
 
-      {error && (
+      {(error ?? usb.error) && (
         <p className="error" role="alert">
-          {error}
-          {errorGuide && (
-            <>
-              {" "}
-              <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-                Setup guide
-              </a>
-            </>
-          )}
+          {error ?? usb.error}
         </p>
       )}
 

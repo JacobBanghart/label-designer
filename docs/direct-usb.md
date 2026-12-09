@@ -40,6 +40,28 @@ What you cannot do is use both _at the same instant_ — whichever side claims t
 USB interface first holds it until it releases. Both release when done, so
 alternating between direct printing and the print dialog is fine.
 
+### Just testing?
+
+Release the printer until it is next unplugged, with nothing installed. This
+works for any printer the `usblp` driver holds, so there are no ids to look up:
+
+```sh
+for intf in /sys/bus/usb/drivers/usblp/*:*; do
+  [ -e "$intf" ] || { echo "No printer is held by usblp."; break; }
+  dev=$(basename "$intf"); dev=${dev%%:*}
+  echo -n "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
+  node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat /sys/bus/usb/devices/$dev/busnum)" "$(cat /sys/bus/usb/devices/$dev/devnum)")
+  sudo setfacl -m "u:$USER:rw" "$node" && echo "Released $dev ($node)"
+done
+```
+
+It does the two things described under the permanent setup below, once:
+detaches the driver and lets you write to the raw device. Both revert on
+replug. The app's **USB** button (beside Print) shows the same command with a
+Copy button.
+
+### Permanent setup
+
 Find your printer's ids:
 
 ```sh
@@ -97,20 +119,6 @@ node=$(lsusb -d 09c5:0588 | awk '{printf "/dev/bus/usb/%s/%s", $2, substr($4,1,3
 [ -w "$node" ] && echo "writable" || echo "NOT writable"
 ```
 
-### Just testing?
-
-Detach once, without a permanent rule:
-
-```sh
-# 3-1:1.0 is the device:interface from /sys/bus/usb/devices
-echo -n '3-1:1.0' | sudo tee /sys/bus/usb/drivers/usblp/unbind
-
-# and grant yourself access to the raw node for this session
-sudo setfacl -m "u:$USER:rw" "$(lsusb -d 09c5:0588 | awk '{printf "/dev/bus/usb/%s/%s", $2, substr($4,1,3)}')"
-```
-
-Both revert on replug.
-
 ## macOS and Windows
 
 **macOS** usually allows claiming a printer interface without extra setup, but
@@ -122,7 +130,8 @@ printing, so on Windows the print dialog is the better route.
 
 ## Using it
 
-1. Open the sidebar's **Direct USB** section and press **Connect printer**.
+1. Press **USB** in the toolbar, beside Print, follow the steps for your
+   computer, and press **Connect printer**.
 2. Pick your printer in the browser's chooser.
 3. The Print button becomes **Print (USB)** and sends straight to the device.
 

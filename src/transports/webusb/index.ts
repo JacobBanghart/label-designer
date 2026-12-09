@@ -62,23 +62,23 @@ export async function getGrantedDevice(): Promise<USBDevice | null> {
 }
 
 /**
- * Report whether a granted printer is plugged in, now and whenever one is
+ * Report the granted printer that is plugged in (or null), now and whenever one is
  * connected or unplugged. Returns an unsubscribe function.
  *
  * The app decides between direct USB and the print dialog from this, so it has
  * to be known from page load -- not only once the Printer tab has been opened --
  * and has to follow the cable, or Print keeps aiming at a printer that is gone.
  */
-export function watchGrantedDevice(onChange: (connected: boolean) => void): () => void {
+export function watchGrantedDevice(onChange: (device: USBDevice | null) => void): () => void {
   if (!isWebUsbSupported()) return () => {};
   let live = true;
   const refresh = () => {
     void getGrantedDevice()
       .then((device) => {
-        if (live) onChange(device !== null);
+        if (live) onChange(device);
       })
       .catch(() => {
-        if (live) onChange(false);
+        if (live) onChange(null);
       });
   };
   refresh();

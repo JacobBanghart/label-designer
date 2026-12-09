@@ -19,7 +19,8 @@ export type ToolIconName =
   | "image"
   | "barcode"
   | "undo"
-  | "redo";
+  | "redo"
+  | "usb";
 
 const PATHS: Record<ToolIconName, string> = {
   select: "M4 2.5v12l3.2-3.1 2.2 4.6 2-1-2.2-4.5h4.4z",
@@ -33,6 +34,8 @@ const PATHS: Record<ToolIconName, string> = {
   barcode: "M3 3.5v11M5.5 3.5v11M7 3.5v11M9.5 3.5v11M12 3.5v11M13.5 3.5v11M15.5 3.5v11",
   undo: "M6.5 4.5L3 8l3.5 3.5M3.5 8H11a4 4 0 0 1 0 8H8",
   redo: "M11.5 4.5L15 8l-3.5 3.5M14.5 8H7a4 4 0 0 0 0 8h3",
+  // A plug: connecting a printer.
+  usb: "M6.5 2v4M11.5 2v4M4.5 6h9v3a4.5 4.5 0 0 1-9 0zM9 13.5V16",
 };
 
 export function ToolIcon({ name }: { name: ToolIconName }) {

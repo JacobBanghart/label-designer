@@ -23,7 +23,7 @@ describe("watchGrantedDevice", () => {
     vi.stubGlobal("navigator", { usb });
 
     const seen: boolean[] = [];
-    const stop = watchGrantedDevice((connected) => seen.push(connected));
+    const stop = watchGrantedDevice((device) => seen.push(device !== null));
     await flush();
     expect(seen).toEqual([true]);
     stop();
@@ -35,7 +35,7 @@ describe("watchGrantedDevice", () => {
     vi.stubGlobal("navigator", { usb });
 
     const seen: boolean[] = [];
-    const stop = watchGrantedDevice((connected) => seen.push(connected));
+    const stop = watchGrantedDevice((device) => seen.push(device !== null));
     await flush();
 
     usb.devices = [];
@@ -56,7 +56,7 @@ describe("watchGrantedDevice", () => {
   it("does nothing where WebUSB does not exist", async () => {
     vi.stubGlobal("navigator", {});
     const seen: boolean[] = [];
-    watchGrantedDevice((connected) => seen.push(connected))();
+    watchGrantedDevice((device) => seen.push(device !== null))();
     await flush();
     expect(seen).toEqual([]);
   });

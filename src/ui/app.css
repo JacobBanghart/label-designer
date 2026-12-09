@@ -3717,3 +3717,110 @@ dialog.modal[data-scroll~="down"]::after {
     }
   }
 }
+
+/* ---- USB printer: the toolbar button beside Print, and its setup dialog ---- */
+
+.toolbar .usb-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+
+/* A connected printer shows as a dot on the plug, like a status light. */
+.toolbar .usb-button.connected::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 1.5px var(--panel);
+}
+
+/* The word goes where the toolbar is tight; the icon and tooltip stay. */
+@media (max-width: 1439px) {
+  .toolbar .usb-button-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.usb-setup {
+  width: min(96vw, 620px);
+}
+
+.usb-setup h3 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+}
+
+.usb-setup p {
+  margin: 8px 0;
+  line-height: 1.45;
+}
+
+.usb-setup-os {
+  margin: 12px 0 4px;
+}
+
+.usb-setup-command {
+  position: relative;
+  margin: 8px 0;
+}
+
+.usb-setup-command pre {
+  margin: 0;
+  padding: 10px 12px;
+  padding-right: 72px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.usb-setup-command button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+.usb-setup-permanent {
+  margin-top: 14px;
+}
+
+.usb-setup-permanent summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.usb-setup-permanent input {
+  width: 100%;
+  max-width: 220px;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+
+.usb-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* The guide link sits on the left, away from the buttons. */
+.usb-setup-actions > a {
+  margin-right: auto;
+  font-size: 13px;
+}
