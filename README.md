@@ -72,7 +72,8 @@ Currently supported:
   are covered or too small to click, and drag to change their order
 - **Direct USB printing** for TSPL printers (Chrome/Edge) — no print dialog, no
   CUPS, no vendor driver, with darkness, speed, rotation and registration offset
-  under your control. See [docs/direct-usb.md](docs/direct-usb.md)
+  under your control. ZPL (Zebra) and ESC/POS (receipt printers) too, verified
+  in software but not yet on a printer. See [docs/direct-usb.md](docs/direct-usb.md)
 - Printing via the browser's native print dialog, for everything else
 - **Barcodes and QR** — Code 128, EAN-13 / UPC-A and QR, encoded in the app
   itself. A value that cannot be encoded refuses to print rather than printing a
@@ -215,7 +216,7 @@ everything else is built around:
 LabelDocument  ->  MonoRaster (packed 1bpp)  ->  transport
                           |
                           +-- PdfTransport  (browser print dialog)
-                          +-- WebUsbTransport  (direct USB, TSPL)
+                          +-- WebUsbTransport  (direct USB: TSPL, ZPL or ESC/POS)
 ```
 
 `MonoRaster` is the canonical render artifact rather than a PNG or PDF,
@@ -249,7 +250,8 @@ JSON and can be committed, diffed, and shared.
 
 Two routes, and the direct one is better where it works.
 
-**Direct USB** speaks TSPL straight to the printer over WebUSB. Nothing sits
+**Direct USB** speaks the printer's own language — TSPL, ZPL or ESC/POS —
+straight to it over WebUSB. Nothing sits
 between the app and the hardware, so the settings a driver would normally hide —
 rotation, darkness, media gap, registration offset — are yours. Chrome/Edge
 only, and on Linux the printer must be detached from the `usblp` kernel module

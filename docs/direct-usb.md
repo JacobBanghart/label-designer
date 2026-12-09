@@ -10,10 +10,24 @@ to correct it. Talking to the printer directly removes all of them.
 
 ## Does my printer work?
 
-If it speaks **TSPL** (TSC Printer Language), yes. That covers TSC printers and
-the many rebadges of them — including the Rollo this was developed against.
+Three printer languages are supported. Pick yours in the **Printer** tab once
+connected; the app suggests one, and remembers your choice for each printer.
 
-Check without installing anything:
+| Language    | Printers                                         | Status                                                 |
+| ----------- | ------------------------------------------------ | ------------------------------------------------------ |
+| **TSPL**    | TSC and its many rebadges, including the Rollo   | Tested on a printer                                    |
+| **ZPL**     | Zebra, and printers with ZPL emulation           | Verified in software, not yet on a printer (see below) |
+| **ESC/POS** | 80 mm and 58 mm receipt printers, branded or not | Verified in software, not yet on a printer (see below) |
+
+The suggestion comes from the printer's USB vendor id: Zebra suggests ZPL;
+Epson, Star, Bixolon, Citizen and the chip vendors behind unbranded receipt
+printers suggest ESC/POS. For any other printer, a label on receipt stock
+(80 mm or 58 mm wide) suggests ESC/POS, and everything else TSPL.
+
+### TSPL
+
+If it speaks **TSPL** (TSC Printer Language), it works. Check without
+installing anything:
 
 ```sh
 strings /usr/lib/cups/filter/rastertoYOURPRINTER | grep -E "^(SIZE|BITMAP|PRINT|DENSITY)"
@@ -22,6 +36,39 @@ strings /usr/lib/cups/filter/rastertoYOURPRINTER | grep -E "^(SIZE|BITMAP|PRINT|
 If you see `SIZE`, `BITMAP`, `DENSITY` and `PRINT`, it is TSPL and this will work.
 That is exactly how support here was established — by reading what the vendor's
 own filter emits, rather than trusting a datasheet.
+
+### ZPL
+
+Zebra desktop and industrial printers, and the many others that offer ZPL
+emulation (often a setting on the printer). The label goes as one bitmap
+(`^GFA`), so fonts and barcodes print exactly as previewed. Settings: darkness
+0–30 (`~SD`), speed in inches per second (`^PR`), direction (`^PO`), and
+offsets (`^LS`, `^LT`; the vertical one is limited to ±120 dots). The label gap
+is not set here: the printer's own media calibration handles it.
+
+**Not yet tested on a Zebra.** The output has been rendered through the
+[Labelary](https://labelary.com/) ZPL viewer and matches the app's raster dot
+for dot, including Flipped and the offsets; `bun scripts/labelary-zpl-check.ts`
+repeats the check. If you print with it, please open an issue saying how it
+went.
+
+### ESC/POS
+
+Receipt printers. Use the **80 mm** or **58 mm** receipt stock. The printhead is
+narrower than the paper — 72 mm (576 dots) on 80 mm rolls and 48 mm (384 dots)
+on 58 mm — and only that centre strip is sent, at exactly the printhead's
+width. Receipt paper is continuous: each receipt is as long as the label, then
+the printer cuts (or feeds, for printers with a tear bar). Darkness and speed
+are not standard in ESC/POS, so they are left to the printer.
+
+**Not yet tested on a receipt printer.** The byte stream is decoded back into
+an image in the tests and matches the raster exactly, and an independent
+ESC/POS parser ([escpos-tools](https://github.com/receipt-print-hq/escpos-tools))
+rebuilt the same image from it. If you print with it,
+please open an issue saying how it went.
+
+Some receipt printers present themselves as a vendor-specific USB device rather
+than a printer; those do not appear in the chooser yet.
 
 Browser support is **Chrome or Edge**. Firefox and Safari do not implement
 WebUSB, and there is no polyfill; those browsers get the print dialog instead.
@@ -137,17 +184,21 @@ printing, so on Windows the print dialog is the better route.
    The arrow beside it has **Print with the system dialog**, for a print that
    should go to another printer.
 
-Settings appear once connected, and are the ones the driver used to hide:
+Settings appear once connected, and are the ones the driver used to hide.
+Only the ones your printer's language supports are shown:
 
-| Setting        | What it does                                         |
-| -------------- | ---------------------------------------------------- |
-| **Darkness**   | Burn intensity, 0–15                                 |
-| **Speed**      | Feed speed, 1–8                                      |
-| **Direction**  | Flip 180°, for stock that prints upside down         |
-| **Offset X/Y** | Nudge the whole label; 13 dots ≈ 1/16″ at 203 DPI    |
-| **Label gap**  | Millimetres between die-cut labels; 0 for continuous |
+| Setting         | What it does                                         | TSPL | ZPL  | ESC/POS |
+| --------------- | ---------------------------------------------------- | ---- | ---- | ------- |
+| **Darkness**    | Burn intensity                                       | 0–15 | 0–30 |         |
+| **Speed**       | Feed speed                                           | 1–8  | in/s |         |
+| **Direction**   | Flip 180°, for stock that prints upside down         | ✓    | ✓    |         |
+| **Offset X/Y**  | Nudge the whole label; 13 dots ≈ 1/16″ at 203 DPI    | ✓    | ✓    |         |
+| **Label gap**   | Millimetres between die-cut labels; 0 for continuous | ✓    |      |         |
+| **Paper width** | 80 mm or 58 mm roll, which sets the printhead width  |      |      | ✓       |
+| **After each**  | Cut, or feed a few lines to the tear bar             |      |      | ✓       |
 
-They are stored per browser, not per label, because they describe your hardware.
+They are stored per printer in this browser, not per label, because they
+describe your hardware.
 
 ## If it fails to connect
 
