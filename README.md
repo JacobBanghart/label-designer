@@ -61,8 +61,10 @@ Currently supported:
   fits the label better, and re-rendered at the label's exact device resolution
   so barcodes stay crisp. A letter page with a 4×6 label in one corner just works
 - Export as **PDF** (print-ready, exact physical size), **PNG** (1-bit at native
-  resolution), or **JSON** (the design, for re-import). All three go through the
-  same rasterizer as printing, so an exported file is what the printer receives
+  resolution), **ZPL** (a `.zpl` file for Zebra printers, with your ZPL printer
+  settings; a merge run exports every record into one file), or **JSON** (the
+  design, for re-import). All of them go through the same rasterizer as
+  printing, so an exported file is what the printer receives
 - A library of named labels — create, duplicate, switch, delete — in its own
   Labels tab with thumbnails and a filter, and a Labels menu in the header for
   switching from anywhere. Autosaved continuously, so there is no save button

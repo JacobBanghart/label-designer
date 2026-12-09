@@ -16,7 +16,7 @@ import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
 import { isWebUsbSupported } from "../transports/webusb/index.ts";
-import { isReceiptWidth } from "../transports/webusb/profile.ts";
+import { isReceiptWidth, loadProfile } from "../transports/webusb/profile.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
 import { EMPTY_WIFI, encodeWifi } from "../editor/qrContent.ts";
 import { SYMBOLOGIES, SYMBOLOGY_LABELS, type Symbology } from "../core/barcode/index.ts";
@@ -29,7 +29,7 @@ import {
   parseBackup,
 } from "../storage/backup.ts";
 import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
-import { exportJson, exportPdf, exportPng } from "../editor/exporters.ts";
+import { exportJson, exportPdf, exportPng, exportZpl } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
 import { isPdfFile } from "../editor/importPdf.ts";
 import { createAlignmentDoc, createTestPatternElement } from "../editor/testPattern.ts";
@@ -225,6 +225,8 @@ export function App() {
   const [unit, setUnit] = useDisplayUnit();
   const usb = useUsbPrinter();
   const usbConnected = usb.device !== null;
+  /** ZPL exports use the settings USB printing would: the plugged-in printer's, if any. */
+  const zplSettings = () => loadProfile(usb.device).zpl;
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
   // A paired printer can still be bypassed for the dialog; remembered per browser.
   // A connected printer is where Print goes; the menu beside Print still
@@ -365,6 +367,7 @@ export function App() {
       setRecordIndex(row);
       setSidebarTab("data");
     },
+    zplSettings,
   });
   // What a bound field in the inspector shows: the previewed record's value.
   const preview = record
@@ -957,6 +960,21 @@ export function App() {
         try {
           await exportPng(resolvedDoc);
           showStatus("success", "PNG exported.");
+        } catch (err) {
+          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
+    },
+    {
+      id: "zpl",
+      label: "ZPL (.zpl)",
+      hint: "For Zebra printers, with your ZPL printer settings",
+      run: async () => {
+        if (!preflight.check(resolvedDoc, "Not exported")) return;
+        showStatus("info", "Exporting ZPL...", { sticky: true });
+        try {
+          await exportZpl(resolvedDoc, zplSettings());
+          showStatus("success", "ZPL exported.");
         } catch (err) {
           showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
         }

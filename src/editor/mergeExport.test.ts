@@ -4,7 +4,9 @@ import { PDFDocument } from "pdf-lib";
 
 import type { CanvasFactory, CanvasLike } from "../core/canvas.ts";
 import { resolveGeometry } from "../core/label.ts";
-import type { Dataset } from "../core/merge.ts";
+import { resolveDocument, type Dataset } from "../core/merge.ts";
+import { DEFAULT_ZPL_SETTINGS, encodeZpl } from "../core/zpl.ts";
+import { rasterizeDocument } from "../raster/index.ts";
 import { inToPt } from "../core/units.ts";
 import {
   addElement,
@@ -63,6 +65,37 @@ function zipNames(zip: Uint8Array): { names: string[]; datas: Uint8Array[] } {
 }
 
 describe("renderMergeRun", () => {
+  it("exports ZPL: every record's label, end to end, in one file with the printer's settings", async () => {
+    const settings = {
+      ...DEFAULT_ZPL_SETTINGS,
+      darkness: 22,
+      speedIps: 3,
+      offsetXDots: 8,
+      copies: 5,
+    };
+    const doc = badgeDoc();
+    const result = await renderMergeRun(doc, people, { format: "zpl", zpl: settings, ...fast });
+    if (!result.ok) throw new Error("expected a file");
+    expect(result.filename).toBe("visitor-badge-3-labels.zpl");
+    expect(result.count).toBe(3);
+
+    // Exactly the bytes USB printing would send for each record, one copy each.
+    const expected: number[] = [];
+    for (const record of people.records) {
+      const raster = await rasterizeDocument(resolveDocument(doc, record), fast.rasterize);
+      expected.push(...encodeZpl(raster, { ...settings, copies: 1 }));
+    }
+    expect([...result.bytes]).toEqual(expected);
+
+    const text = new TextDecoder().decode(result.bytes);
+    expect(text.match(/\^XA/g)).toHaveLength(3);
+    expect(text.match(/\^GFA,/g)).toHaveLength(3);
+    expect(text).toContain("~SD22");
+    expect(text).toContain("^PR3");
+    expect(text).toContain("^LS-8");
+    expect(text).not.toContain("^PQ5");
+  });
+
   it("exports a PDF with one page per record, each at the exact label size", async () => {
     const result = await renderMergeRun(badgeDoc(), people, { format: "pdf", ...fast });
     if (!result.ok) throw new Error("expected success");

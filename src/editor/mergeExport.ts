@@ -23,11 +23,13 @@ import {
 } from "../core/merge.ts";
 import { encodeMonoRasterAsPng } from "../core/png.ts";
 import { buildZip, type ZipEntry } from "../core/zip.ts";
+import { DEFAULT_ZPL_SETTINGS, encodeZpl, type ZplSettings } from "../core/zpl.ts";
 import { rasterizeDocument, type RasterizeOptions } from "../raster/index.ts";
 import { createPdfPages } from "../transports/pdf/index.ts";
-import { fileStem } from "./exporters.ts";
+import { fileStem, ZPL_MIME } from "./exporters.ts";
 
-export type MergeExportFormat = "pdf" | "png-zip";
+/** One PDF, a zip of PNGs, or one .zpl file holding every label in turn. */
+export type MergeExportFormat = "pdf" | "png-zip" | "zpl";
 
 export type MergeExportProgress =
   | { phase: "rendering"; /** Records finished so far. */ done: number; total: number }
@@ -52,6 +54,8 @@ export interface MergeExportOptions {
   yieldToBrowser?: () => Promise<void>;
   /** Timestamp for zip entries; defaults to now. */
   now?: Date;
+  /** Darkness, speed and offset for the "zpl" format; copies are always one. */
+  zpl?: ZplSettings;
 }
 
 export type MergeExportResult =
@@ -156,6 +160,9 @@ export async function renderMergeRun(
       : [];
   const names = rows.map((row) => allNames[row]!);
   const entries: ZipEntry[] = [];
+  // Each label is a complete ^XA..^XZ format, so a run is them end to end.
+  const zplLabels: Uint8Array[] = [];
+  const zplSettings = { ...(options.zpl ?? DEFAULT_ZPL_SETTINGS), copies: 1 };
 
   for (const [i, record] of records.entries()) {
     signal?.throwIfAborted();
@@ -165,6 +172,7 @@ export async function renderMergeRun(
 
     const raster = await rasterizeDocument(resolveDocument(doc, record), options.rasterize);
     if (pdf) await pdf.addPage(raster);
+    else if (options.format === "zpl") zplLabels.push(encodeZpl(raster, zplSettings));
     else entries.push({ name: names[i]!, data: await encodeMonoRasterAsPng(raster) });
   }
 
@@ -182,6 +190,15 @@ export async function renderMergeRun(
       count: total,
     };
   }
+  if (options.format === "zpl") {
+    return {
+      ok: true,
+      bytes: concat(zplLabels),
+      filename: `${filename}.zpl`,
+      mimeType: ZPL_MIME,
+      count: total,
+    };
+  }
   return {
     ok: true,
     bytes: buildZip(entries, options.now),
@@ -189,4 +206,14 @@ export async function renderMergeRun(
     mimeType: "application/zip",
     count: total,
   };
+}
+
+function concat(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
 }

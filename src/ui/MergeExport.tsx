@@ -12,6 +12,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import type { ZplSettings } from "../core/zpl.ts";
 import { boundNames, type Dataset } from "../core/merge.ts";
 import { download, fileStem } from "../editor/exporters.ts";
 import {
@@ -48,9 +49,18 @@ interface Options {
   onStatus: (message: string | null) => void;
   /** Show a record in the Data tab, for fixing a row that blocked the run. */
   onJumpToRow: (row: number) => void;
+  /** The ZPL printer settings, read when a ZPL export starts. */
+  zplSettings: () => ZplSettings;
 }
 
-export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options): {
+/** What each format is called in the dialog: "Export 20 labels as PDF?" and so on. */
+const FORMAT_NAMES: Record<MergeExportFormat, string> = {
+  pdf: "PDF",
+  "png-zip": ".zip",
+  zpl: "ZPL",
+};
+
+export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSettings }: Options): {
   actions: ExportAction[];
   dialog: ReactNode;
 } {
@@ -79,6 +89,7 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
         format,
         nameColumn: column === BY_NUMBER ? null : column,
         rows,
+        zpl: format === "zpl" ? zplSettings() : undefined,
         signal: controller.signal,
         onProgress: (progress) => setState({ kind: "running", format, progress }),
       });
@@ -134,6 +145,16 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
             },
           },
           {
+            id: "zpl-run",
+            label: `ZPL (${recordCountLabel(count)}, .zpl)`,
+            hint: "Every label in one file, for Zebra printers",
+            run: () => {
+              const problems = measuredRunProblems(doc, dataset);
+              if (hasProblems(problems)) setState({ kind: "ask", format: "zpl", problems });
+              else void run("zpl", problems);
+            },
+          },
+          {
             id: "png-run",
             label: `PNGs (${recordCountLabel(count)}, .zip)`,
             hint: "1-bit, one file per record",
@@ -186,7 +207,9 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
 
         {state.kind === "running" && (
           <>
-            <h2 id="merge-export-title">Exporting {state.format === "pdf" ? "PDF" : "PNGs"}</h2>
+            <h2 id="merge-export-title">
+              Exporting {state.format === "png-zip" ? "PNGs" : FORMAT_NAMES[state.format]}
+            </h2>
             <progress
               aria-label="Export progress"
               max={state.progress.total}
@@ -197,7 +220,9 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow }: Options)
                 ? `Rendering ${state.progress.done + 1} of ${state.progress.total}…`
                 : state.format === "pdf"
                   ? "Saving the PDF…"
-                  : "Building the zip…"}
+                  : state.format === "zpl"
+                    ? "Saving the ZPL file…"
+                    : "Building the zip…"}
             </p>
             <div className="run-dialog-actions">
               <button type="button" onClick={close}>
@@ -234,7 +259,7 @@ function AskBody({
   onJump: (row: number) => void;
   onGo: () => void;
 }) {
-  const what = format === "pdf" ? "PDF" : ".zip";
+  const what = FORMAT_NAMES[format];
   const go = runGoLabel(problems, "Export", `Export ${what}`);
   const note = skippedNote(problems);
   const firstBlocked = problems.blockedRows[0];
@@ -249,9 +274,9 @@ function AskBody({
       <h2 id="merge-export-title">
         {!go
           ? "Nothing to export"
-          : format === "pdf"
-            ? `Export ${count} labels as PDF?`
-            : `Export ${count} PNGs`}
+          : format === "png-zip"
+            ? `Export ${count} PNGs`
+            : `Export ${count} labels as ${what}?`}
       </h2>
       {children}
       <RunProblemsList problems={problems} onJumpToRow={onJump} />

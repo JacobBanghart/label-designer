@@ -5,13 +5,14 @@
  * what someone means when they want to hand a label to a colleague or archive
  * what they printed. PDF and PNG are the artifacts; JSON is the save file.
  *
- * All three go through the same rasterizer as printing, so an exported file is
+ * All of them go through the same rasterizer as printing, so an exported file is
  * the same 1-bit output the printer receives, not a prettier approximation.
  */
 
 import type { LabelDocument } from "../core/document.ts";
 import { encodeMonoRasterAsPng } from "../core/png.ts";
-import { rasterizeDocument } from "../raster/index.ts";
+import { encodeZpl, type ZplSettings } from "../core/zpl.ts";
+import { rasterizeDocument, type RasterizeOptions } from "../raster/index.ts";
 import { buildPdf } from "../transports/pdf/index.ts";
 
 /** Filesystem-safe stem derived from the label's name. */
@@ -59,6 +60,29 @@ export async function exportPng(doc: LabelDocument): Promise<void> {
   const raster = await rasterizeDocument(doc);
   const bytes = await encodeMonoRasterAsPng(raster);
   download(bytes, `${fileStem(doc)}.png`, "image/png");
+}
+
+/** The MIME type a .zpl file is saved with: plain ASCII text. */
+export const ZPL_MIME = "text/plain";
+
+/**
+ * The label as ZPL, for Zebra printers and the many that emulate them: the
+ * same ^GFA bitmap USB printing sends, with the printer's darkness, speed,
+ * orientation and offset, one copy. For sending with a printer's own utility,
+ * a print server, or `lp -o raw`.
+ */
+export async function exportZpl(doc: LabelDocument, settings: ZplSettings): Promise<void> {
+  download(await zplFile(doc, settings), `${fileStem(doc)}.zpl`, ZPL_MIME);
+}
+
+/** The bytes of a .zpl export. `rasterize` is injected in Node tests. */
+export async function zplFile(
+  doc: LabelDocument,
+  settings: ZplSettings,
+  rasterize?: RasterizeOptions,
+): Promise<Uint8Array> {
+  const raster = await rasterizeDocument(doc, rasterize);
+  return encodeZpl(raster, { ...settings, copies: 1 });
 }
 
 /** The design itself, for re-importing or committing to a repo. */
