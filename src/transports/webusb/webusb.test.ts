@@ -88,3 +88,31 @@ describe("requestDeviceError", () => {
     );
   });
 });
+
+describe("getGrantedDevice", () => {
+  it("prefers the printer picked last over the first one granted", async () => {
+    const { getGrantedDevice, requestDevice } = await import("./index.ts");
+    const a = { vendorId: 0x09c5, productId: 0x0588, serialNumber: "A" };
+    const b = { vendorId: 0x04b8, productId: 0x0202, serialNumber: "B" };
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    const usb = {
+      getDevices: async () => [a, b],
+      requestDevice: async () => b,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    vi.stubGlobal("navigator", { usb });
+    try {
+      expect(await getGrantedDevice()).toBe(a);
+      await requestDevice();
+      expect(await getGrantedDevice()).toBe(b);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

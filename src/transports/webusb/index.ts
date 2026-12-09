@@ -26,7 +26,14 @@ import {
   type PrintTransport,
   type TransportCaps,
 } from "../../core/transport.ts";
-import { effectiveLanguage, encodeFor, isReceiptWidth, loadProfile } from "./profile.ts";
+import {
+  effectiveLanguage,
+  encodeFor,
+  isReceiptWidth,
+  loadProfile,
+  profileKey,
+  RECEIPT_MAKERS,
+} from "./profile.ts";
 
 /** USB printer class. Devices exposing it are candidates for direct printing. */
 const USB_CLASS_PRINTER = 0x07;
@@ -35,11 +42,34 @@ export function isWebUsbSupported(): boolean {
   return typeof navigator !== "undefined" && "usb" in navigator;
 }
 
-/** A device the user has already granted this origin access to. */
+/** Which granted printer was picked last, so it stays the Print target. */
+const LAST_DEVICE_KEY = "label-designer:usb-last-device";
+
+function rememberPicked(device: USBDevice): void {
+  try {
+    localStorage.setItem(LAST_DEVICE_KEY, profileKey(device));
+  } catch {
+    // Storage blocked: fall back to the first granted printer.
+  }
+}
+
+function lastPicked(): string | null {
+  try {
+    return localStorage.getItem(LAST_DEVICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A device the user has already granted this origin access to: the one picked
+ * last when several are, since each printer has its own language and settings.
+ */
 export async function getGrantedDevice(): Promise<USBDevice | null> {
   if (!isWebUsbSupported()) return null;
   const devices = await navigator.usb.getDevices();
-  return devices[0] ?? null;
+  const last = lastPicked();
+  return devices.find((d) => profileKey(d) === last) ?? devices[0] ?? null;
 }
 
 /**
@@ -110,9 +140,14 @@ export function requestDeviceError(err: unknown): string | null {
 export async function requestDevice(): Promise<USBDevice | null> {
   if (!isWebUsbSupported()) return null;
   try {
-    return await navigator.usb.requestDevice({
-      filters: [{ classCode: USB_CLASS_PRINTER }],
+    const device = await navigator.usb.requestDevice({
+      filters: [
+        { classCode: USB_CLASS_PRINTER },
+        ...RECEIPT_MAKERS.map((vendorId) => ({ vendorId })),
+      ],
     });
+    rememberPicked(device);
+    return device;
   } catch (err) {
     const message = requestDeviceError(err);
     if (message === null) return null;
@@ -148,10 +183,21 @@ interface Endpoint {
  * endpoint 2, but that is a fact about one device, not about printers.
  */
 function findBulkOut(device: USBDevice): Endpoint | null {
+  // A printer-class interface first; failing that, a vendor-specific one, which
+  // is how Epson TM printers present themselves in their default USB mode.
+  return (
+    findBulkOutOfClass(device, USB_CLASS_PRINTER) ?? findBulkOutOfClass(device, USB_CLASS_VENDOR)
+  );
+}
+
+/** Vendor-specific USB class. */
+const USB_CLASS_VENDOR = 0xff;
+
+function findBulkOutOfClass(device: USBDevice, interfaceClass: number): Endpoint | null {
   for (const config of device.configurations) {
     for (const iface of config.interfaces) {
       for (const alt of iface.alternates) {
-        if (alt.interfaceClass !== USB_CLASS_PRINTER) continue;
+        if (alt.interfaceClass !== interfaceClass) continue;
         for (const endpoint of alt.endpoints) {
           if (endpoint.direction === "out" && endpoint.type === "bulk") {
             return {

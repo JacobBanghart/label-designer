@@ -20,9 +20,14 @@ connected; the app suggests one, and remembers your choice for each printer.
 | **ESC/POS** | 80 mm and 58 mm receipt printers, branded or not | Verified in software, not yet on a printer (see below) |
 
 The suggestion comes from the printer's USB vendor id: Zebra suggests ZPL;
-Epson, Star, Bixolon, Citizen and the chip vendors behind unbranded receipt
+Epson, Bixolon, Citizen and the chip vendors behind unbranded receipt
 printers suggest ESC/POS. For any other printer, a label on receipt stock
 (80 mm or 58 mm wide) suggests ESC/POS, and everything else TSPL.
+
+Star receipt printers default to Star's own command modes; switch one to its
+ESC/POS emulation (Star's configuration utility) before picking ESC/POS here.
+Epson TM printers in their default "vendor" USB mode are offered in the
+printer chooser too.
 
 ### TSPL
 

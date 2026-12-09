@@ -40,16 +40,27 @@ export type DeviceIdentity = Partial<Pick<USBDevice, "vendorId" | "productId" | 
 const ZEBRA = 0x0a5f;
 
 /**
- * Vendors whose USB printers are receipt printers speaking ESC/POS. 0x0416
- * and 0x0fe6 are the chip vendors behind most unbranded "POS-58" and "POS-80"
- * printers.
+ * Receipt-printer makers whose printers speak ESC/POS out of the box. Star is
+ * left out: its printers default to Star's own command modes.
+ *
+ * Also offered in the USB chooser by vendor, not only by printer class: in
+ * their default "vendor" USB mode, Epson TM printers present a vendor-specific
+ * interface, which a printer-class filter would hide.
  */
-const RECEIPT_VENDORS = new Set([
+export const RECEIPT_MAKERS = [
   0x04b8, // Epson
-  0x0519, // Star Micronics
   0x1504, // Bixolon
   0x1d90, // Citizen
   0x0dd4, // Custom
+];
+
+/**
+ * Vendors whose USB printers are receipt printers speaking ESC/POS. 0x0416
+ * and 0x0fe6 are the chip vendors behind most unbranded "POS-58" and "POS-80"
+ * printers; only a suggestion, since other gadgets use those chips too.
+ */
+const RECEIPT_VENDORS = new Set([
+  ...RECEIPT_MAKERS,
   0x0416, // Winbond (unbranded POS-58)
   0x0fe6, // ICS Advent (unbranded POS-80)
 ]);
