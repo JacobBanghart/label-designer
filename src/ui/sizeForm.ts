@@ -192,14 +192,16 @@ export interface SizeMenu {
  */
 /**
  * A size name tightened for the toolbar's Size menu: '2.25" x 1.25"' reads
- * '2¼x1¼"', the way suppliers list it. Round stock keeps its "round".
+ * '2¼x1¼"', the way suppliers list it, and "80 x 150 mm" reads "80x150mm".
+ * Round stock keeps its "round".
  */
 export function compactSizeName(name: string): string {
   return name
     .replace(/(\d+)\.25"/g, '$1¼"')
     .replace(/(\d+)\.5"/g, '$1½"')
     .replace(/(\d+)\.75"/g, '$1¾"')
-    .replace(/" x /, "x");
+    .replace(/" x /, "x")
+    .replace(/^([\d.]+) x ([\d.]+) mm$/, "$1x$2mm");
 }
 
 export function sizeMenu(

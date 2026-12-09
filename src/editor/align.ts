@@ -181,7 +181,7 @@ export interface SafeArea {
  * removes the corners: on round stock the largest centred square inside the
  * circle (as clampIntoBounds uses), on rounded-corner stock the point where
  * each corner arc meets its diagonal, so a box pushed into a corner stays on
- * the label.
+ * the label; on receipt paper, inside the bands the printhead never reaches.
  */
 export function labelSafeArea(doc: LabelDocument): SafeArea {
   const geometry = documentGeometry(doc);
@@ -194,6 +194,9 @@ export function labelSafeArea(doc: LabelDocument): SafeArea {
   } else if (geometry.cornerRadiusPx > 0) {
     insetX = insetY = geometry.cornerRadiusPx * (1 - 1 / Math.SQRT2);
   }
+  // Receipt paper: the margin is measured from where the printhead stops.
+  insetX += geometry.unprintableXPx;
+  insetY += geometry.unprintableYPx;
   return {
     left: Math.ceil(insetX + margin),
     top: Math.ceil(insetY + margin),

@@ -167,4 +167,21 @@ describe("clampIntoBounds", () => {
 
     expect(outOfBoundsIds(after)).toEqual([]);
   });
+
+  it("keeps receipt elements off the bands the printhead never reaches", () => {
+    // 80 mm receipt at 203 DPI: 639 dots of paper, 32 a side unprinted.
+    const receipt = resolveGeometry("receipt80", "portrait", 203);
+    expect(isOutOfBounds(text("edge", 0, 100), receipt)).toBe(true);
+    expect(isOutOfBounds(text("inside", 32, 100), receipt)).toBe(false);
+    expect(isOutOfBounds(text("right", receipt.widthPx - 32 - 100, 100), receipt)).toBe(false);
+
+    const receiptDoc: LabelDocument = {
+      ...createDocument("receipt80", "portrait"),
+      dpi: 203,
+      elements: [text("a", 0, 0)],
+    };
+    const after = clampIntoBounds(receiptDoc, ["a"]);
+    expect(after.elements[0]).toMatchObject({ x: 32, y: 0 });
+    expect(outOfBoundsIds(after)).toEqual([]);
+  });
 });

@@ -27,11 +27,14 @@ const TOLERANCE_PX = 1;
 export function isOutOfBounds(element: Element, geometry: LabelGeometry): boolean {
   const box = boundingBox(element);
 
+  // A receipt's side bands are off the printhead, as good as off the paper.
+  const sideX = geometry.unprintableXPx;
+  const sideY = geometry.unprintableYPx;
   if (
-    box.left < -TOLERANCE_PX ||
-    box.top < -TOLERANCE_PX ||
-    box.right > geometry.widthPx + TOLERANCE_PX ||
-    box.bottom > geometry.heightPx + TOLERANCE_PX
+    box.left < sideX - TOLERANCE_PX ||
+    box.top < sideY - TOLERANCE_PX ||
+    box.right > geometry.widthPx - sideX + TOLERANCE_PX ||
+    box.bottom > geometry.heightPx - sideY + TOLERANCE_PX
   ) {
     return true;
   }
@@ -104,8 +107,14 @@ export function clampIntoBounds(doc: LabelDocument, ids: readonly string[]): Lab
    * circle (side = diameter / sqrt(2)). Clamping to the bounding rectangle
    * would leave elements in the corners, which are not printable.
    */
-  const inset = geometry.shape === "round" ? (geometry.widthPx * (1 - 1 / Math.SQRT2)) / 2 : 0;
-  const insetY = geometry.shape === "round" ? (geometry.heightPx * (1 - 1 / Math.SQRT2)) / 2 : 0;
+  const inset =
+    geometry.shape === "round"
+      ? (geometry.widthPx * (1 - 1 / Math.SQRT2)) / 2
+      : geometry.unprintableXPx;
+  const insetY =
+    geometry.shape === "round"
+      ? (geometry.heightPx * (1 - 1 / Math.SQRT2)) / 2
+      : geometry.unprintableYPx;
 
   const minX = inset;
   const minY = insetY;

@@ -27,7 +27,7 @@ describe("presets", () => {
     expect(stockUse({ sizeId: CUSTOM_SIZE_ID })).toBeNull();
   });
 
-  it("offers the common thermal stocks", () => {
+  it("offers the common thermal stocks and receipt rolls", () => {
     const names = LABEL_SIZES.map((size) => sizeName(size, "portrait"));
     expect(names).toEqual([
       '4" x 6"',
@@ -40,6 +40,8 @@ describe("presets", () => {
       '1" x 1"',
       '1.08" round',
       '1.44" round',
+      "80 x 150 mm",
+      "58 x 100 mm",
     ]);
   });
 
@@ -69,6 +71,20 @@ describe("resolveGeometry", () => {
     );
     expect([geometry.widthPx, geometry.heightPx]).toEqual([600, 900]);
     expect(geometry.cornerRadiusPx).toBe(38); // 0.125 in at 300 DPI, rounded
+  });
+
+  it("leaves the bands a receipt printhead never reaches, across the roll", () => {
+    // 80 mm paper prints 72 mm: 4 mm a side, 32 dots at 203 DPI.
+    const tall = resolveGeometry("receipt80", "portrait", 203);
+    expect([tall.unprintableXPx, tall.unprintableYPx]).toEqual([32, 0]);
+    const wide = resolveGeometry("receipt80", "landscape", 203);
+    expect([wide.unprintableXPx, wide.unprintableYPx]).toEqual([0, 32]);
+    // 58 mm paper prints 48 mm: 5 mm a side.
+    expect(resolveGeometry("receipt58", "portrait", 300).unprintableXPx).toBe(59);
+    // Any length of the same roll keeps them; label stock has none.
+    const long = { shape: "rect", widthIn: 80 / 25.4, heightIn: 11 } as const;
+    expect(resolveGeometry(long, "portrait", 203).unprintableXPx).toBe(32);
+    expect(resolveGeometry("4x6", "portrait").unprintableXPx).toBe(0);
   });
 
   it("has no corner radius on presets or round stock", () => {

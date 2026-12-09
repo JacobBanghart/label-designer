@@ -89,3 +89,15 @@ describe("round labels", () => {
     expect(geometry.shape).toBe("round");
   });
 });
+
+describe("receipt paper", () => {
+  it("leaves the side bands blank, as the printhead never reaches them", async () => {
+    const raster = await rasterizeDocument(floodDoc("receipt80"), { createCanvas: nodeCanvas });
+    const side = resolveGeometry("receipt80", "portrait").unprintableXPx;
+    const y = Math.floor(raster.heightPx / 2);
+    expect(getPixel(raster, side - 1, y)).toBe(false);
+    expect(getPixel(raster, side, y)).toBe(true);
+    expect(getPixel(raster, raster.widthPx - side - 1, y)).toBe(true);
+    expect(getPixel(raster, raster.widthPx - side, y)).toBe(false);
+  });
+});

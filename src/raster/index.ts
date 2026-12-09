@@ -553,6 +553,17 @@ export async function rasterizeDocument(
     buildRoundedRectPath(ctx, geometry.widthPx, geometry.heightPx, geometry.cornerRadiusPx);
     ctx.clip();
     ctx.translate(-geometry.widthPx / 2, -geometry.heightPx / 2);
+  } else if (geometry.unprintableXPx > 0 || geometry.unprintableYPx > 0) {
+    // Receipt paper: the printhead never reaches the side bands, so the 1-bit
+    // output shows them blank rather than promising ink there.
+    ctx.beginPath();
+    ctx.rect(
+      geometry.unprintableXPx,
+      geometry.unprintableYPx,
+      geometry.widthPx - 2 * geometry.unprintableXPx,
+      geometry.heightPx - 2 * geometry.unprintableYPx,
+    );
+    ctx.clip();
   }
 
   for (const el of doc.elements) {

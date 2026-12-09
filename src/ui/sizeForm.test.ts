@@ -126,6 +126,9 @@ describe("the Size menu", () => {
     expect(menu.presets.find((o) => o.value === "2.25x1.25")!.label).toBe('Barcode label · 1¼x2¼"');
     expect(menu.presets.find((o) => o.value === "round144")!.label).toBe('Round seal · 1.44"');
     expect(menu.presets.find((o) => o.value === "2x1")!.label).toBe('Price label · 1x2"');
+    const receipt = menu.presets.find((o) => o.value === "receipt80")!;
+    expect(receipt.label).toBe("Receipt · 150x80mm");
+    expect(receipt.short).toBe("150x80mm");
   });
 
   it("lists recent custom sizes, and selects the open one among them", () => {

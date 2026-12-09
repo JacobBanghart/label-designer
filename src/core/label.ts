@@ -12,6 +12,8 @@
 
 import { DPI, inToPx } from "./units.ts";
 
+const MM_PER_INCH = 25.4;
+
 export type LabelSizeId =
   | "4x6"
   | "4x4"
@@ -22,7 +24,9 @@ export type LabelSizeId =
   | "1.5x1"
   | "1x1"
   | "round108"
-  | "round144";
+  | "round144"
+  | "receipt80"
+  | "receipt58";
 export type Orientation = "portrait" | "landscape";
 
 /** sizeId of a document whose stock is described by its `customSize`. */
@@ -149,7 +153,55 @@ export const LABEL_SIZES: readonly LabelSize[] = [
     widthIn: 1.44,
     heightIn: 1.44,
   },
+  /*
+   * Receipt paper is a continuous roll: its width is fixed and its length is
+   * whatever the receipt needs, so these lengths are only starting points
+   * (Custom size changes them). The printhead is narrower than the paper --
+   * see RECEIPT_ROLLS.
+   */
+  {
+    id: "receipt80",
+    label: "80 x 150 mm",
+    use: "Receipt",
+    examples: '80 mm (3⅛") receipt rolls: shop, POS and kitchen printers. Any length: Custom size…',
+    shape: "rect",
+    widthIn: 80 / MM_PER_INCH,
+    heightIn: 150 / MM_PER_INCH,
+  },
+  {
+    id: "receipt58",
+    label: "58 x 100 mm",
+    use: "Small receipt",
+    examples:
+      '58 mm (2¼") receipt rolls: portable, card-terminal and pocket printers. Any length: Custom size…',
+    shape: "rect",
+    widthIn: 58 / MM_PER_INCH,
+    heightIn: 100 / MM_PER_INCH,
+  },
 ];
+
+/**
+ * Receipt rolls and how much of each the printhead reaches. An 80 mm printer
+ * prints 72 mm (576 dots at 203 DPI) and a 58 mm one 48 mm (384 dots), centred,
+ * so a band down each side never prints. Matched on the stock's width (across
+ * the printhead), so a receipt given another length under Custom size keeps
+ * its margins.
+ */
+export const RECEIPT_ROLLS: readonly { widthMm: number; printableMm: number }[] = [
+  { widthMm: 80, printableMm: 72 },
+  { widthMm: 58, printableMm: 48 },
+];
+
+/**
+ * Width of the band down each side of a receipt that never prints, in inches;
+ * 0 for every other stock.
+ */
+export function unprintableSideIn(stock: StockSize): number {
+  if (stock.shape !== "rect") return 0;
+  const widthMm = stock.widthIn * MM_PER_INCH;
+  const roll = RECEIPT_ROLLS.find((r) => Math.abs(r.widthMm - widthMm) < 0.5);
+  return roll ? (roll.widthMm - roll.printableMm) / 2 / MM_PER_INCH : 0;
+}
 
 export function isLabelSizeId(value: unknown): value is LabelSizeId {
   return LABEL_SIZES.some((s) => s.id === value);
@@ -189,6 +241,14 @@ export interface LabelGeometry {
   shape: LabelShape;
   /** Die-cut corner radius in device pixels; 0 for square corners and round stock. */
   cornerRadiusPx: number;
+  /**
+   * Bands along the left and right (X) or top and bottom (Y) edges, in device
+   * pixels, that the printer never reaches: a receipt printhead is narrower
+   * than its paper. Both 0 for label stock. Which pair is set follows the
+   * orientation, as the printhead runs across the stock's width.
+   */
+  unprintableXPx: number;
+  unprintableYPx: number;
 }
 
 function stockOf(size: LabelSizeId | StockSize): StockSize {
@@ -219,6 +279,7 @@ export function resolveGeometry(
   const widthPx = inToPx(widthIn, dpi);
   const heightPx = inToPx(heightIn, dpi);
   const radiusIn = stock.shape === "rect" ? (stock.cornerRadiusIn ?? 0) : 0;
+  const sidePx = inToPx(unprintableSideIn(stock), dpi);
   return {
     widthIn,
     heightIn,
@@ -227,7 +288,19 @@ export function resolveGeometry(
     dpi,
     shape: stock.shape,
     cornerRadiusPx: Math.min(inToPx(radiusIn, dpi), Math.floor(Math.min(widthPx, heightPx) / 2)),
+    unprintableXPx: swap ? 0 : sidePx,
+    unprintableYPx: swap ? sidePx : 0,
   };
+}
+
+/** True when part of the stock's rectangle never prints: a die-cut, or a receipt's side bands. */
+export function hasUnprintableArea(geometry: LabelGeometry): boolean {
+  return (
+    geometry.shape === "round" ||
+    geometry.cornerRadiusPx > 0 ||
+    geometry.unprintableXPx > 0 ||
+    geometry.unprintableYPx > 0
+  );
 }
 
 /** Geometry of the label a document is for, at its orientation and DPI. */
@@ -242,8 +315,6 @@ export function documentGeometry(
  * Names.
  * ---------------------------------------------------------------------------
  */
-
-const MM_PER_INCH = 25.4;
 
 /** Whole hundredths of an inch, as stock is sold in inches. */
 function isInchy(inches: number): boolean {

@@ -20,7 +20,7 @@ import {
   type Element,
   type LabelDocument,
 } from "../core/document.ts";
-import { documentGeometry } from "../core/label.ts";
+import { documentGeometry, hasUnprintableArea } from "../core/label.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { shapeAt } from "../editor/placement.ts";
@@ -183,8 +183,19 @@ export function LabelCanvas({
 }: Props) {
   const coarse = useCoarsePointer();
   const geometry = documentGeometry(doc);
-  /** The label is not its whole bounding box: round, or with rounded corners. */
-  const diecut = geometry.shape === "round" || geometry.cornerRadiusPx > 0;
+  /**
+   * Not all of the bounding box prints: round, rounded corners, or a receipt
+   * whose printhead stops short of the paper's edges.
+   */
+  const diecut = hasUnprintableArea(geometry);
+  /** A receipt's printable band: the paper less the side bands. */
+  const band = {
+    x: geometry.unprintableXPx,
+    y: geometry.unprintableYPx,
+    width: geometry.widthPx - 2 * geometry.unprintableXPx,
+    height: geometry.heightPx - 2 * geometry.unprintableYPx,
+  };
+  const receiptBands = band.x > 0 || band.y > 0;
   const transformerRef = useRef<Konva.Transformer>(null);
   const layerRef = useRef<Konva.Layer>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -805,6 +816,7 @@ export function LabelCanvas({
               listening={false}
             />
           )}
+          {receiptBands && <Rect {...band} fill="#ffffff" listening={false} />}
           {geometry.shape === "round" && (
             <Ellipse
               x={geometry.widthPx / 2}
@@ -837,15 +849,21 @@ export function LabelCanvas({
                     );
                     ctx.closePath();
                   }
-                : diecut
-                  ? (ctx) =>
-                      roundedLabelPath(
-                        ctx,
-                        geometry.widthPx,
-                        geometry.heightPx,
-                        geometry.cornerRadiusPx,
-                      )
-                  : undefined
+                : receiptBands
+                  ? (ctx) => {
+                      ctx.beginPath();
+                      ctx.rect(band.x, band.y, band.width, band.height);
+                      ctx.closePath();
+                    }
+                  : diecut
+                    ? (ctx) =>
+                        roundedLabelPath(
+                          ctx,
+                          geometry.widthPx,
+                          geometry.heightPx,
+                          geometry.cornerRadiusPx,
+                        )
+                    : undefined
             }
           >
             {doc.elements.map((element) => (
