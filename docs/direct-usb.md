@@ -48,14 +48,20 @@ Zebra desktop and industrial printers, and the many others that offer ZPL
 emulation (often a setting on the printer). The label goes as one bitmap
 (`^GFA`), so fonts and barcodes print exactly as previewed. Settings: darkness
 0–30 (`~SD`), speed in inches per second (`^PR`), direction (`^PO`), and
-offsets (`^LS`, `^LT`; the vertical one is limited to ±120 dots). The label gap
-is not set here: the printer's own media calibration handles it.
+offsets. The label gap is not set here: the printer's own media calibration
+handles it.
+
+The offsets are applied to the bitmap itself rather than through label shift
+and label top (`^LS`, `^LT`, which are sent as 0). A field cannot start left of
+or above the label's origin, so those commands could only ever move a full-size
+bitmap right or down; `^LT` stops at ±120 dots; and Zebra's `^PO` page says
+`^LS` and `^LT` are "affected differently" by `^POI` without saying how.
 
 **Not yet tested on a Zebra.** The output has been rendered through the
 [Labelary](https://labelary.com/) ZPL viewer and matches the app's raster dot
-for dot, including Flipped and the offsets; `bun scripts/labelary-zpl-check.ts`
-repeats the check. If you print with it, please open an issue saying how it
-went.
+for dot, including Flipped, the offsets in every direction, and both
+together; `bun scripts/labelary-zpl-check.ts` repeats the check. If you print
+with it, please open an issue saying how it went.
 
 ### ESC/POS
 
@@ -217,6 +223,16 @@ Only the ones your printer's language supports are shown:
 
 They are stored per printer in this browser, not per label, because they
 describe your hardware.
+
+**Offsets and Flipped together.** The offset is in the label's own frame, as
+you read the printed label: +X moves the content right and +Y moves it down,
+Normal or Flipped. Under the printhead that is the opposite direction once
+Flipped, because the whole label is turned after the offset is applied. This
+is how TSPL works (its reference point turns with `DIRECTION`, per TSC's
+programming manual), and how Zebra describes `^POI` ("inverts the x,y
+coordinates; all image placement is relative to these inverted coordinates");
+the Labelary check confirms the ZPL output. It has not been confirmed on a
+Zebra. If you calibrate an offset and then switch direction, check it again.
 
 ## If it fails to connect
 

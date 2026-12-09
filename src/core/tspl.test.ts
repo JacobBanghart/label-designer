@@ -72,6 +72,19 @@ describe("encodeTspl", () => {
     expect(text).toContain("REFERENCE -13,4\n");
   });
 
+  it("sends the same REFERENCE when flipped: the origin turns with DIRECTION", () => {
+    // TSPL's reference point turns with the print direction, so the offset is
+    // in the label's own frame either way. The ZPL encoder matches this.
+    const settings = {
+      ...DEFAULT_TSPL_SETTINGS,
+      offsetXDots: -13,
+      offsetYDots: 4,
+      direction: 1 as const,
+    };
+    const text = asText(encodeTspl(label2x1(), settings));
+    expect(text).toContain("REFERENCE -13,4\nDIRECTION 1,0\n");
+  });
+
   it("clamps density and speed to the ranges the printer accepts", () => {
     const text = asText(
       encodeTspl(label2x1(), { ...DEFAULT_TSPL_SETTINGS, density: 99, speed: 0 }),

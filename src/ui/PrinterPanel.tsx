@@ -275,7 +275,6 @@ export function DeviceSettings({
           <Offsets
             x={profile.zpl.offsetXDots}
             y={profile.zpl.offsetYDots}
-            maxY={120}
             onChange={(x, y) => zpl({ offsetXDots: x, offsetYDots: y })}
           />
           <p className="hint">
@@ -442,12 +441,10 @@ function Direction({
 function Offsets({
   x,
   y,
-  maxY = 200,
   onChange,
 }: {
   x: number;
   y: number;
-  maxY?: number;
   onChange: (x: number, y: number) => void;
 }) {
   return (
@@ -462,8 +459,8 @@ function Offsets({
         />
         <NumberField
           label="Offset Y (dots)"
-          min={-maxY}
-          max={maxY}
+          min={-200}
+          max={200}
           value={y}
           onChange={(v) => onChange(x, v)}
         />

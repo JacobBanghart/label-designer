@@ -251,16 +251,25 @@ async function renderedLabel(): Promise<MonoRaster> {
   return rasterizeDocument(doc, { createCanvas: nodeCanvas });
 }
 
-/** What the printer should produce for a setting: the raster moved or turned. */
+/**
+ * What the printer should produce for a setting: the raster moved, then
+ * turned. The offset is in the label's own frame, so it is applied before the
+ * 180-degree turn: with Flipped, +X still moves the content towards the
+ * label's right as it reads, which is the opposite way across the printhead.
+ * That is how ^LS/^LT combine with ^POI (Zebra: "^POI inverts the x,y
+ * coordinates. All image placement is relative to these inverted
+ * coordinates"), and how TSPL's REFERENCE combines with DIRECTION 1. See
+ * docs/direct-usb.md.
+ */
 function transformed(raster: MonoRaster, settings: ZplSettings): (x: number, y: number) => boolean {
   return (x, y) => {
-    let sx = x - settings.offsetXDots;
-    let sy = y - settings.offsetYDots;
+    let sx = x;
+    let sy = y;
     if (settings.inverted) {
       sx = raster.widthPx - 1 - sx;
       sy = raster.heightPx - 1 - sy;
     }
-    return getPixel(raster, sx, sy);
+    return getPixel(raster, sx - settings.offsetXDots, sy - settings.offsetYDots);
   };
 }
 
@@ -350,9 +359,24 @@ const cases: Case[] = [
     settings: { ...DEFAULT_ZPL_SETTINGS, inverted: true },
   },
   {
-    name: "2x1 pattern, offset +13,+8 (^LS/^LT)",
+    name: "2x1 pattern, offset +13,+8",
     raster: pattern,
     settings: { ...DEFAULT_ZPL_SETTINGS, offsetXDots: 13, offsetYDots: 8 },
+  },
+  {
+    name: "2x1 pattern, offset -9,-5",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, offsetXDots: -9, offsetYDots: -5 },
+  },
+  {
+    name: "2x1 pattern, Flipped and offset +13,+8",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, inverted: true, offsetXDots: 13, offsetYDots: 8 },
+  },
+  {
+    name: "2x1 pattern, Flipped and offset -9,-5",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, inverted: true, offsetXDots: -9, offsetYDots: -5 },
   },
   { name: "2x1 pattern, text queue", raster: pattern, settings: DEFAULT_ZPL_SETTINGS, text: true },
   {
@@ -371,6 +395,12 @@ const cases: Case[] = [
     name: "2x1 pattern, text queue, offset +13,+8",
     raster: pattern,
     settings: { ...DEFAULT_ZPL_SETTINGS, offsetXDots: 13, offsetYDots: 8 },
+    text: true,
+  },
+  {
+    name: "2x1 pattern, text queue, Flipped and offset +13,+8",
+    raster: pattern,
+    settings: { ...DEFAULT_ZPL_SETTINGS, inverted: true, offsetXDots: 13, offsetYDots: 8 },
     text: true,
   },
 ];

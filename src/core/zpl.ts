@@ -18,9 +18,21 @@
  * encoding that needs no dependency. Z64 (base64 of deflate) compresses harder
  * but needs zlib, and the browser's CompressionStream is async, which would
  * make this encoder the only async one.
+ *
+ * THE REGISTRATION OFFSET IS IN THE BITMAP, not in ^LS/^LT. Those shift the
+ * field positions, and a field cannot start left of or above the label's
+ * origin: Zebra's ^LS page says to set it to 0 when the print position would
+ * fall below 0, and Labelary clamps such a field to 0, so our ^FO0,0 graphic
+ * ignored every left or up offset. ^LT is also limited to +/-120 dots, and
+ * the ^PO page warns that ^LS and ^LT are "affected differently" by ^POI
+ * without saying how. Moving the content inside the bitmap ourselves avoids
+ * all three. The offset is in the label's own frame, applied before ^POI
+ * turns the label: with Flipped, +X still moves the content to the right as
+ * the label reads, the same as TSPL's REFERENCE, whose origin turns with
+ * DIRECTION. See docs/direct-usb.md.
  */
 
-import { bytesPerRow, type MonoRaster } from "./raster.ts";
+import { bytesPerRow, createMonoRaster, getPixel, setPixel, type MonoRaster } from "./raster.ts";
 
 export interface ZplSettings {
   /** Burn darkness, 0-30, sent as ~SD. Zebra's printers ship near the middle. */
@@ -30,8 +42,9 @@ export interface ZplSettings {
   /** Rotate the whole label 180 degrees (^POI), for stock that feeds upside down. */
   inverted: boolean;
   /**
-   * Registration offset in dots: X via label shift (^LS), Y via label top
-   * (^LT, which printers limit to +/-120 dots).
+   * Registration offset in dots, in the label's own frame: +X right, +Y down,
+   * as the label reads, Flipped or not. Moved inside the bitmap (see above);
+   * content pushed past an edge is cut off there, as a printer would.
    */
   offsetXDots: number;
   offsetYDots: number;
@@ -112,7 +125,8 @@ export function zplCompressedHex(raster: MonoRaster): string {
  * Plain ASCII throughout, but returned as bytes to match the other encoders
  * and the transport.
  */
-export function encodeZpl(raster: MonoRaster, settings: ZplSettings): Uint8Array {
+export function encodeZpl(label: MonoRaster, settings: ZplSettings): Uint8Array {
+  const raster = offsetRaster(label, settings);
   const rowBytes = bytesPerRow(raster.widthPx);
   const total = rowBytes * raster.heightPx;
   const graphic = `^FO0,0^GFA,${total},${total},${rowBytes},${zplCompressedHex(raster)}^FS\n`;
@@ -132,9 +146,11 @@ function zplHeader(raster: MonoRaster, settings: ZplSettings): string {
     `^PW${raster.widthPx}\n` +
     `^LL${raster.heightPx}\n` +
     `^LH0,0\n` +
-    // ^LS shifts every field left by its value, so a rightward offset is negative.
-    `^LS${-Math.round(settings.offsetXDots)}\n` +
-    `^LT${clamp(settings.offsetYDots, -120, 120)}\n` +
+    // Zero: the offset is in the bitmap. Sent because the printer keeps both
+    // from earlier formats (^LS until power-off, ^LT can be saved), and a
+    // leftover shift would move the label on top of ours.
+    `^LS0\n` +
+    `^LT0\n` +
     `^PO${settings.inverted ? "I" : "N"}\n` +
     `^PR${clamp(settings.speedIps, 1, 14)}\n`
   );
@@ -174,10 +190,11 @@ export const DEFAULT_ZPL_TEXT_OPTIONS: ZplTextOptions = { bandRows: 32, lineChar
  *   feed would corrupt it.
  */
 export function zplTextBlocks(
-  raster: MonoRaster,
+  label: MonoRaster,
   settings: ZplSettings,
   options: ZplTextOptions = DEFAULT_ZPL_TEXT_OPTIONS,
 ): string[] {
+  const raster = offsetRaster(label, settings);
   const rowBytes = bytesPerRow(raster.widthPx);
   const bandRows = Math.max(1, Math.floor(options.bandRows));
   const lineChars = Math.max(2, Math.floor(options.lineChars / 2) * 2);
@@ -195,6 +212,23 @@ export function zplTextBlocks(
     bands.push(`^FO0,${top}^GFA,${total},${total},${rowBytes},\n${lines.join("\n")}\n^FS\n`);
   }
   return [zplHeader(raster, settings), ...bands, zplFooter(settings)];
+}
+
+/**
+ * The label with its content moved by the registration offset, the same size:
+ * what lands past an edge is cut off, and what it uncovers is white.
+ */
+function offsetRaster(raster: MonoRaster, settings: ZplSettings): MonoRaster {
+  const dx = Math.round(settings.offsetXDots);
+  const dy = Math.round(settings.offsetYDots);
+  if (dx === 0 && dy === 0) return raster;
+  const out = createMonoRaster(raster.widthPx, raster.heightPx, raster.dpi);
+  for (let y = Math.max(0, dy); y < Math.min(raster.heightPx, raster.heightPx + dy); y++) {
+    for (let x = Math.max(0, dx); x < Math.min(raster.widthPx, raster.widthPx + dx); x++) {
+      if (getPixel(raster, x - dx, y - dy)) setPixel(out, x, y, true);
+    }
+  }
+  return out;
 }
 
 function clamp(value: number, min: number, max: number): number {

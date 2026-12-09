@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { goldenRaster, unalignedRaster } from "./fixtures/index.ts";
-import { bytesPerRow, createMonoRaster, setPixel, type MonoRaster } from "./raster.ts";
+import { bytesPerRow, createMonoRaster, getPixel, setPixel, type MonoRaster } from "./raster.ts";
 import { DEFAULT_ZPL_SETTINGS, encodeZpl, zplCompressedHex, zplTextBlocks } from "./zpl.ts";
 import { DPI } from "./units.ts";
 
@@ -125,7 +125,7 @@ describe("encodeZpl", () => {
     expect(zplCompressedHex(createMonoRaster(812, 1218, DPI)).length).toBe(1218);
   });
 
-  it("carries darkness, speed, inversion and offsets, clamped to what printers accept", () => {
+  it("carries darkness, speed, inversion and copies, clamped to what printers accept", () => {
     const text = asText(
       encodeZpl(createMonoRaster(8, 8, DPI), {
         darkness: 99,
@@ -139,9 +139,41 @@ describe("encodeZpl", () => {
     expect(text).toContain("~SD30\n");
     expect(text).toContain("^PR1\n");
     expect(text).toContain("^POI\n");
-    expect(text).toContain("^LS-13\n");
-    expect(text).toContain("^LT-120\n");
     expect(text).toContain("^PQ3\n");
+    // The offset is in the bitmap; label shift and top are reset, not used.
+    expect(text).toContain("^LS0\n^LT0\n");
+  });
+
+  it("moves the content inside the bitmap by the offset, in every direction", () => {
+    const raster = labelish(406, 203);
+    for (const [dx, dy] of [
+      [13, 8],
+      [-9, -5],
+      [3, -150],
+      [-200, 40],
+    ] as const) {
+      const settings = { ...DEFAULT_ZPL_SETTINGS, offsetXDots: dx, offsetYDots: dy };
+      const decoded = decodeGraphic(asText(encodeZpl(raster, settings)));
+      expect(decoded.widthPx).toBe(406);
+      expect(decoded.heightPx).toBe(203);
+      for (let y = 0; y < 203; y++) {
+        for (let x = 0; x < 406; x++) {
+          if (getPixel(decoded, x, y) !== getPixel(raster, x - dx, y - dy)) {
+            throw new Error(`offset ${dx},${dy}: pixel ${x},${y} differs`);
+          }
+        }
+      }
+    }
+  });
+
+  it("offsets in the label's own frame: Flipped sends the same moved bitmap for ^POI to turn", () => {
+    // So +X moves the content right as the label reads in both directions,
+    // as TSPL's REFERENCE does with DIRECTION 1.
+    const raster = labelish(406, 203);
+    const offset = { ...DEFAULT_ZPL_SETTINGS, offsetXDots: 13, offsetYDots: -8 };
+    const normal = asText(encodeZpl(raster, offset));
+    const flipped = asText(encodeZpl(raster, { ...offset, inverted: true }));
+    expect(flipped).toBe(normal.replace("^PON\n", "^POI\n"));
   });
 
   it("pads single-digit darkness to the two digits ~SD expects", () => {

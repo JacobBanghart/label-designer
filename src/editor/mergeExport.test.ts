@@ -93,7 +93,8 @@ describe("renderMergeRun", () => {
     expect(text.match(/\^GFA,/g)).toHaveLength(3);
     expect(text).toContain("~SD22");
     expect(text).toContain("^PR3");
-    expect(text).toContain("^LS-8");
+    // The offset is moved into each bitmap; the encodeZpl comparison above covers it.
+    expect(text.match(/\^LS0\n/g)).toHaveLength(3);
     // Each record is its own format, so each carries the copies count.
     expect(text.match(/\^PQ\d+/g)).toEqual(["^PQ5", "^PQ5", "^PQ5"]);
   });
