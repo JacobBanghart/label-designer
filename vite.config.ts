@@ -83,15 +83,32 @@ function siteOrigin(): string {
   return url.origin;
 }
 
-/** Search-engine extras for the landing page: see siteOrigin(). */
+/**
+ * SITE_NOINDEX=1 keeps a copy out of search results: every page gets a robots
+ * noindex tag and robots.txt lists no sitemap. The staging site sets it so it
+ * never competes with the real one. Crawling stays allowed on purpose: a
+ * crawler has to fetch a page to see its noindex tag.
+ */
+function siteNoindex(): boolean {
+  const raw = process.env.SITE_NOINDEX?.trim() ?? "";
+  if (raw === "" || raw === "0") return false;
+  if (raw === "1") return true;
+  throw new Error(`SITE_NOINDEX must be 1 or 0, got ${raw}`);
+}
+
+/** Search-engine extras for the landing page: see siteOrigin() and siteNoindex(). */
 function seoPlugin(): Plugin {
   const origin = siteOrigin();
+  const noindex = siteNoindex();
   return {
     name: "label-designer:seo",
     apply: "build",
     transformIndexHtml: {
       order: "post",
       handler(html, ctx) {
+        if (noindex && !/<meta name="robots"/.test(html)) {
+          html = html.replace("</head>", '  <meta name="robots" content="noindex" />\n  </head>');
+        }
         if (ctx.path !== "/index.html" || origin === "") return html;
         return {
           html: html.replace(
@@ -106,13 +123,13 @@ function seoPlugin(): Plugin {
       },
     },
     generateBundle() {
-      const sitemapLine = origin === "" ? "" : `\nSitemap: ${origin}/sitemap.xml`;
+      const sitemapLine = origin === "" || noindex ? "" : `\nSitemap: ${origin}/sitemap.xml`;
       this.emitFile({
         type: "asset",
         fileName: "robots.txt",
         source: `User-agent: *\nAllow: /${sitemapLine}\n`,
       });
-      if (origin === "") return;
+      if (origin === "" || noindex) return;
       this.emitFile({
         type: "asset",
         fileName: "sitemap.xml",

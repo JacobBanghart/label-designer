@@ -186,6 +186,8 @@ Set `SITE_ORIGIN` (for example `https://labels.example.com`) when you build
 for a known address: the landing page then gets its canonical link and
 absolute share-preview URLs, and the build writes a `sitemap.xml`. Without it
 those are left out, which is right for an image anyone can serve anywhere.
+Set `SITE_NOINDEX=1` for a test or staging copy: every page gets a robots
+`noindex` tag and no sitemap is written, so it stays out of search results.
 
 A browser that already has saved labels skips the landing page and goes
 straight to `/app` (`public/skip-to-app.js`), unless it came from a link on
