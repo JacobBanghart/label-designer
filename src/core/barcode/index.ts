@@ -74,6 +74,27 @@ export function isSquareSymbology(symbology: Symbology): boolean {
 }
 
 /**
+ * GS1's minimum X-dimension (narrowest bar) for GS1-128 and ITF-14, the
+ * logistics symbols, in millimetres: 0.495 mm (0.0195 in). That is the
+ * minimum in the GS1 General Specifications' symbol specification tables
+ * (section 5.12.3) for trade items scanned in general distribution and for
+ * logistic units such as the GS1 logistic label; a smaller X is allowed only
+ * when the item is physically too small for it.
+ */
+export const GS1_LOGISTICS_MIN_X_MM = 0.495;
+
+/**
+ * GS1's minimum narrowest bar in whole printer dots at `dpi` (4 at 203 DPI, 6
+ * at 300), for the symbologies it sets one for on logistics labels; null for
+ * the rest. Here in core because both the editor's default box and the
+ * inspector's density warning need the same figure.
+ */
+export function gs1MinModuleDots(symbology: Symbology, dpi: number): number | null {
+  if (symbology !== "gs1_128" && symbology !== "itf14") return null;
+  return Math.ceil((GS1_LOGISTICS_MIN_X_MM / 25.4) * dpi - 1e-9);
+}
+
+/**
  * Quiet zone in modules. Not decoration -- a scanner uses it to find the edge
  * of the symbol, and a barcode butted against artwork frequently will not read.
  * Data Matrix needs one module; two survive a neighbour's dot gain.

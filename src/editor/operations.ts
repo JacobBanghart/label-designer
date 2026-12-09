@@ -16,7 +16,7 @@ import {
   type TextElement,
 } from "../core/document.ts";
 
-import { isSquareSymbology, type Symbology } from "../core/barcode/index.ts";
+import { gs1MinModuleDots, isSquareSymbology, type Symbology } from "../core/barcode/index.ts";
 import {
   chooseStock,
   documentGeometry,
@@ -27,7 +27,7 @@ import {
   type Orientation,
   type SizeChoice,
 } from "../core/label.ts";
-import { fitBarcodeBox } from "./barcodeFit.ts";
+import { barcodeModuleSize, fitBarcodeBox } from "./barcodeFit.ts";
 import { LINE_HEIGHT } from "../core/textLayout.ts";
 import { DPI } from "../core/units.ts";
 
@@ -193,8 +193,7 @@ export function createBarcodeElement(
   const x = Math.round((geometry.widthPx - widthPx) / 2);
   const y = Math.round((geometry.heightPx - heightPx) / 2);
 
-  // Then shrunk to the bars it actually draws, about the same centre.
-  return fitBarcodeBox({
+  const el: BarcodeElement = {
     id: nextId("barcode"),
     kind: "barcode",
     x,
@@ -206,7 +205,21 @@ export function createBarcodeElement(
     value: SAMPLE_VALUES[symbology] ?? "BIN-001",
     ecc: "M",
     showText: true,
-  });
+  };
+
+  // GS1-128 and ITF-14 go on logistics labels, where GS1 sets a minimum bar
+  // width that 80% of a 4" label falls short of (a GS1-128 drew 2-dot, 0.25 mm
+  // bars, and on a 2x1 none at all). Widened to that minimum when the label
+  // has room across, else as wide as fits; never narrower than the default.
+  const gs1Min = gs1MinModuleDots(symbology, doc.dpi);
+  const module = barcodeModuleSize(el);
+  if (gs1Min !== null && (module === null || module < gs1Min)) {
+    const widened = fitBarcodeBox(el, gs1Min, geometry);
+    if (barcodeModuleSize(widened) !== null && widened.widthPx <= acrossPx) return widened;
+  }
+
+  // Then shrunk to the bars it actually draws, about the same centre.
+  return fitBarcodeBox(el);
 }
 
 /**

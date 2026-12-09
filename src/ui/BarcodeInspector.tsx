@@ -12,6 +12,8 @@
  */
 
 import {
+  GS1_LOGISTICS_MIN_X_MM,
+  gs1MinModuleDots,
   isSquareSymbology,
   isTwoDimensional,
   layoutBarcode,
@@ -143,8 +145,19 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
       )}
 
       {result.ok ? (
-        <p className={result.layout.moduleSizePx < 2 ? "warning" : "hint"}>
-          {densityHint(result.layout.moduleSizePx, isSquareSymbology(element.symbology), dpi)}
+        <p
+          className={
+            densityWarns(result.layout.moduleSizePx, gs1MinModuleDots(element.symbology, dpi))
+              ? "warning"
+              : "hint"
+          }
+        >
+          {densityHint(
+            result.layout.moduleSizePx,
+            isSquareSymbology(element.symbology),
+            dpi,
+            gs1MinModuleDots(element.symbology, dpi),
+          )}
         </p>
       ) : (
         <p className="warning">Will not print: {result.error}</p>
@@ -200,15 +213,33 @@ const VALUE_HINTS: Partial<Record<Symbology, string>> = {
 
 /**
  * How scannable the code is, in words. "2 px per module" meant nothing to
- * anyone who does not already know what a module is.
+ * anyone who does not already know what a module is. `gs1MinDots` is GS1's
+ * minimum bar width for a logistics symbol (GS1-128, ITF-14), when it has one.
  */
-export function densityHint(moduleSizePx: number, square: boolean, dpi: number): string {
+export function densityHint(
+  moduleSizePx: number,
+  square: boolean,
+  dpi: number,
+  gs1MinDots: number | null = null,
+): string {
   const unit = square ? "square" : "bar";
   // Dots alone mean different widths at 203 and 300 DPI; the millimetres are
   // what a scanner sees.
   const mm = Number(((moduleSizePx / dpi) * 25.4).toFixed(2));
   const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"} (${mm} mm)`;
-  return moduleSizePx < 2
-    ? `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`
-    : `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
+  if (moduleSizePx < 2) {
+    return `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`;
+  }
+  if (gs1MinDots !== null && moduleSizePx < gs1MinDots) {
+    return (
+      `Below GS1's minimum for logistics labels: the thinnest bar is ${dots} wide; ` +
+      `GS1 asks for at least ${GS1_LOGISTICS_MIN_X_MM} mm (${gs1MinDots} dots at ${dpi} DPI). Make it wider.`
+    );
+  }
+  return `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
+}
+
+/** Whether densityHint's message is a warning rather than a plain hint. */
+export function densityWarns(moduleSizePx: number, gs1MinDots: number | null = null): boolean {
+  return moduleSizePx < 2 || (gs1MinDots !== null && moduleSizePx < gs1MinDots);
 }

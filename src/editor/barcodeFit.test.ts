@@ -24,6 +24,41 @@ describe("barcode box", () => {
     }
   });
 
+  it("starts GS1-128 and ITF-14 at GS1's minimum bar width where the label has room", () => {
+    // 0.495 mm is 4 dots at 203 DPI and 6 at 300.
+    const cases = [
+      { sizeId: "4x6", orientation: "landscape", dpi: 203, symbology: "gs1_128", module: 4 },
+      { sizeId: "4x6", orientation: "landscape", dpi: 300, symbology: "gs1_128", module: 6 },
+      { sizeId: "4x6", orientation: "portrait", dpi: 203, symbology: "itf14", module: 4 },
+      { sizeId: "4x6", orientation: "portrait", dpi: 300, symbology: "itf14", module: 6 },
+    ] as const;
+    for (const { sizeId, orientation, dpi, symbology, module } of cases) {
+      const doc = { ...createDocument(sizeId, orientation), dpi };
+      const el = createBarcodeElement(doc, symbology);
+      const name = `${sizeId} ${orientation} ${dpi} ${symbology}`;
+      expect(barcodeModuleSize(el), name).toBe(module);
+      expect(slack(el), name).toBe(0);
+      const geometry = documentGeometry(doc);
+      expect(el.x, name).toBeGreaterThanOrEqual(0);
+      expect(el.x + el.widthPx, name).toBeLessThanOrEqual(geometry.widthPx);
+    }
+  });
+
+  it("makes a GS1-128 as wide as fits when the label is too narrow for GS1's minimum", () => {
+    // The sample GS1-128 is 242 modules: 4-dot bars need 968 dots, and a 4" label has 812.
+    const doc = createDocument("4x6", "portrait");
+    const el = createBarcodeElement(doc, "gs1_128");
+    expect(barcodeModuleSize(el)).toBe(3);
+    expect(el.widthPx).toBeLessThanOrEqual(documentGeometry(doc).widthPx);
+    // On a 2x1 the default 80% box was too narrow to draw it at all; it now
+    // draws at the one dot that fits, inside the label.
+    const doc2x1 = createDocument("2x1");
+    const small = createBarcodeElement(doc2x1, "gs1_128");
+    expect(barcodeModuleSize(small)).toBe(1);
+    expect(slack(small)).toBe(0);
+    expect(small.x + small.widthPx).toBeLessThanOrEqual(documentGeometry(doc2x1).widthPx);
+  });
+
   it("starts inside a receipt's printable band", () => {
     const doc = createDocument("receipt80");
     const geometry = documentGeometry(doc);
