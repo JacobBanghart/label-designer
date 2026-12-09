@@ -72,7 +72,7 @@ describe("container headers match the hosted copy's", () => {
 
   it("never caches /hosting.json, and never answers it with the app page", () => {
     const block = blocks.get("= /hosting.json");
-    expect(block?.headers.get("cache-control")).toBe("no-cache");
+    expect(block?.headers.get("cache-control")).toBe("no-store");
     expect(block?.body).toMatch(/try_files \/hosting\.json =404;/);
     expect(block?.body).toMatch(/default_type application\/json;/);
   });
