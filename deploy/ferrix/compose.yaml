@@ -1,0 +1,28 @@
+# The hosted copy on Ferrix (https://ferrix.systems), which sponsors its
+# hosting. Ferrix deploys this file as a Docker Stack: it clones the
+# repository, builds the image from this commit's Dockerfile and serves the
+# `web` service's port 8080 behind HTTPS on the stack's domain. Ferrix writes
+# its own override for the published ports, so none are declared here.
+#
+# Built from source rather than pulled from GHCR on purpose: a push to main
+# starts a Ferrix deploy within seconds, long before CI has published the new
+# image, so a pulled `latest` would always be one version behind.
+#
+# Self-hosting? Use ../docker-compose.yml instead.
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    environment:
+      # Writes /hosting.json ({"sponsor":"ferrix"}), which shows "Hosting
+      # sponsored by Ferrix" in the app. Leave unset anywhere else.
+      HOSTING_SPONSOR: ferrix
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

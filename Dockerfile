@@ -38,9 +38,17 @@ RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers
 # nginx-unprivileged runs the master process as a non-root user (uid 101)
 # and listens on 8080 instead of 80, so no capabilities/setuid tricks are
 # needed to serve on an unprivileged port.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+#
+# Runs unchanged with a read-only root filesystem as long as /tmp is writable
+# (a tmpfs): nginx keeps its pid and temp files there, and so does the
+# hosting sponsor file below.
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+COPY deploy/security-headers.conf /etc/nginx/security-headers.conf
+# HOSTING_SPONSOR=<id> makes this write /hosting.json at start-up; unset, the
+# file is absent. Run by the image's entrypoint, like its own scripts.
+COPY --chmod=0755 deploy/docker-entrypoint.d/40-hosting-sponsor.sh /docker-entrypoint.d/
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

@@ -1,16 +1,27 @@
-# Simple self-hosting path for No BS Labels.
+# Simple self-hosting path for No BS Labels: `docker compose up -d`, then open
+# http://localhost:8080.
 #
-# No volumes and no environment variables are needed: the app is fully
-# client-side (canvas editor, no backend, no database). Everything a label
-# designer creates lives in the *browser's* storage on whatever machine
-# opens the page -- there is no server-side state for this container to
-# persist. Just publish the port and go.
+# No volumes and no settings are needed: the app is fully client-side (canvas
+# editor, no backend, no database). Everything a label designer creates lives
+# in the *browser's* storage on whatever machine opens the page -- there is no
+# server-side state for this container to persist.
 services:
   label-designer:
-    build:
-      context: ..
-      dockerfile: Dockerfile
-    # Or, once published: image: ghcr.io/<you>/label-designer:latest
+    # Published from main (latest), every commit (sha-<commit>) and every
+    # release tag (e.g. 1.2.3). To build from this checkout instead, replace
+    # `image:` with:
+    #   build:
+    #     context: ..
+    image: ghcr.io/jacobbanghart/label-designer:latest
     ports:
       - "8080:8080"
     restart: unless-stopped
+    # Optional hardening; the image runs as a non-root user and works with all
+    # of it. nginx needs a writable /tmp, nothing else.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
