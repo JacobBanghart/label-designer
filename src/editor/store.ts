@@ -8,7 +8,12 @@
 import { useEffect, useMemo, useReducer } from "react";
 
 import type { Element, LabelDocument } from "../core/document.ts";
-import type { CustomLabelSize, LabelSizeId, Orientation } from "../core/label.ts";
+import {
+  documentGeometry,
+  type CustomLabelSize,
+  type LabelSizeId,
+  type Orientation,
+} from "../core/label.ts";
 import {
   amend,
   canRedo,
@@ -35,6 +40,7 @@ import {
   updateElement,
   type ShapeKind,
 } from "./operations.ts";
+import { refitAfterContentChange } from "./barcodeFit.ts";
 import { bringOntoLabel, placeNew } from "./placement.ts";
 import {
   alignElements,
@@ -159,7 +165,7 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     }
 
     case "update": {
-      const next = updateElement(doc, action.id, action.patch);
+      const next = refitBarcode(doc, updateElement(doc, action.id, action.patch), action);
       // A transient update opens an undo step if none is open, and amends it
       // otherwise, so a drag collapses into a single entry (see beginGesture).
       return {
@@ -450,5 +456,32 @@ export function useEditor(initial?: LabelDocument) {
     dispatch,
     canUndo: canUndo(state.history),
     canRedo: canRedo(state.history),
+  };
+}
+
+/** Fields of a barcode that change what it encodes, and so how long it is. */
+const BARCODE_CONTENT = ["value", "symbology", "ecc"] as const;
+
+/**
+ * A barcode whose content changed keeps its box equal to the symbol (see
+ * barcodeFit.ts). Not when the same update sets the box itself: that size is
+ * the one asked for.
+ */
+function refitBarcode(
+  before: LabelDocument,
+  after: LabelDocument,
+  action: { id: string; patch: Partial<Element> },
+): LabelDocument {
+  const patch = action.patch as Record<string, unknown>;
+  if (!BARCODE_CONTENT.some((key) => key in patch)) return after;
+  if ("widthPx" in patch || "heightPx" in patch) return after;
+  const old = before.elements.find((el) => el.id === action.id);
+  const changed = after.elements.find((el) => el.id === action.id);
+  if (old?.kind !== "barcode" || changed?.kind !== "barcode") return after;
+  const fitted = refitAfterContentChange(old, changed, documentGeometry(after));
+  if (fitted === changed) return after;
+  return {
+    ...after,
+    elements: after.elements.map((el) => (el.id === action.id ? fitted : el)),
   };
 }

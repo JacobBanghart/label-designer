@@ -25,6 +25,7 @@ import {
   type Orientation,
   type SizeChoice,
 } from "../core/label.ts";
+import { fitBarcodeBox } from "./barcodeFit.ts";
 import { LINE_HEIGHT } from "../core/textLayout.ts";
 import { DPI } from "../core/units.ts";
 
@@ -171,14 +172,17 @@ export function createBarcodeElement(
   // Sized from the short side as well as the long one, so a QR code fits on a
   // wide 2x1 and a linear barcode is tall enough to scan on any stock.
   const short = Math.min(geometry.widthPx, geometry.heightPx);
-  const widthPx = square ? Math.round(short * 0.45) : Math.round(geometry.widthPx * 0.8);
+  // Across the printable width: a receipt's side bands are not label.
+  const acrossPx = geometry.widthPx - 2 * geometry.unprintableXPx;
+  const widthPx = square ? Math.round(short * 0.45) : Math.round(acrossPx * 0.8);
   const heightPx = square
     ? widthPx
     : Math.round(Math.min(geometry.heightPx * 0.3, geometry.widthPx * 0.25));
   const x = Math.round((geometry.widthPx - widthPx) / 2);
   const y = Math.round((geometry.heightPx - heightPx) / 2);
 
-  return {
+  // Then shrunk to the bars it actually draws, about the same centre.
+  return fitBarcodeBox({
     id: nextId("barcode"),
     kind: "barcode",
     x,
@@ -190,7 +194,7 @@ export function createBarcodeElement(
     value: symbology === "ean13" ? "012345678905" : "BIN-001",
     ecc: "M",
     showText: true,
-  };
+  });
 }
 
 /**

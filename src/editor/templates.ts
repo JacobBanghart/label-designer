@@ -8,10 +8,16 @@
  * that opens with an error or a clipping warning would teach the wrong lesson.
  */
 
-import { SCHEMA_VERSION, type Element, type LabelDocument } from "../core/document.ts";
+import {
+  SCHEMA_VERSION,
+  isBarcodeElement,
+  type Element,
+  type LabelDocument,
+} from "../core/document.ts";
 import type { LabelSizeId, Orientation } from "../core/label.ts";
 import { DPI } from "../core/units.ts";
 import { nextId, setDocumentDpi } from "./operations.ts";
+import { fitBarcodeBox } from "./barcodeFit.ts";
 
 export interface LabelTemplate {
   id: string;
@@ -40,7 +46,11 @@ function doc(
     sizeId,
     orientation,
     dpi: DPI,
-    elements: drafts.map((draft) => ({ ...draft, id: nextId(draft.kind) }) as Element),
+    // Barcodes settle on the bars they draw (barcodeFit.ts), as one added by hand does.
+    elements: drafts.map((draft) => {
+      const el = { ...draft, id: nextId(draft.kind) } as Element;
+      return isBarcodeElement(el) ? fitBarcodeBox(el) : el;
+    }),
   };
 }
 

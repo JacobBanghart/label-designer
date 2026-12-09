@@ -21,6 +21,7 @@ import {
   type LabelDocument,
 } from "../core/document.ts";
 import { documentGeometry, hasUnprintableArea } from "../core/label.ts";
+import { fitBarcodeBox } from "../editor/barcodeFit.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { shapeAt } from "../editor/placement.ts";
@@ -1164,21 +1165,24 @@ function ElementNode({
 
         const widthPx = Math.max(10, Math.round(element.widthPx * scaleX));
         const heightPx = Math.max(10, Math.round(element.heightPx * scaleY));
+        const resized = {
+          // node.x()/y() are the centre (see the offset note above), and the
+          // box just changed size, so convert back using the NEW half-extents.
+          x: Math.round(node.x() - widthPx / 2),
+          y: Math.round(node.y() - heightPx / 2),
+          widthPx,
+          heightPx,
+          rotation: Math.round(node.rotation()),
+        };
 
-        dispatch({
-          type: "update",
-          id: element.id,
-          patch: {
-            // node.x()/y() are the centre (see the offset note above), and the
-            // box just changed size, so convert back using the NEW half-extents.
-            x: Math.round(node.x() - widthPx / 2),
-            y: Math.round(node.y() - heightPx / 2),
-            widthPx,
-            heightPx,
-            rotation: Math.round(node.rotation()),
-          },
-          transient: true,
-        });
+        // A barcode's bars come in whole dots, so the box settles on the
+        // bars the new size draws rather than keeping slack around them.
+        const patch = isBarcodeElement(element)
+          ? (({ x, y, widthPx, heightPx, rotation }) => ({ x, y, widthPx, heightPx, rotation }))(
+              fitBarcodeBox({ ...element, ...resized }),
+            )
+          : resized;
+        dispatch({ type: "update", id: element.id, patch, transient: true });
       }}
     >
       {/*
