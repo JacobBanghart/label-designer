@@ -1400,6 +1400,15 @@ export function App() {
                 onDismiss={preflight.dismiss}
               />
             )}
+          </div>
+
+          {/*
+            Notices sit in the canvas's top-right corner, under Print and the
+            USB button that most of them answer. Not over the sidebar: its tabs
+            are what you reach for next ("Printer connected" -> Printer).
+            Warnings about the label itself stay in the dock below it.
+          */}
+          <div className="stage-notices">
             <StatusBar message={status} onDismiss={clearStatus} />
             <StatusBar
               message={

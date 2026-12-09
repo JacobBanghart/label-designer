@@ -13,6 +13,9 @@ export function UpdateNotice({ update }: { update: AppUpdate }) {
     <div className="toast-region" role="status" aria-live="polite">
       {update.ready && (
         <div className="toast update-notice">
+          <span className="status-icon" aria-hidden="true">
+            ↻
+          </span>
           <span className="toast-message">A new version of Label Designer is ready.</span>
           <button type="button" className="toast-action" onClick={update.apply}>
             Reload

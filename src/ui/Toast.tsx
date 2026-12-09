@@ -158,6 +158,9 @@ export function Toast({ toast, dismiss }: Pick<ToastController, "toast" | "dismi
             }
           }}
         >
+          <span className="status-icon" aria-hidden="true">
+            i
+          </span>
           <span className="toast-message">{toast.message}</span>
           {toast.action && (
             <button

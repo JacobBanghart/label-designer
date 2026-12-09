@@ -56,8 +56,8 @@ function useWide(): boolean {
 
 /**
  * Keep the stage area's dock sized to what is in it, through two CSS custom
- * properties the wide layout's padding reads: --dock-notices (the notices'
- * height) and --dock-zoom (the zoom controls' width, which the notices keep
+ * properties the wide layout's padding reads: --dock-notices (the height of
+ * the label warnings docked there; transient notices float top-right instead) and --dock-zoom (the zoom controls' width, which the notices keep
  * clear of). Returns the fit margin for the current layout.
  */
 export function useStageDock(area: RefObject<HTMLElement | null>): { fitMargin: FitMargin } {

@@ -409,6 +409,40 @@ input[type="number"] {
   margin: 0;
 }
 
+/*
+ * Transient notices: the canvas's top-right corner, just under Print and the
+ * USB button, clear of the sidebar's tabs. Absolutely positioned for the same
+ * reason as the dock: they must never change the stage's measured size.
+ */
+.stage-notices {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 6;
+  width: min(340px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+/* Empty live regions take no room; only a region with a notice is spaced. */
+.stage-notices > * + *:not(:empty) {
+  margin-top: 6px;
+}
+
+.stage-notices .status-region {
+  align-items: stretch;
+}
+
+/* A phone: the full width of the stage, under the toolbar. */
+@media (max-width: 720px) {
+  .stage-notices {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+}
+
 /* ---- inline text editing ---- */
 
 .stage-canvas {
@@ -851,35 +885,52 @@ input[type="number"] {
  * -------------------------------------------------------------------------- */
 
 /*
- * The undo notice. The region is placed by its host: the app puts it at the
- * foot of the stage's message column, so it stacks with the other messages
- * there instead of covering them.
+ * The undo notice. The region is placed by its host: the app stacks it with
+ * the status messages in the stage's top-right notice column.
  */
 .toast-region {
   max-width: 100%;
 }
 
-.toast {
+/*
+ * Every notice is the same white card: a coloured left edge and an icon say
+ * what kind it is, so colour is never the only signal. The 1px border keeps a
+ * white card distinct when it lands on the white label.
+ */
+.toast,
+.status-pill {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 8px 8px 14px;
+  padding: 7px 6px 7px 10px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--notice-color);
   border-radius: 8px;
-  background: var(--text);
-  color: #fff;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgb(20 22 26 / 0.14);
   pointer-events: auto;
 }
 
+.toast {
+  --notice-color: var(--muted);
+}
+
+.toast.update-notice {
+  --notice-color: var(--accent);
+}
+
 .toast-message {
+  flex: 1;
   overflow-wrap: anywhere;
 }
 
-/* Contrast on the dark notice: #c7d2fe on #1c1f23 is about 11:1. */
+/* --accent and --muted on white: about 6.3:1 and 5.3:1. */
 .toast .toast-action {
   border-color: transparent;
   background: transparent;
-  color: #c7d2fe;
+  color: var(--accent);
   font-weight: 600;
   flex: none;
 }
@@ -887,18 +938,19 @@ input[type="number"] {
 .toast .toast-close {
   border-color: transparent;
   background: transparent;
-  color: #fff;
+  color: var(--muted);
   padding: 2px 8px;
   flex: none;
 }
 
 .toast button:hover:not(:disabled),
 .toast button:focus-visible {
-  border-color: #9aa1ab;
+  border-color: transparent;
+  background: rgb(0 0 0 / 0.06);
 }
 
 .toast button:focus-visible {
-  outline: 2px solid #c7d2fe;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1057,18 +1109,6 @@ input[type="number"] {
   align-items: center;
 }
 
-.status-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 640px;
-  padding: 5px 6px 5px 10px;
-  border-radius: 8px;
-  border: 1px solid;
-  font-size: 13px;
-  box-shadow: 0 2px 8px rgba(20, 22, 26, 0.08);
-}
-
 .status-icon {
   flex: none;
   display: inline-flex;
@@ -1079,7 +1119,8 @@ input[type="number"] {
   border-radius: 50%;
   font-size: 11px;
   font-weight: 700;
-  /* A disc in the message's own colour, with the glyph knocked out in white. */
+  /* A disc in the notice's colour, with the glyph knocked out in white. */
+  color: var(--notice-color);
   background: currentColor;
   -webkit-text-fill-color: #fff;
 }
@@ -1092,7 +1133,7 @@ input[type="number"] {
   flex: none;
   border: none;
   background: none;
-  color: inherit;
+  color: var(--muted);
   padding: 0 6px;
   font-size: 16px;
   line-height: 1;
@@ -1103,29 +1144,21 @@ input[type="number"] {
   background: rgba(0, 0, 0, 0.06);
 }
 
-/* Each pair is 4.5:1 or better, text on background. */
+/* The card's left edge and icon disc; each is 4.5:1 or better on white. */
 .status-info {
-  background: #eef0ff;
-  border-color: #c9ccf7;
-  color: #3730a3;
+  --notice-color: var(--accent);
 }
 
 .status-success {
-  background: #ecfdf3;
-  border-color: #abefc6;
-  color: #05603a;
+  --notice-color: #067647;
 }
 
 .status-warning {
-  background: #fffaeb;
-  border-color: #fedf89;
-  color: #93370d;
+  --notice-color: #b54708;
 }
 
 .status-error {
-  background: #fef3f2;
-  border-color: #fecdca;
-  color: #b42318;
+  --notice-color: var(--danger);
 }
 
 /* ---- bound (read-only) inspector values ---- */
@@ -2504,7 +2537,7 @@ label.check {
 .toast .toast-secondary {
   border-color: transparent;
   background: transparent;
-  color: #c7d2fe;
+  color: var(--accent);
   text-decoration: underline;
   flex: none;
 }
