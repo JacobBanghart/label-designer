@@ -349,6 +349,10 @@ function Command({ text, copyLabel }: { text: string; copyLabel: string }): Reac
       >
         {copied ? t("print.setup.copied") : t("print.setup.copy")}
       </button>
+      {/* The button keeps its name; this says it worked. */}
+      <span className="visually-hidden" role="status">
+        {copied ? t("print.setup.copied") : ""}
+      </span>
     </div>
   );
 }

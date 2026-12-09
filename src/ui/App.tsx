@@ -1607,32 +1607,36 @@ export function App() {
             floats over.
           */}
           <div className="stage-messages">
-            {clippedIds.length > 0 && (
-              <div className="warning">
-                <span>
-                  {bandOnly
-                    ? t("app.clippedBand", { count: clippedIds.length })
-                    : t("app.clipped", { count: clippedIds.length })}
-                </span>
-                {/*
+            {/* Always mounted, so the warning is announced when it appears: it
+                can arrive from an arrow-key nudge, with nothing else said. */}
+            <div className="status-region" role="status">
+              {clippedIds.length > 0 && (
+                <div className="warning">
+                  <span>
+                    {bandOnly
+                      ? t("app.clippedBand", { count: clippedIds.length })
+                      : t("app.clipped", { count: clippedIds.length })}
+                  </span>
+                  {/*
                   These buttons are the only handles on a strayed element: the
                   canvas is sized to the label, so anything lying fully outside it
                   cannot be clicked at all.
                 */}
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: "selectMany", ids: clippedIds })}
-                >
-                  {t("app.select")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: "clampIntoBounds", ids: clippedIds })}
-                >
-                  {t("app.clipped.moveOnto")}
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: "selectMany", ids: clippedIds })}
+                  >
+                    {t("app.select")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: "clampIntoBounds", ids: clippedIds })}
+                  >
+                    {t("app.clipped.moveOnto")}
+                  </button>
+                </div>
+              )}
+            </div>
             {preflight.warning && (
               <PreflightWarning
                 {...preflight.warning}

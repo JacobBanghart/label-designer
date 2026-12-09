@@ -166,6 +166,11 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
     <div
       ref={ref}
       className={`save-indicator ${state}${flashing ? " flash" : ""}`}
+      onBlur={(event) => {
+        // Tabbing past it closes it: left open, it covered what focus moved on to.
+        const next = event.relatedTarget as Node | null;
+        if (open && next && !event.currentTarget.contains(next)) setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (!open) return;
         // Kept from the editor's shortcuts, which would deselect on Escape.
