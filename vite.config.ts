@@ -1,8 +1,58 @@
-import { defineConfig } from "vite-plus";
+/// <reference types="node" />
+
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+
+import { defineConfig, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 
+/**
+ * A new id for every build: the commit when CI builds, plus the time, so two
+ * builds of one commit still differ. The app and its service worker both carry
+ * it, which is how an open tab tells "a newer version is waiting" from "the
+ * worker has caught up with me" (src/ui/appUpdate.ts).
+ */
+const BUILD_ID = [process.env.GITHUB_SHA?.slice(0, 7) ?? "local", Date.now().toString(36)].join(
+  "-",
+);
+
+/** Every file under `dir`, as paths relative to it with forward slashes. */
+function listFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+}
+
+/**
+ * Writes dist/sw.js from src/serviceWorker/sw.js once the build is on disk,
+ * with this build's id and the list of files to keep for offline use: every
+ * file of the build except the host's headers file and the worker itself.
+ */
+function serviceWorkerPlugin(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "label-designer:service-worker",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const precache = listFiles(outDir)
+        .filter((file) => file !== "_headers" && file !== "sw.js" && !file.endsWith(".txt"))
+        .map((file) => (file === "index.html" ? "/" : `/${file}`))
+        .sort();
+      const template = readFileSync("src/serviceWorker/sw.js", "utf8");
+      const worker = template
+        .replace('"__BUILD_ID__"', JSON.stringify(BUILD_ID))
+        .replace('"__PRECACHE__"', JSON.stringify(JSON.stringify(precache)));
+      writeFileSync(join(outDir, "sw.js"), worker);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorkerPlugin()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   test: {
     environment: "node",
     // Agent worktrees live under .claude/ and contain partial checkouts, whose

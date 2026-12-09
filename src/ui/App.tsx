@@ -70,6 +70,8 @@ import {
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
+import { useAppUpdate } from "./appUpdate.ts";
+import { UpdateNotice } from "./UpdateNotice.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
 import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
@@ -244,6 +246,13 @@ export function App() {
     onEditStart: startEditing,
   });
   const toast = useToast();
+  const appUpdate = useAppUpdate(
+    useCallback(
+      () =>
+        toast.show({ message: "Label Designer is saved on this device and now works offline." }),
+      [toast.show],
+    ),
+  );
   const userTemplates = useUserTemplates(toast.show);
   const confirm = useConfirm();
   /** The open document, for an Undo pressed seconds after the action it undoes. */
@@ -1336,6 +1345,7 @@ export function App() {
               onDismiss={() => setSaveError(null)}
             />
             <Toast toast={toast.toast} dismiss={toast.dismiss} />
+            <UpdateNotice update={appUpdate} />
           </div>
         </main>
 

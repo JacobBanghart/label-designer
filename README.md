@@ -16,7 +16,10 @@ but built around a fixed physical label size from the start, so what you lay
 out is exactly what a thermal printer will produce, at its native
 resolution.
 
-It's pure client-side: no backend, no accounts, no server-side storage.
+It's pure client-side: no backend, no accounts, no server-side storage. After
+the first visit a service worker keeps the app on the device, so it opens
+instantly and works offline; new versions download in the background and an
+open tab offers "Reload" rather than switching by itself.
 Everything you design lives in your browser.
 
 ## Status: MVP
