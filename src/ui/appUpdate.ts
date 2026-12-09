@@ -13,8 +13,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** This build's id, shared with its service worker (vite.config.ts). */
 export const BUILD_ID: string = __BUILD_ID__;
 
-/** How often an open tab asks the server for a new version. */
-export const UPDATE_CHECK_MS = 60 * 60 * 1000;
+/**
+ * How often an open tab asks the server for a new version. Cheap: the browser
+ * fetches sw.js (a few KB) and compares it byte for byte. Hourly was too slow
+ * -- a tab kept in front never fires visibilitychange, so a deploy could go
+ * unnoticed for the better part of an hour.
+ */
+export const UPDATE_CHECK_MS = 5 * 60 * 1000;
+
+/** Focus, coming online and the timer can arrive together; one check covers them. */
+export const MIN_CHECK_GAP_MS = 30 * 1000;
 
 /** The build a waiting worker holds, or null if it does not answer. */
 function workerBuild(worker: ServiceWorker): Promise<string | null> {
@@ -86,14 +94,17 @@ export function useAppUpdate(onFirstInstall?: () => void): AppUpdate {
       else setPending(worker);
     };
 
+    const follow = (installing: ServiceWorker | null) => {
+      installing?.addEventListener("statechange", () => {
+        if (installing.state === "installed") void consider(installing);
+      });
+    };
     const watch = (reg: ServiceWorkerRegistration) => {
       void consider(reg.waiting);
-      reg.addEventListener("updatefound", () => {
-        const installing = reg.installing;
-        installing?.addEventListener("statechange", () => {
-          if (installing.state === "installed") void consider(installing);
-        });
-      });
+      // register() runs its own update check, so a new worker can already be
+      // installing before this listener exists: its updatefound has fired.
+      follow(reg.installing);
+      reg.addEventListener("updatefound", () => follow(reg.installing));
     };
 
     const controllerChanged = async () => {
@@ -115,8 +126,18 @@ export function useAppUpdate(onFirstInstall?: () => void): AppUpdate {
     const onControllerChange = () => void controllerChanged();
     container.addEventListener("controllerchange", onControllerChange);
 
+    let lastCheck = 0;
     const check = () => {
-      if (document.visibilityState === "visible") void registration?.update().catch(() => {});
+      const reg = registration;
+      if (!reg || document.visibilityState !== "visible") return;
+      if (Date.now() - lastCheck < MIN_CHECK_GAP_MS) return;
+      lastCheck = Date.now();
+      // Then look again at whatever is waiting: one found earlier and passed
+      // over (a check while this tab was busy) still deserves the notice.
+      void reg
+        .update()
+        .then(() => consider(reg.waiting))
+        .catch(() => {});
     };
 
     container
@@ -136,10 +157,14 @@ export function useAppUpdate(onFirstInstall?: () => void): AppUpdate {
 
     const interval = setInterval(check, UPDATE_CHECK_MS);
     document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    window.addEventListener("online", check);
     return () => {
       disposed = true;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("online", check);
       container.removeEventListener("controllerchange", onControllerChange);
     };
   }, []);
