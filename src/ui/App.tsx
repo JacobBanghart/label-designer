@@ -10,7 +10,7 @@ import {
 import { documentGeometry, documentSheet, formatDimensions, stockUse } from "../core/label.ts";
 import { getTransport } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
-import { createBlankLike, nextId } from "../editor/operations.ts";
+import { createBlankLike, documentDpi, nextId } from "../editor/operations.ts";
 import { outOfBoundsIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
@@ -210,14 +210,20 @@ export function App() {
   const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
     useEditor(initialDoc);
   useAutoHeight(doc, dispatch);
-  /** The printer's resolution, per browser; the open label always follows it. */
-  const [printerDpi, setPrinterDpi] = usePrinterDpi(initialDoc?.dpi ?? DPI);
+  /**
+   * The printer's resolution, per browser; the open label always follows it,
+   * except sheet stock, which prints on an office printer at SHEET_DPI.
+   */
+  const [printerDpi, setPrinterDpi] = usePrinterDpi(
+    initialDoc && !documentSheet(initialDoc) ? initialDoc.dpi : DPI,
+  );
+  const wantDpi = documentDpi(doc, printerDpi);
   useEffect(() => {
     // Covers every way a label arrives -- opened, imported, restored by undo --
-    // and a change of printer: the label and its undo history are converted,
-    // keeping their physical size.
-    if (doc.dpi !== printerDpi) dispatch({ type: "setDpi", dpi: printerDpi });
-  }, [doc.dpi, printerDpi, dispatch]);
+    // and a change of printer or between roll and sheet stock: the label and
+    // its undo history are converted, keeping their physical size.
+    if (doc.dpi !== wantDpi) dispatch({ type: "setDpi", dpi: printerDpi });
+  }, [doc.dpi, wantDpi, printerDpi, dispatch]);
   const [copies, setCopies] = useState(1);
   const [status, showStatus, clearStatus] = useStatus(doc.id);
   const [saveError, setSaveError] = useState<string | null>(null);

@@ -26,6 +26,8 @@ import {
   createDocument,
   createShapeElement,
   createTextElement,
+  documentDpi,
+  SHEET_DPI,
   setCustomLabelSize,
   setDocumentDpi,
   setLabelSize,
@@ -291,5 +293,42 @@ describe("store", () => {
     });
     // Already there: nothing changes, not even the state object.
     expect(editorReducer(state, { type: "setDpi", dpi: 300 })).toBe(state);
+  });
+});
+
+describe("sheet stock prints at 300 DPI", () => {
+  it("converts the label once, keeping its physical size", () => {
+    const doc = setLabelSize(populated(), "2x1");
+    const sheet = setLabelSize(doc, "avery-5160");
+    expect(sheet.dpi).toBe(SHEET_DPI);
+    // 2" x 1" scaled into Avery 5160's 2-5/8" x 1" keeps its scale (1:1), so
+    // each element is the same size in inches as before, now in 300 DPI dots.
+    const before = doc.elements[0]!;
+    const after = sheet.elements[0]!;
+    expect(after.widthPx / 300).toBeCloseTo(before.widthPx / 203, 2);
+    expect(after.heightPx / 300).toBeCloseTo(before.heightPx / 203, 2);
+  });
+
+  it("says where each document belongs: sheets at 300, rolls at the printer's DPI", () => {
+    expect(documentDpi({ sizeId: "avery-l7160" }, 203)).toBe(300);
+    expect(documentDpi({ sizeId: "4x6" }, 203)).toBe(203);
+    expect(documentDpi({ sizeId: "brother-dk1201" }, 300)).toBe(300);
+  });
+
+  it("keeps sheet snapshots at 300 while the rest of history follows the printer", () => {
+    let state: EditorState = { history: createHistory(populated()), selectedIds: [] };
+    state = editorReducer(state, { type: "setSize", sizeId: "avery-5163" });
+    expect(state.history.present).toMatchObject({ sizeId: "avery-5163", dpi: 300 });
+    // The printer is 203 DPI: the sheet stays at 300, the roll label behind it at 203.
+    expect(editorReducer(state, { type: "setDpi", dpi: 203 })).toBe(state);
+    const undone = editorReducer(state, { type: "undo" });
+    expect(undone.history.present).toMatchObject({ sizeId: "4x6", dpi: 203 });
+    // Back to a roll: the stock change leaves it at 300, and following the
+    // printer (as App does on every change) brings it back to 203.
+    let back = editorReducer(state, { type: "setSize", sizeId: "4x6" });
+    expect(back.history.present.dpi).toBe(300);
+    back = editorReducer(back, { type: "setDpi", dpi: 203 });
+    expect(back.history.present).toMatchObject({ sizeId: "4x6", dpi: 203 });
+    expect(back.history.past.at(-1)).toMatchObject({ sizeId: "avery-5163", dpi: 300 });
   });
 });

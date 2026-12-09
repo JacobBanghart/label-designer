@@ -29,6 +29,7 @@ import {
   createDocument,
   createShapeElement,
   createTextElement,
+  documentDpi,
   nextId,
   removeElement,
   reorderElement,
@@ -86,6 +87,8 @@ export type EditorAction =
   /**
    * Follow the printer's resolution. Converts the whole undo history, not just
    * the label on screen, so undo never brings back one made for another printer.
+   * Each snapshot goes to documentDpi: sheet stock stays at SHEET_DPI, as it
+   * never prints on this printer.
    */
   | { type: "setDpi"; dpi: number }
   | { type: "setOrientation"; orientation: Orientation }
@@ -215,8 +218,9 @@ function reduce(state: EditorState, action: EditorAction): EditorState {
     case "setDpi": {
       const { past, present, future } = state.history;
       const all = [...past, present, ...future];
-      if (all.every((snapshot) => snapshot.dpi === action.dpi)) return state;
-      const convert = (snapshot: LabelDocument) => setDocumentDpi(snapshot, action.dpi);
+      const target = (snapshot: LabelDocument) => documentDpi(snapshot, action.dpi);
+      if (all.every((snapshot) => snapshot.dpi === target(snapshot))) return state;
+      const convert = (snapshot: LabelDocument) => setDocumentDpi(snapshot, target(snapshot));
       return {
         ...state,
         history: {

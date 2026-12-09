@@ -20,9 +20,11 @@ import { gs1MinModuleDots, isSquareSymbology, type Symbology } from "../core/bar
 import {
   chooseStock,
   documentGeometry,
+  documentSheet,
   getLabelSize,
   stockSheet,
   type CustomLabelSize,
+  type SizedDocument,
   type LabelSizeId,
   type Orientation,
   type SizeChoice,
@@ -364,7 +366,10 @@ export function setLabelSize(doc: LabelDocument, size: LabelSizeId | SizeChoice)
   }
   const from = documentGeometry(doc);
   const to = documentGeometry(resized);
-  return { ...resized, elements: scaleElementsToFit(doc.elements, from, to) };
+  const scaled = { ...resized, elements: scaleElementsToFit(doc.elements, from, to) };
+  // Sheet stock prints on an office printer, so it leaves the thermal
+  // printer's resolution behind in the same step (see documentDpi).
+  return documentSheet(scaled) ? setDocumentDpi(scaled, SHEET_DPI) : scaled;
 }
 
 interface Extent {
@@ -452,6 +457,26 @@ export function createBlankLike(
   return doc.customSize
     ? { ...blank, sizeId: doc.sizeId, customSize: doc.customSize }
     : { ...blank, sizeId: doc.sizeId };
+}
+
+/**
+ * The resolution sheet stock is laid out at.
+ *
+ * Sheets (Avery Letter and A4) always print through the browser's print
+ * dialog on a laser or inkjet printer, never on the thermal printer, so the
+ * thermal printer's 203 DPI would only throw away detail: 300 DPI is the
+ * finer of SUPPORTED_DPIS and what office printers resolve at the least.
+ */
+export const SHEET_DPI = 300;
+
+/**
+ * The DPI a document belongs at, given the thermal printer's: SHEET_DPI for
+ * sheet stock, which never goes near that printer, and the printer's own
+ * resolution for everything else -- so going back from a sheet to a roll
+ * returns the label to the printer's dots, as every roll label always is.
+ */
+export function documentDpi(doc: SizedDocument, printerDpi: number): number {
+  return documentSheet(doc) ? SHEET_DPI : printerDpi;
 }
 
 /**
