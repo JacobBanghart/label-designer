@@ -18,9 +18,10 @@
  *
  * Pages are fetched network-first, so anyone online always opens the newest
  * version; the cached copy is the fallback for offline or a network that has
- * not answered in NAVIGATION_TIMEOUT_MS. The pages are the landing page ("/"),
- * the editor ("/app") and the not-found page ("/404", which answers unknown
- * paths offline, as the hosts do online); each is kept under its own path.
+ * not answered in NAVIGATION_TIMEOUT_MS. The pages are the landing page ("/",
+ * and its translations: "/de/", "/pt-br/", ...), the editor ("/app") and the
+ * not-found page ("/404", which answers unknown paths offline, as the hosts
+ * do online); each is kept under its own path.
  * Everything else is fingerprinted
  * (assets/index-<hash>.js), so a cached copy is never stale: cache first.
  *
@@ -93,12 +94,17 @@ self.addEventListener("fetch", (event) => {
 /**
  * The precached page a navigation is for: "/app", "/app/" and "/app.html" are
  * the editor; "/", "/index.html" and the old "/why" (which the hosts redirect
- * to "/") are the landing page; anything else is the not-found page.
+ * to "/") are the landing page; "/de", "/de/" and "/de/index.html" are its
+ * German translation (kept as "/de/"); anything else is the not-found page.
  */
 function pageFor(url) {
-  const path = url.pathname.replace(/\.html$/, "").replace(/\/+$/, "");
+  const path = url.pathname
+    .replace(/\.html$/, "")
+    .replace(/\/index$/, "")
+    .replace(/\/+$/, "");
   if (path === "" || path === "/index" || path === "/why") return "/";
   if (PRECACHE.includes(path)) return path;
+  if (PRECACHE.includes(`${path}/`)) return `${path}/`;
   return PRECACHE.includes("/404") ? "/404" : "/";
 }
 

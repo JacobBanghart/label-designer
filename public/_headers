@@ -30,6 +30,26 @@
 /404
   Cache-Control: no-cache
 
+# The landing page's translations (src/landing/localize.ts): <locale>/index.html,
+# served at /<locale>/ (Cloudflare's default html_handling redirects /de and
+# /de/index.html there).
+/de/
+  Cache-Control: no-cache
+/fr/
+  Cache-Control: no-cache
+/es/
+  Cache-Control: no-cache
+/it/
+  Cache-Control: no-cache
+/nl/
+  Cache-Control: no-cache
+/pt-br/
+  Cache-Control: no-cache
+/ja/
+  Cache-Control: no-cache
+/zh-hans/
+  Cache-Control: no-cache
+
 # Not fingerprinted (it must keep its name to load from the landing page's
 # <head>), so revalidated like the pages.
 /skip-to-app.js

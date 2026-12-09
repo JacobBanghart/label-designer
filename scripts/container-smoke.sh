@@ -54,6 +54,13 @@ for name in "$HOSTED" "$PLAIN"; do
   expect "$name" /why 301 "^location: /$"
   expect "$name" /app.html 301 "^location: /app$"
   expect "$name" /404 200 "^cache-control: no-cache"
+  # The landing page's translations (one per language in src/i18n/locales.ts).
+  for lang in de fr es it nl pt-br ja zh-hans; do
+    expect "$name" "/$lang/" 200 "$CSP" "^content-type: text/html" "^cache-control: no-cache"
+  done
+  expect "$name" /de 301 "^location: /de/$"
+  expect "$name" /pt-br/index.html 301 "^location: /pt-br/$"
+  curl -fsS "$(url "$name")/ja/" | grep -q '<html lang="ja"' || fail "$name /ja/ is not the Japanese page"
   expect "$name" /skip-to-app.js 200 "^cache-control: no-cache"
   expect "$name" /robots.txt 200
   expect "$name" /sw.js 200 "^cache-control: no-cache" "^content-type: application/javascript"

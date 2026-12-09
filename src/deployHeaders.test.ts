@@ -10,6 +10,7 @@ import cloudflare from "../public/_headers?raw";
 import nginx from "../deploy/nginx.conf?raw";
 import security from "../deploy/security-headers.conf?raw";
 import redirectsFile from "../public/_redirects?raw";
+import { landingPath, LOCALES } from "./i18n/locales.ts";
 
 /** public/_headers as path → header name (lowercase) → value. */
 function parseHeadersFile(text: string): Map<string, Map<string, string>> {
@@ -91,6 +92,25 @@ describe("container headers match the hosted copy's", () => {
       );
     }
     expect(blocks.get("= /app.html")?.body).toMatch(/return 301 \/app;/);
+  });
+
+  it("serves each translated landing page at /<locale>/, revalidated like /", () => {
+    const paths = LOCALES.filter((locale) => locale !== "en").map(landingPath);
+    const regex = [...blocks].filter(([where]) => where.startsWith("~"));
+    const page = regex.find(([where]) => where.endsWith('/$"'));
+    const redirect = regex.find(([where]) => where.endsWith('(/index\\.html)?$"'));
+    expect(page, "a regex location for /<locale>/").toBeDefined();
+    expect(redirect, "a regex location redirecting /<locale>").toBeDefined();
+    const [where, block] = page!;
+    for (const path of paths) {
+      const segment = path.slice(1, -1);
+      expect(where).toMatch(new RegExp(`[(|]${segment.replace("-", "\\-")}[|)]`));
+      expect(rules.get(path)?.get("cache-control"), path).toBe(block.headers.get("cache-control"));
+    }
+    expect(block.headers.get("cache-control")).toBe(rules.get("/")?.get("cache-control"));
+    expect(block.body).toMatch(/try_files \/\$1\/index\.html =404;/);
+    expect(redirect![0]).toBe(where.replace('/$"', '(/index\\.html)?$"'));
+    expect(redirect![1].body).toMatch(/return 301 \/\$1\/;/);
   });
 
   it("answers unknown paths with the 404 page, but not /hosting.json", () => {

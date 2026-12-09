@@ -9,6 +9,10 @@
  * - this browser has no saved labels (every first visit, and every crawler);
  * - the visit came from this site, such as the editor's "Why" link;
  * - the address asks for it with ?home.
+ *
+ * On a translated copy (/de/ and so on, whose <html lang> is already parsed
+ * when this runs) the editor is asked for the same language with ?lang=; it
+ * still prefers a language chosen in the editor (src/i18n/preference.ts).
  */
 (function () {
   try {
@@ -22,7 +26,9 @@
     var saved =
       (library !== null && library !== "{}") ||
       localStorage.getItem("label-designer:current") !== null;
-    if (saved) location.replace("/app" + location.hash);
+    var lang = document.documentElement.lang;
+    var query = lang && lang !== "en" ? "?lang=" + encodeURIComponent(lang) : "";
+    if (saved) location.replace("/app" + query + location.hash);
   } catch {
     // Storage blocked or an odd referrer: show the landing page.
   }

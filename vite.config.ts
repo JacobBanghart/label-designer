@@ -6,6 +6,10 @@ import { join, relative, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 
+import { landingPath, LOCALES } from "./src/i18n/locales.ts";
+import { landingVariant, type LandingMessages } from "./src/landing/localize.ts";
+import { robotsTxt, sitemapXml, withNoindex } from "./src/landing/seo.ts";
+
 /**
  * A new id for every build: the commit when CI builds, plus the time, so two
  * builds of one commit still differ. The app and its service worker both carry
@@ -29,9 +33,10 @@ function listFiles(dir: string): string[] {
  * file of the build except the host's headers file and the worker itself.
  *
  * Pages are listed by the path they are visited at, not their file name:
- * index.html is "/", app.html is "/app" and 404.html is "/404". Cloudflare
- * serves app.html only at /app (it redirects /app.html there), and a
- * redirected copy cannot answer a navigation.
+ * index.html is "/", app.html is "/app", 404.html is "/404" and a translated
+ * landing page de/index.html is "/de/". Cloudflare serves app.html only at
+ * /app (it redirects /app.html there), and a redirected copy cannot answer a
+ * navigation.
  */
 /** Files for the host or for crawlers, never fetched by the app itself. */
 const HOST_ONLY = new Set([
@@ -55,7 +60,11 @@ function serviceWorkerPlugin(): Plugin {
     closeBundle() {
       const precache = listFiles(outDir)
         .filter((file) => !HOST_ONLY.has(file) && !file.endsWith(".txt"))
-        .map((file) => (file === "index.html" ? "/" : `/${file.replace(/^([^/]+)\.html$/, "$1")}`))
+        .map((file) => {
+          if (file === "index.html") return "/";
+          if (file.endsWith("/index.html")) return `/${file.slice(0, -"index.html".length)}`;
+          return `/${file.replace(/^([^/]+)\.html$/, "$1")}`;
+        })
         .sort();
       const template = readFileSync("src/serviceWorker/sw.js", "utf8");
       const worker = template
@@ -84,10 +93,10 @@ function siteOrigin(): string {
 }
 
 /**
- * SITE_NOINDEX=1 keeps a copy out of search results: every page gets a robots
- * noindex tag and robots.txt lists no sitemap. The staging site sets it so it
- * never competes with the real one. Crawling stays allowed on purpose: a
- * crawler has to fetch a page to see its noindex tag.
+ * SITE_NOINDEX=1 keeps a copy out of search results: every page, each
+ * translated landing page included, gets a robots noindex tag and there is
+ * no sitemap (src/landing/seo.ts). The staging site sets it so it never
+ * competes with the real one.
  */
 function siteNoindex(): boolean {
   const raw = process.env.SITE_NOINDEX?.trim() ?? "";
@@ -96,52 +105,60 @@ function siteNoindex(): boolean {
   throw new Error(`SITE_NOINDEX must be 1 or 0, got ${raw}`);
 }
 
-/** Search-engine extras for the landing page: see siteOrigin() and siteNoindex(). */
+/** A translated landing page's messages (src/landing/locales/<locale>.json). */
+function landingCatalog(locale: string): LandingMessages {
+  return JSON.parse(readFileSync(`src/landing/locales/${locale}.json`, "utf8")) as LandingMessages;
+}
+
+/**
+ * The landing page in every language, and search-engine extras (see
+ * siteOrigin() and siteNoindex()). index.html is the English source; each
+ * other language is written to <locale>/index.html (/de/, /pt-br/, ...) by
+ * src/landing/localize.ts, which also cross-links them all (hreflang, the
+ * footer's language list). The sitemap lists every variant.
+ *
+ * Runs after Vite's own HTML plugin (enforce: "post"), so the page it
+ * translates already points at the built assets.
+ */
 function seoPlugin(): Plugin {
   const origin = siteOrigin();
   const noindex = siteNoindex();
+  // index.html as built, before the English variant drops the build markers.
+  let source = "";
   return {
     name: "label-designer:seo",
     apply: "build",
+    enforce: "post",
     transformIndexHtml: {
       order: "post",
       handler(html, ctx) {
-        if (noindex && !/<meta name="robots"/.test(html)) {
-          html = html.replace("</head>", '  <meta name="robots" content="noindex" />\n  </head>');
-        }
-        if (ctx.path !== "/index.html" || origin === "") return html;
-        return {
-          html: html.replace(
+        if (noindex) html = withNoindex(html);
+        if (ctx.path !== "/index.html") return html;
+        if (origin !== "") {
+          html = html.replace(
             'property="og:image" content="/',
             `property="og:image" content="${origin}/`,
-          ),
-          tags: [
-            { tag: "link", attrs: { rel: "canonical", href: `${origin}/` }, injectTo: "head" },
-            { tag: "meta", attrs: { property: "og:url", content: `${origin}/` }, injectTo: "head" },
-          ],
-        };
+          );
+        }
+        source = html;
+        return landingVariant(html, "en", {}, origin);
       },
     },
     generateBundle() {
-      const sitemapLine = origin === "" || noindex ? "" : `\nSitemap: ${origin}/sitemap.xml`;
-      this.emitFile({
-        type: "asset",
-        fileName: "robots.txt",
-        source: `User-agent: *\nAllow: /${sitemapLine}\n`,
-      });
-      if (origin === "" || noindex) return;
-      this.emitFile({
-        type: "asset",
-        fileName: "sitemap.xml",
-        source: [
-          '<?xml version="1.0" encoding="UTF-8"?>',
-          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-          `  <url><loc>${origin}/</loc></url>`,
-          `  <url><loc>${origin}/app</loc></url>`,
-          "</urlset>",
-          "",
-        ].join("\n"),
-      });
+      if (source === "") throw new Error("index.html was not built before the translations");
+      for (const locale of LOCALES) {
+        if (locale === "en") continue;
+        this.emitFile({
+          type: "asset",
+          fileName: `${landingPath(locale).slice(1)}index.html`,
+          source: landingVariant(source, locale, landingCatalog(locale), origin),
+        });
+      }
+
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(origin, noindex) });
+      const sitemap = sitemapXml(origin, noindex);
+      if (sitemap !== null)
+        this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemap });
     },
   };
 }

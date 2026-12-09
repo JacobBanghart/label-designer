@@ -7,20 +7,21 @@
  * the open label's undo history.
  */
 
-import { DONATE_URL, FERRIX_URL, PRIVACY_PATH, SOURCE_URL, LANDING_PATH } from "../site/links.ts";
-import { rich, useT } from "../i18n/react.ts";
+import { DONATE_URL, FERRIX_URL, privacyPage, SOURCE_URL, landingPage } from "../site/links.ts";
+import { rich, useLocale, useT } from "../i18n/react.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
 
 export function AboutLinks() {
   const t = useT();
+  const locale = useLocale();
   const sponsor = useHostingSponsor();
   return (
     <footer className="about-links">
       <span>{t("app.about.line")}</span>
-      <a href={LANDING_PATH} target="_blank" rel="noopener">
+      <a href={landingPage(locale)} target="_blank" rel="noopener">
         {t("app.about.why")}
       </a>
-      <a href={PRIVACY_PATH} target="_blank" rel="noopener">
+      <a href={privacyPage(locale)} target="_blank" rel="noopener">
         {t("app.about.privacy")}
       </a>
       <a href={SOURCE_URL} target="_blank" rel="noopener">

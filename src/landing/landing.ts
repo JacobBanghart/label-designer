@@ -1,6 +1,6 @@
 /**
- * The /why page's script (why.html). The page is plain HTML and reads fine
- * without it; this only adds what depends on configuration: the donate link
+ * The landing page's script (index.html, and its translations at /de/ etc.).
+ * The page is plain HTML and reads fine without it; this only adds what depends on configuration: the donate link
  * (DONATE_URL) and the "Hosting sponsored by" line (hosting.ts). It also
  * registers the service worker, so a first visit that lands here keeps the
  * whole app, this page included, for offline use.
@@ -20,9 +20,11 @@ function link(href: string, text: string, rel?: string): HTMLAnchorElement {
   return a;
 }
 
+// The words come from the page itself (data-label, data-template), which the
+// build translates with the rest of it (src/landing/localize.ts).
 const donate = document.getElementById("why-donate");
 if (donate && DONATE_URL) {
-  donate.append(link(DONATE_URL, "Donate", "noopener"));
+  donate.append(link(DONATE_URL, donate.dataset.label ?? "Donate", "noopener"));
   donate.hidden = false;
 }
 
@@ -32,7 +34,10 @@ function showSponsor(sponsor: HostingSponsor | null) {
   sponsorSlot.replaceChildren();
   sponsorSlot.hidden = sponsor !== "ferrix";
   if (sponsor === "ferrix") {
-    sponsorSlot.append("Hosting sponsored by ", link(FERRIX_URL, "Ferrix", "sponsored noopener"));
+    const [before = "", after = ""] = (
+      sponsorSlot.dataset.template ?? "Hosting sponsored by {sponsor}"
+    ).split("{sponsor}");
+    sponsorSlot.append(before, link(FERRIX_URL, "Ferrix", "sponsored noopener"), after);
   }
 }
 showSponsor(readStoredHosting());

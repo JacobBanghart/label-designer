@@ -3,6 +3,8 @@
  * is changed once.
  */
 
+import { landingPath, type Locale } from "../i18n/locales.ts";
+
 /**
  * Where "Donate" links go. Empty means no donation page exists yet, and then
  * no donate link or button is drawn anywhere: set it to turn them all on.
@@ -16,11 +18,17 @@ export const SOURCE_URL = "https://github.com/JacobBanghart/label-designer";
 export const FERRIX_URL = "https://ferrix.systems";
 
 /**
- * The landing page, and its privacy section. Same origin as the editor, so
- * public/skip-to-app.js sees a same-site visit and stays on the page.
+ * The landing page in the editor's language, and its privacy section. Same
+ * origin as the editor, so public/skip-to-app.js sees a same-site visit and
+ * stays on the page.
  */
-export const LANDING_PATH = "/";
-export const PRIVACY_PATH = "/#privacy";
+export function landingPage(locale: Locale): string {
+  return landingPath(locale);
+}
+
+export function privacyPage(locale: Locale): string {
+  return `${landingPath(locale)}#privacy`;
+}
 
 /** The translation catalogs, for "fix a translation" links. */
 export const TRANSLATIONS_URL = `${SOURCE_URL}/tree/main/src/i18n/locales`;
