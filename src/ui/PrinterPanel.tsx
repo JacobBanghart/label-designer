@@ -47,7 +47,7 @@ export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint }: Props) {
   }
 
   return (
-    <div className="printer-panel">
+    <div className="printer-panel" id="direct-usb">
       <h2>Direct USB</h2>
 
       {device ? (

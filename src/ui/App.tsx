@@ -273,6 +273,17 @@ export function App() {
   const sidebarRef = useRef<HTMLElement>(null);
   useRevealInspector(sidebarRef, selectedIds);
   useTabScrollReset(sidebarRef, sidebarTab);
+  /**
+   * "Printer settings" in the USB dialog: the Printer tab, scrolled to the
+   * USB section, which sits below the fold at most heights. After the tab's
+   * scroll reset above, which runs first in the same commit.
+   */
+  const [showUsbSettings, setShowUsbSettings] = useState(false);
+  useEffect(() => {
+    if (!showUsbSettings || sidebarTab !== "printer") return;
+    setShowUsbSettings(false);
+    document.getElementById("direct-usb")?.scrollIntoView({ block: "start" });
+  }, [showUsbSettings, sidebarTab]);
   /** Phone: the sidebar is a bottom sheet with a grab handle. */
   const sheet = useBottomSheet(sidebarRef, selectedIds, sidebarTab);
   /** Desktop: the sidebar's width, set by dragging the divider beside it. */
@@ -1108,7 +1119,10 @@ export function App() {
                 usb.clearError();
                 setUsbSetupOpen(false);
               }}
-              onOpenSettings={() => setSidebarTab("printer")}
+              onOpenSettings={() => {
+                setSidebarTab("printer");
+                setShowUsbSettings(true);
+              }}
             />
           )}
           <button
