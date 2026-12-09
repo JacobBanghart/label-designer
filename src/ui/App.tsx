@@ -1621,6 +1621,9 @@ export function App() {
                 <PrinterPanel
                   usb={usb}
                   receiptStock={isReceiptWidth(geometry.widthPx, geometry.dpi)}
+                  printableWidthMm={
+                    ((geometry.widthPx - 2 * geometry.unprintableXPx) / geometry.dpi) * 25.4
+                  }
                   onShowSetup={() => setUsbSetupOpen(true)}
                   notify={toast.show}
                   onTestPrint={async () => {

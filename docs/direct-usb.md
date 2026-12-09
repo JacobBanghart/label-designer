@@ -58,7 +58,8 @@ Receipt printers. Use the **80 mm** or **58 mm** receipt stock. The printhead is
 narrower than the paper — 72 mm (576 dots) on 80 mm rolls and 48 mm (384 dots)
 on 58 mm — and only that centre strip is sent, at exactly the printhead's
 width. Receipt paper is continuous: each receipt is as long as the label, then
-the printer cuts (or feeds, for printers with a tear bar). Darkness and speed
+the printer cuts (or feeds, for printers with a tear bar). A label wider than the
+printhead loses its sides, so the Printer tab warns when that will happen. Darkness and speed
 are not standard in ESC/POS, so they are left to the printer.
 
 **Not yet tested on a receipt printer.** The byte stream is decoded back into

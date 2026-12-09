@@ -11,6 +11,7 @@
 import { useState } from "react";
 
 import { DEFAULT_ESCPOS_SETTINGS, type EscPosSettings } from "../core/escpos.ts";
+import { RECEIPT_ROLLS } from "../core/label.ts";
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
 import { DEFAULT_ZPL_SETTINGS, type ZplSettings } from "../core/zpl.ts";
 import {
@@ -20,7 +21,6 @@ import {
   profileKey,
   saveProfile,
   suggestionReason,
-  suggestLanguage,
   type PrinterLanguage,
   type PrinterProfile,
 } from "../transports/webusb/profile.ts";
@@ -41,9 +41,21 @@ interface Props {
    * from the label's width (isReceiptWidth).
    */
   receiptStock: boolean;
+  /**
+   * Width of the open label's printable area in millimetres (a receipt's
+   * side bands left out), to warn when a receipt printhead cannot reach it.
+   */
+  printableWidthMm: number;
 }
 
-export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint, receiptStock }: Props) {
+export function PrinterPanel({
+  usb,
+  onShowSetup,
+  notify,
+  onTestPrint,
+  receiptStock,
+  printableWidthMm,
+}: Props) {
   const { device } = usb;
   // A failed test print; a failed connect is the hook's (usb.error).
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +131,7 @@ export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint, receiptSto
             key={profileKey(device)}
             device={device}
             receiptStock={receiptStock}
+            printableWidthMm={printableWidthMm}
             notify={notify}
             onTestPrint={async () => {
               setError(await onTestPrint());
@@ -133,16 +146,22 @@ export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint, receiptSto
 interface DeviceSettingsProps {
   device: USBDevice;
   receiptStock: boolean;
+  printableWidthMm: number;
   notify: (options: ToastOptions) => void;
   onTestPrint: () => Promise<void>;
 }
 
 /** The connected printer's language and the settings that language has. */
-function DeviceSettings({ device, receiptStock, notify, onTestPrint }: DeviceSettingsProps) {
+function DeviceSettings({
+  device,
+  receiptStock,
+  printableWidthMm,
+  notify,
+  onTestPrint,
+}: DeviceSettingsProps) {
   const [profile, setProfile] = useState<PrinterProfile>(() => loadProfile(device));
   const [testing, setTesting] = useState(false);
   const language = effectiveLanguage(profile, device, receiptStock);
-  const suggested = suggestLanguage(device, receiptStock);
 
   const save = (next: PrinterProfile) => {
     setProfile(next);
@@ -176,10 +195,9 @@ function DeviceSettings({ device, receiptStock, notify, onTestPrint }: DeviceSet
           ))}
         </div>
         <p className="hint">
-          {profile.language === undefined
-            ? `${LANGUAGE_NAMES[suggested]} suggested: ${suggestionReason(device, receiptStock)} `
-            : ""}
           {LANGUAGE_HINTS[language]}
+          {profile.language === undefined &&
+            ` Suggested: ${suggestionReason(device, receiptStock)}`}
         </p>
       </div>
 
@@ -269,9 +287,16 @@ function DeviceSettings({ device, receiptStock, notify, onTestPrint }: DeviceSet
               ))}
             </div>
             <p className="hint">
-              Prints the middle {profile.escpos.paperMm === 80 ? "72" : "48"} mm: the printhead is
+              Prints the middle {RECEIPT_PRINTABLE_MM[profile.escpos.paperMm]} mm: the printhead is
               narrower than the paper.
             </p>
+            {/* Clipping is silent on the printer, so say it here. */}
+            {printableWidthMm > RECEIPT_PRINTABLE_MM[profile.escpos.paperMm] + 0.5 && (
+              <p className="error">
+                This label is {Math.round(printableWidthMm)} mm wide: anything outside the middle{" "}
+                {RECEIPT_PRINTABLE_MM[profile.escpos.paperMm]} mm will not print.
+              </p>
+            )}
           </div>
           <div className="field">
             <span id="receipt-end-label">After each receipt</span>
@@ -348,6 +373,12 @@ const LANGUAGE_NAMES: Record<PrinterLanguage, string> = {
   tspl: "TSPL",
   zpl: "ZPL",
   escpos: "ESC/POS",
+};
+
+/** Printable width of each receipt roll, from RECEIPT_ROLLS. */
+const RECEIPT_PRINTABLE_MM: Record<80 | 58, number> = {
+  80: RECEIPT_ROLLS.find((r) => r.widthMm === 80)!.printableMm,
+  58: RECEIPT_ROLLS.find((r) => r.widthMm === 58)!.printableMm,
 };
 
 const LANGUAGE_HINTS: Record<PrinterLanguage, string> = {
