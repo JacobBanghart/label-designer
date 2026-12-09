@@ -64,7 +64,11 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
   const scroll = (direction: 1 | -1) => {
     const row = ref.current;
     if (!row) return;
-    row.scrollTo({ left: chevronScrollLeft(chipExtents(row), row, direction), behavior: "smooth" });
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    row.scrollTo({
+      left: chevronScrollLeft(chipExtents(row), row, direction),
+      behavior: still ? "auto" : "smooth",
+    });
   };
 
   /*

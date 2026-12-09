@@ -4373,3 +4373,56 @@ dialog.modal[data-scroll~="down"]::after {
     align-self: center;
   }
 }
+
+/* ==========================================================================
+ * Accessibility audit, December 2026.
+ * ========================================================================== */
+
+/*
+ * Forced colours (Windows High Contrast and the like) replace every
+ * background, and "pressed" here is a background: the chosen tool, Wide/Tall,
+ * Left/Center/Right and the open tab all looked the same as the rest. The
+ * system's selected-item colours put the state back.
+ */
+@media (forced-colors: active) {
+  button.active,
+  button[aria-pressed="true"],
+  [role="tab"][aria-selected="true"] {
+    /* Important: the light theme's own "active" rules are more specific. */
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
+  }
+
+  /* Mixed (some of the selection bold, some not): a dashed edge. */
+  button.mixed {
+    border-style: dashed;
+  }
+}
+
+/* The Layers and Recently deleted disclosures: a 24px target (WCAG 2.5.8). */
+.disclosure {
+  min-height: 24px;
+}
+
+/*
+ * A command to paste wraps rather than scrolls: a scrolled <pre> cannot be
+ * reached from the keyboard, and the Copy button copies it whole either way.
+ */
+.usb-setup-command pre {
+  overflow-x: visible;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  /*
+   * A menu opened from the phone's tool row (Barcode) is drawn fixed, but
+   * still inside the row's edge mask, which hid it entirely while focus and
+   * clicks went into it. The mask comes off while a menu is open.
+   */
+  .tool-row .group.tools:has(.menu-items) {
+    mask-image: none;
+  }
+}

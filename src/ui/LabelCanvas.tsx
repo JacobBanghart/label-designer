@@ -109,8 +109,12 @@ const RIGHT_CLICK_SLOP_PX = 4;
 
 /** Screen pixels between the hatch lines over bands the printer can't print. */
 const BAND_HATCH_SPACING = 7;
-/** Plain mid grey: visible on the band's light grey, no colour of its own. */
-const BAND_HATCH_STROKE = "#a6a6a6";
+/**
+ * Plain grey, no colour of its own. The hatch is what says "the printer can't
+ * reach this", so it clears the 3:1 non-text contrast on the white label
+ * (3.7:1) and on die-cut stock's grey (3.2:1); #a6a6a6 was 2.4:1.
+ */
+const BAND_HATCH_STROKE = "#858585";
 
 /** null means the select/move tool. */
 export type Tool = ShapeKind | null;
