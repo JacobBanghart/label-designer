@@ -25,6 +25,7 @@ import { fitBarcodeBox } from "../editor/barcodeFit.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { boxElementFromDrag, polylineFromPoints, type ShapeKind } from "../editor/operations.ts";
 import { shapeAt } from "../editor/placement.ts";
+import { latticeHatch, unprintableBands } from "./hatch.ts";
 import { ShapeNode } from "./ShapeNode.tsx";
 import { ImageNode } from "./ImageNode.tsx";
 import { TextNode } from "./TextNode.tsx";
@@ -105,6 +106,11 @@ const ROTATION_SNAP_TOLERANCE = 5;
 
 /** A right press that moves no further than this is a click (menu), not a pan. */
 const RIGHT_CLICK_SLOP_PX = 4;
+
+/** Screen pixels between the hatch lines over bands the printer can't print. */
+const BAND_HATCH_SPACING = 7;
+/** Plain mid grey: visible on the band's light grey, no colour of its own. */
+const BAND_HATCH_STROKE = "#a6a6a6";
 
 /** null means the select/move tool. */
 export type Tool = ShapeKind | null;
@@ -818,6 +824,21 @@ export function LabelCanvas({
             />
           )}
           {sideBands && <Rect {...band} fill="#ffffff" listening={false} />}
+          {/* The bands the printer never reaches, hatched so they read as
+              "not here" at a glance; grey only, like the rest of the stage. */}
+          {sideBands &&
+            unprintableBands(geometry.widthPx, geometry.heightPx, band.x, band.y).flatMap(
+              (box, b) =>
+                latticeHatch(box, BAND_HATCH_SPACING / scale).map((points, i) => (
+                  <Line
+                    key={`band-${b}-${i}`}
+                    points={points}
+                    stroke={BAND_HATCH_STROKE}
+                    strokeWidth={1 / scale}
+                    listening={false}
+                  />
+                )),
+            )}
           {geometry.shape === "round" && (
             <Ellipse
               x={geometry.widthPx / 2}

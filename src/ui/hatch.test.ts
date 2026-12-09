@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { hatchSegments } from "./hatch.ts";
+import { hatchSegments, latticeHatch, unprintableBands } from "./hatch.ts";
 
 describe("hatchSegments", () => {
   it("keeps every line inside the box", () => {
@@ -41,5 +41,39 @@ describe("hatchSegments", () => {
   it("draws nothing for an empty box", () => {
     expect(hatchSegments(0, 50, 10)).toEqual([]);
     expect(hatchSegments(50, 0, 10)).toEqual([]);
+  });
+});
+
+describe("unprintable band hatch", () => {
+  it("tiles the bands without overlap: sides full height, ends between them", () => {
+    expect(unprintableBands(732, 1181, 18, 35)).toEqual([
+      { x: 0, y: 0, width: 18, height: 1181 },
+      { x: 714, y: 0, width: 18, height: 1181 },
+      { x: 18, y: 0, width: 696, height: 35 },
+      { x: 18, y: 1146, width: 696, height: 35 },
+    ]);
+    expect(unprintableBands(576, 800, 32, 0)).toHaveLength(2);
+    expect(unprintableBands(576, 800, 0, 0)).toEqual([]);
+  });
+
+  it("keeps every line inside its box, on one lattice across boxes", () => {
+    const boxes = unprintableBands(732, 1181, 18, 35);
+    for (const box of boxes) {
+      const segments = latticeHatch(box, 10);
+      expect(segments.length).toBeGreaterThan(0);
+      for (const [x1, y1, x2, y2] of segments) {
+        for (const x of [x1, x2]) {
+          expect(x).toBeGreaterThanOrEqual(box.x);
+          expect(x).toBeLessThanOrEqual(box.x + box.width);
+        }
+        for (const y of [y1, y2]) {
+          expect(y).toBeGreaterThanOrEqual(box.y);
+          expect(y).toBeLessThanOrEqual(box.y + box.height);
+        }
+        // Each line is x + y = a multiple of the spacing, whichever box it is in.
+        expect((x1 + y1) % 10).toBe(0);
+        expect(x1 + y1).toBe(x2 + y2);
+      }
+    }
   });
 });
