@@ -30,6 +30,20 @@ Currently supported:
   1.5"x1", 1"x1", 1.08"/1.44" round) plus any custom size in inches or mm,
   rectangular or round, with optional rounded corners. Artwork is clipped to
   the die-cut so nothing prints onto the backing liner
+- A searchable **stock library** (Size → Browse label stock…): DYMO
+  LabelWriter (30252, 30256, 30323, 30330, 30334, 30336, 99010, 99012,
+  1744907), Brother DK (DK-1201, 1202, 1208, 1209, and DK-2205/2210
+  continuous), Zebra direct-thermal rolls by part number, and Avery sheets.
+  Find stock by part number, brand, use or size. Every size is checked
+  against the maker's own template, driver or catalogue, cited in
+  `src/core/stockLibrary.ts`
+- **Sheet labels** for office printers: Avery 5160/8160, 5161, 5162,
+  5163/8163, 5164, 5167, 5195 and 22806 on US Letter, and L7160, L7161,
+  L7163, L7165 and L7173 on A4. Choosing one sets the label size. Print fills
+  the sheet with bulk rows or copies, starting at any position so a partly
+  used sheet gets used up. Each label lands at its exact place on the page.
+  Print at 100% ("Actual size"), never "Fit to page", and run the
+  alignment test on plain paper first
 - 203 or 300 DPI per label, to match the printer; switching converts the
   design so it prints at the same physical size
 - An orientation toggle that swaps width/height (e.g. 4x6 -> 6x4), changing
@@ -90,8 +104,12 @@ Currently supported:
   are validated as you type; a value that cannot be encoded refuses to print
   rather than printing a code that will not scan
 - **Bulk labels** — bind text or a barcode to a variable, fill the values by
-  hand or from a CSV, step through the records on the canvas, and print the
-  whole run in one go
+  hand or from a CSV or spreadsheet (Excel .xlsx or OpenDocument .ods; you
+  choose the sheet if there are several), step through the records on the
+  canvas, and print the whole run in one go. Spreadsheet cells come through
+  as the spreadsheet shows them: dates, leading zeros and currency
+  formatting are kept. Formulas are never run; their last saved results are
+  used
 
 > **Round label dimensions are unverified.** They map to the Rollo driver's
 > `Round108` / `Round144` media options, read as 1.08" and 1.44" diameters.
