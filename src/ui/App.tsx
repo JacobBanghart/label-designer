@@ -211,11 +211,9 @@ export function App() {
   const usbConnected = usb.device !== null;
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
   // A paired printer can still be bypassed for the dialog; remembered per browser.
-  const [preferDialog, setPreferDialog] = usePersistentFlag(
-    "label-designer:print-via-dialog",
-    false,
-  );
-  const directUsb = usbConnected && !preferDialog;
+  // A connected printer is where Print goes; the menu beside Print still
+  // offers the system dialog for one print.
+  const directUsb = usbConnected;
   const printReminder = usePrintReminder();
   const pdfPicker = usePdfPagePicker();
   const [zoom, setZoom] = useState<number | "fit">("fit");
@@ -1105,7 +1103,6 @@ export function App() {
           {usbSetupOpen && (
             <UsbSetupDialog
               usb={usb}
-              directUsb={directUsb}
               notify={toast.show}
               onClose={() => {
                 usb.clearError();
@@ -1128,19 +1125,35 @@ export function App() {
             {printLabel.replace(/ labels$/, "")}
             {/* Dropped from 721–1439px so the toolbar keeps one row; the name keeps it. */}
             {printLabel.endsWith(" labels") && <span className="print-noun"> labels</span>}
-            {directUsb ? " (USB)" : ""}
+            {/* Below 1440px the plug's green dot says USB; the name still does. */}
+            {directUsb && <span className="print-route-tag"> (USB)</span>}
           </button>
-          {printCount > 1 && (
+          {/* The little arrow beside Print: the other ways to print this. */}
+          {(printCount > 1 || directUsb) && (
             <ExportMenu
               label=""
               ariaLabel="More print options"
               actions={[
-                {
-                  id: "current",
-                  label: "Print this record only",
-                  hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed${copies > 1 ? `, ${copies} copies` : ""}`,
-                  run: () => handlePrint("current"),
-                },
+                ...(printCount > 1
+                  ? [
+                      {
+                        id: "current",
+                        label: "Print this record only",
+                        hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed${copies > 1 ? `, ${copies} copies` : ""}`,
+                        run: () => handlePrint({ only: "current" }),
+                      },
+                    ]
+                  : []),
+                ...(directUsb
+                  ? [
+                      {
+                        id: "dialog",
+                        label: "Print with the system dialog",
+                        hint: `To any printer, instead of straight to ${usb.device?.productName ?? "the USB printer"}`,
+                        run: () => handlePrint({ via: "dialog" }),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}
@@ -1584,8 +1597,6 @@ export function App() {
                 <PrinterPanel
                   usb={usb}
                   onShowSetup={() => setUsbSetupOpen(true)}
-                  preferDialog={preferDialog}
-                  onPreferDialogChange={setPreferDialog}
                   notify={toast.show}
                   onTestPrint={async () => {
                     const transport = getTransport("webusb");

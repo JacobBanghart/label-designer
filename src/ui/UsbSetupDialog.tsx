@@ -35,15 +35,13 @@ const OS_LABELS: Record<SetupOs, string> = {
 
 interface Props {
   usb: UsbPrinter;
-  /** Print goes to the printer rather than the dialog (the Printer tab's choice). */
-  directUsb: boolean;
   onClose: () => void;
   /** Opens the Printer tab, where darkness, direction and the test label are. */
   onOpenSettings: () => void;
   notify: (options: ToastOptions) => void;
 }
 
-export function UsbSetupDialog({ usb, directUsb, onClose, onOpenSettings, notify }: Props) {
+export function UsbSetupDialog({ usb, onClose, onOpenSettings, notify }: Props) {
   const { device } = usb;
   const connect = async () => {
     if (await usb.connect()) {
@@ -66,10 +64,8 @@ export function UsbSetupDialog({ usb, directUsb, onClose, onOpenSettings, notify
       <Modal title="USB printer" onClose={onClose} className="preview-modal-inner usb-setup">
         <p>
           Connected: <strong>{name}</strong>
-          {device.manufacturerName ? ` (${device.manufacturerName})` : ""}.{" "}
-          {directUsb
-            ? "Print sends labels straight to it, with no dialog."
-            : "Print still uses the system dialog, as chosen in the Printer tab."}
+          {device.manufacturerName ? ` (${device.manufacturerName})` : ""}. Print sends labels
+          straight to it, with no dialog. For the system dialog, use the arrow beside Print.
         </p>
         <p className="hint">
           Darkness, direction, offsets and a test label are in the Printer tab.

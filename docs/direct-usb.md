@@ -134,6 +134,8 @@ printing, so on Windows the print dialog is the better route.
    computer, and press **Connect printer**.
 2. Pick your printer in the browser's chooser.
 3. The Print button becomes **Print (USB)** and sends straight to the device.
+   The arrow beside it has **Print with the system dialog**, for a print that
+   should go to another printer.
 
 Settings appear once connected, and are the ones the driver used to hide:
 

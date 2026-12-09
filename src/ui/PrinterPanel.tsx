@@ -18,23 +18,13 @@ interface Props {
   usb: UsbPrinter;
   /** Opens the setup dialog (the toolbar's USB button opens the same one). */
   onShowSetup: () => void;
-  /** Print through the system dialog even though a USB printer is paired. */
-  preferDialog: boolean;
-  onPreferDialogChange: (preferDialog: boolean) => void;
   /** Shows a notice, with an Undo where the change can be taken back. */
   notify: (options: ToastOptions) => void;
   /** Prints a calibration label with the settings as they currently stand. */
   onTestPrint: () => Promise<string | null>;
 }
 
-export function PrinterPanel({
-  usb,
-  onShowSetup,
-  preferDialog,
-  onPreferDialogChange,
-  notify,
-  onTestPrint,
-}: Props) {
+export function PrinterPanel({ usb, onShowSetup, notify, onTestPrint }: Props) {
   const [testing, setTesting] = useState(false);
   const { device } = usb;
   const [settings, setSettings] = useState<TsplSettings>(() => loadTsplSettings());
@@ -107,29 +97,12 @@ export function PrinterPanel({
 
       {device && (
         <>
-          {/* Paired is not the same as wanted: a second printer, or a
-              colleague's machine, can still go through the dialog. */}
-          <fieldset className="print-route">
-            <legend>When you press Print</legend>
-            <label className="check">
-              <input
-                type="radio"
-                name="print-route"
-                checked={!preferDialog}
-                onChange={() => onPreferDialogChange(false)}
-              />
-              Print via USB, no dialog
-            </label>
-            <label className="check">
-              <input
-                type="radio"
-                name="print-route"
-                checked={preferDialog}
-                onChange={() => onPreferDialogChange(true)}
-              />
-              Use the system print dialog
-            </label>
-          </fieldset>
+          {/* For one print through the system dialog instead, the arrow
+              beside Print offers it. */}
+          <p className="hint">
+            Print sends labels straight to this printer. To use the system dialog for a print, use
+            the arrow beside Print.
+          </p>
 
           <div className="field">
             <span>Direction</span>

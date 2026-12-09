@@ -1973,7 +1973,8 @@ dialog.modal:not([open]) {
 
 /* "Print 120 labels" reads "Print 120" until 1440px; the name stays whole. */
 @media (min-width: 721px) and (max-width: 1439px) {
-  .toolbar .print-noun {
+  .toolbar .print-noun,
+  .toolbar .print-route-tag {
     display: none;
   }
 }
@@ -2179,23 +2180,6 @@ label.check {
 .print-guide label.check {
   margin-top: 4px;
   font-size: 13px;
-}
-
-/* ---- Printer tab: route choice ---- */
-
-.print-route {
-  border: none;
-  margin: 4px 0 12px;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.print-route legend {
-  padding: 0;
-  margin-bottom: 4px;
-  font-size: 12px;
-  color: var(--muted);
 }
 
 /* ---- Data tab ---- */
@@ -3732,7 +3716,8 @@ dialog.modal[data-scroll~="down"]::after {
   content: "";
   position: absolute;
   top: 3px;
-  right: 3px;
+  /* On the plug's corner, clear of the word beside it. */
+  left: 19px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -3823,4 +3808,31 @@ dialog.modal[data-scroll~="down"]::after {
 .usb-setup-actions > a {
   margin-right: auto;
   font-size: 13px;
+}
+
+/*
+ * Print and its arrow read as one split button: the arrow is the same colour,
+ * butted against Print with a thin divider, as in every desktop app.
+ */
+.toolbar .group.right > button.primary:has(+ .menu) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.toolbar .group.right > button.primary + .menu {
+  margin-left: -6px;
+}
+
+.toolbar .group.right > button.primary + .menu > button {
+  border-color: var(--accent);
+  border-left-color: rgb(255 255 255 / 0.45);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  background: var(--accent);
+  color: #fff;
+  padding-inline: 6px;
+}
+
+.toolbar .group.right > button.primary + .menu > button:hover:not(:disabled) {
+  filter: brightness(1.1);
 }

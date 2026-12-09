@@ -60,6 +60,7 @@ interface Options {
   /** The previewed record, for "Print this record only". */
   recordIndex: number;
   copies: number;
+  /** A USB printer is connected, so Print goes to it unless told otherwise. */
   directUsb: boolean;
   printGuide: PrintChecklistInput;
   reminder: PrintReminder;
@@ -71,8 +72,18 @@ interface Options {
   onExportPdf?: () => void;
 }
 
+/**
+ * What a click on Print asks for. `only: "current"` prints the previewed
+ * record alone; `via: "dialog"` goes through the system print dialog even
+ * though a USB printer is connected (the menu beside Print).
+ */
+export interface PrintRequest {
+  only?: "current";
+  via?: "dialog";
+}
+
 export function usePrintFlow(options: Options): {
-  print: (only?: "current") => Promise<void>;
+  print: (request?: PrintRequest) => Promise<void>;
   dialog: React.ReactNode;
 } {
   const { doc, resolvedDoc, dataset, recordIndex, copies, dispatch } = options;
@@ -107,8 +118,10 @@ export function usePrintFlow(options: Options): {
   const planRef = useRef(planFor);
   planRef.current = planFor;
 
-  const print = useCallback(async (only?: "current") => {
-    const { directUsb, reminder, showStatus } = latest.current;
+  const print = useCallback(async (request: PrintRequest = {}) => {
+    const { only } = request;
+    const { reminder, showStatus } = latest.current;
+    const directUsb = latest.current.directUsb && request.via !== "dialog";
     // Prefer the direct connection when there is one: it skips the dialog, the
     // OS driver, and every layer that has caused a printing bug here.
     const transport = getTransport(directUsb ? "webusb" : "pdf");
