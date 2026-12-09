@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { layoutBarcode } from "../core/barcode/index.ts";
-import { code128MinModuleDots, densityHint, densityWarns } from "./BarcodeInspector.tsx";
+import { code128MinModuleDots, layoutBarcode } from "../core/barcode/index.ts";
+import { densityHint, densityWarns } from "./BarcodeInspector.tsx";
 
 describe("densityHint", () => {
   it("says a code is scannable, in plain words", () => {

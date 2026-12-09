@@ -16,7 +16,12 @@ import {
   type TextElement,
 } from "../core/document.ts";
 
-import { gs1MinModuleDots, isSquareSymbology, type Symbology } from "../core/barcode/index.ts";
+import {
+  code128MinModuleDots,
+  gs1MinModuleDots,
+  isSquareSymbology,
+  type Symbology,
+} from "../core/barcode/index.ts";
 import {
   chooseStock,
   documentGeometry,
@@ -214,12 +219,19 @@ export function createBarcodeElement(
   // width that 80% of a 4" label falls short of (a GS1-128 drew 2-dot, 0.25 mm
   // bars, and on a 2x1 none at all). Widened to that minimum when the label
   // has room across, else as wide as fits; never narrower than the default.
+  // Plain Code 128 likewise starts at the narrowest bar it scans reliably
+  // from (code128MinModuleDots), where the label has room; where it has not,
+  // the inspector's warning says so.
   const gs1Min = gs1MinModuleDots(symbology, doc.dpi);
+  const minModule = gs1Min ?? code128MinModuleDots(symbology, doc.dpi);
   const module = barcodeModuleSize(el);
-  if (gs1Min !== null && (module === null || module < gs1Min)) {
-    const widened = fitBarcodeBox(el, gs1Min, geometry);
-    if (barcodeModuleSize(widened) !== null && widened.widthPx <= acrossPx) {
-      return withGs1Height(widened, doc);
+  if (minModule !== null && (module === null || module < minModule)) {
+    const widened = fitBarcodeBox(el, minModule, geometry);
+    const got = barcodeModuleSize(widened);
+    // GS1 takes the widest bars that fit; Code 128 only the full minimum.
+    const enough = gs1Min !== null ? got !== null : got === minModule;
+    if (enough && widened.widthPx <= acrossPx) {
+      return gs1Min === null ? widened : withGs1Height(widened, doc);
     }
   }
 

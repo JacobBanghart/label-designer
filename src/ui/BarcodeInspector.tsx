@@ -12,6 +12,7 @@
  */
 
 import {
+  code128MinModuleDots,
   GS1_LOGISTICS_MIN_X_MM,
   gs1MinModuleDots,
   isSquareSymbology,
@@ -215,25 +216,6 @@ const VALUE_HINTS: Partial<Record<Symbology, string>> = {
   datamatrix: "Any text, including accented Latin letters.",
   pdf417: "Any text, including accented Latin letters; holds hundreds of characters.",
 };
-
-/**
- * The narrowest bar, in printer dots, that a plain Code 128 scans reliably
- * from at `dpi`; null for every other symbology.
- *
- * Three dots, or 0.25 mm if that is more (it is not at 203 or 300 DPI). Code
- * 128 tells bars and spaces of one to four modules apart, so a scanner fails
- * once an edge moves by about half a module. A thermal print gains or loses
- * about a dot at each edge; on 2-dot bars that is half a module, right at the
- * point of misreading, and long values reach 2 dots without warning because
- * that is still "scannable" by the general rule. At 3 dots the same error is
- * a third of a module. 0.25 mm (10 mil) is the usual floor for scanning a
- * linear code off a thermal label, so finer printers keep at least that.
- * GS1-128 is held to GS1's stricter minimum instead (gs1MinModuleDots).
- */
-export function code128MinModuleDots(symbology: Symbology, dpi: number): number | null {
-  if (symbology !== "code128") return null;
-  return Math.max(3, Math.ceil((0.25 / 25.4) * dpi - 1e-9));
-}
 
 /**
  * How scannable the code is, in words. "2 px per module" meant nothing to

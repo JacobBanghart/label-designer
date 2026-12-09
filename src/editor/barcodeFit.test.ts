@@ -91,6 +91,28 @@ describe("barcode box", () => {
     expect([el.y, el.heightPx]).toEqual([0, documentGeometry(doc).heightPx]);
   });
 
+  it("starts Code 128 at 3-dot bars where the label has room across", () => {
+    // BIN-001 is 132 modules: 396 dots at 3 a module. A 2x1 is 406 across.
+    for (const dpi of [203, 300]) {
+      const doc = { ...createDocument("2x1"), dpi };
+      const el = createBarcodeElement(doc, "code128");
+      expect(barcodeModuleSize(el), `${dpi}`).toBe(3);
+      expect(slack(el)).toBe(0);
+      expect(el.x).toBeGreaterThanOrEqual(0);
+      expect(el.x + el.widthPx).toBeLessThanOrEqual(documentGeometry(doc).widthPx);
+    }
+    // Already wider on a 4x6: left as it was.
+    expect(barcodeModuleSize(createBarcodeElement(createDocument("4x6"), "code128"))).toBe(4);
+  });
+
+  it("keeps the usual Code 128 box where 3-dot bars do not fit", () => {
+    // A 1" wide label (203 dots) cannot take 396; the bars stay as they were.
+    const doc = createDocument("1x1");
+    const el = createBarcodeElement(doc, "code128");
+    expect(barcodeModuleSize(el)).toBe(1);
+    expect(el.x + el.widthPx).toBeLessThanOrEqual(documentGeometry(doc).widthPx);
+  });
+
   it("leaves other symbologies at their usual height", () => {
     const doc = createDocument("4x6");
     expect(createBarcodeElement(doc, "code128").heightPx).toBe(203);
