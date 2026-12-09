@@ -1,18 +1,42 @@
+/*
+ * The UI font is Inter, the same file the app already ships for label text
+ * (src/core/fonts.ts), under its own family name so the label renderer's
+ * loading of "Inter" is untouched. Latin only: other scripts fall back to
+ * the system font.
+ */
+@font-face {
+  font-family: "UI Inter";
+  src: url("../assets/fonts/inter-latin-wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/*
+ * "Ink": the interface is ink and grey, and the brand vermilion appears once,
+ * on Print (button.primary). Selection, active tools, links and focus are ink.
+ * Every pair here was measured: text 4.5:1 or better, control edges 3:1.
+ */
 :root {
-  --bg: #f4f5f7;
+  --bg: #f3f4f6;
   --panel: #ffffff;
-  --border: #d8dbe0;
-  --text: #1c1f23;
-  /* 4.5:1 or better on every panel and highlight background used here. */
-  --muted: #646b78;
-  /* Brand: the icon's vermilion (#e8461e) only reaches 3.9:1 on white, so UI
-     text and buttons use a deeper shade that clears 4.5:1 on --panel and --bg
-     and stays clearly more orange than --danger. */
+  /* Decorative dividers only; it is 1.3:1 on white. */
+  --border: #e1e4e8;
+  /* Edges of inputs and buttons: 3.2:1 on white. */
+  --control-border: #8a909a;
+  --text: #17191e;
+  /* 5.4:1 or better on every panel and highlight background used here. */
+  --muted: #5d6470;
+  /* The icon's vermilion (#e8461e) is 3.9:1 on white, too light for a white
+     label, so Print uses a deeper shade (4.8:1) that stays clearly more orange
+     than --danger. */
   --brand: #e8461e;
-  --accent: #c2410c;
-  --accent-strong: #9a3412;
-  --accent-soft: #fff1eb;
-  --accent-faint: #fff8f5;
+  --print: #d4380d;
+  --print-hover: #b5300b;
+  --accent: #17191e;
+  --accent-strong: #000000;
+  --accent-soft: #eceef1;
+  --accent-faint: #f6f7f8;
+  --hover-bg: #f1f2f4;
   --danger: #b42318;
 }
 
@@ -38,7 +62,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    14px/1.45 system-ui,
+    13.5px/1.45 "UI Inter",
+    system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;
@@ -100,7 +125,7 @@ input[type="text"],
 textarea {
   font: inherit;
   color: inherit;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: #fff;
   border-radius: 6px;
   padding: 5px 9px;
@@ -111,7 +136,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-  border-color: #9aa1ab;
+  border-color: var(--text);
 }
 
 button:disabled {
@@ -120,10 +145,15 @@ button:disabled {
 }
 
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--print);
+  border-color: var(--print);
   color: #fff;
   font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--print-hover);
+  border-color: var(--print-hover);
 }
 
 button.danger {
@@ -186,9 +216,10 @@ input[type="number"] {
 
 .sidebar h2 {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 11.5px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 
@@ -282,6 +313,18 @@ input[type="number"] {
   min-width: 54px;
 }
 
+.toolbar .group.tools button,
+.toolbar .group.history button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.toolbar .group.tools button:hover:not(:disabled):not(.active),
+.toolbar .group.history button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hover-bg);
+}
+
 .toolbar .group.tools button.active {
   background: var(--accent);
   border-color: var(--accent);
@@ -322,8 +365,9 @@ input[type="number"] {
 }
 
 .library-list li.active .open {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .library-list .name {
@@ -658,7 +702,7 @@ input[type="number"] {
 }
 
 .zoom-controls button:hover {
-  background: var(--accent-soft);
+  background: var(--hover-bg);
 }
 
 .zoom-controls .zoom-value {
@@ -670,9 +714,10 @@ input[type="number"] {
 .sidebar-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 10px;
+  margin-bottom: 18px;
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 3px;
 }
 
 .sidebar-tabs button {
@@ -684,14 +729,17 @@ input[type="number"] {
   color: var(--muted);
 }
 
-.sidebar-tabs button:hover {
+.sidebar-tabs button:hover:not(:disabled) {
+  border-color: transparent;
   color: var(--text);
 }
 
 .sidebar-tabs button.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px rgb(23 25 30 / 0.12),
+    0 0 0 1px rgb(23 25 30 / 0.06);
 }
 
 /*
@@ -1648,8 +1696,8 @@ kbd {
   overflow: auto;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(20, 22, 26, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(23 25 30 / 0.1);
   padding: 16px 18px;
   z-index: 4;
 }
@@ -1692,8 +1740,15 @@ kbd {
   width: 100%;
 }
 
-.template-list button:hover {
+.template-list button {
+  border-color: var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.template-list button:hover:not(:disabled) {
   background: var(--accent-faint);
+  border-color: var(--text);
 }
 
 .template-name {
@@ -2354,7 +2409,7 @@ label.check {
 
 .doc-name:hover,
 .doc-name:focus {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c2410c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235d6470' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 2.5l3 3-8 8H2.5v-3z M9 4l3 3'/%3E%3C/svg%3E");
 }
 
 /* Sized to the name, so the pencil sits right after it rather than far off. */
@@ -2452,9 +2507,10 @@ label.check {
 .layer-list li.selected button,
 .layer-list li.selected button:hover:not(:disabled) {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: transparent;
   color: var(--accent);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .layer-list .layer-icon {
@@ -3238,7 +3294,7 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .record-rows button:hover {
-  background: #f7f7fb;
+  background: var(--hover-bg);
 }
 
 .record-rows button[aria-current="true"] {
@@ -3884,17 +3940,19 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .toolbar .group.right > button.primary + .menu > button {
-  border-color: var(--accent);
+  border-color: var(--print);
   border-left-color: rgb(255 255 255 / 0.45);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  background: var(--accent);
+  background: var(--print);
   color: #fff;
   padding-inline: 6px;
 }
 
 .toolbar .group.right > button.primary + .menu > button:hover:not(:disabled) {
-  filter: brightness(1.1);
+  background: var(--print-hover);
+  border-color: var(--print-hover);
+  border-left-color: rgb(255 255 255 / 0.45);
 }
 
 /* ---- about: first-visit card, help dialog footer ---- */

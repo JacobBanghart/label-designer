@@ -19,158 +19,253 @@
       of the code, so check it when the code changes. src/why/why.ts adds the
       donate and sponsor links, which depend on configuration.
     -->
-    <header class="why-top">
-      <a class="why-brand" href="/">
-        <img src="/favicon.svg" alt="" width="28" height="28" />
-        No BS Labels
-      </a>
-    </header>
+    <div class="why-wrap">
+      <header class="why-top">
+        <a class="why-brand" href="/">
+          <img src="/favicon.svg" alt="" width="30" height="30" />
+          No BS Labels
+        </a>
+        <nav class="why-nav" aria-label="On this page">
+          <a href="#get">What you get</a>
+          <a href="#printers">Printers</a>
+          <a href="#privacy">Privacy</a>
+          <a href="https://github.com/JacobBanghart/label-designer">Source</a>
+        </nav>
+      </header>
 
-    <main class="why-main">
-      <section class="why-hero">
-        <h1>Labels for thermal printers. No account, no ads, no catch.</h1>
-        <p class="why-lead">
-          No BS Labels is a free label designer that runs in your browser and prints straight to
-          your thermal printer. Open it and start.
-        </p>
-        <p><a class="why-button why-button-large" href="/">Open the editor</a></p>
-      </section>
-
-      <section aria-labelledby="why-get">
-        <h2 id="why-get">What you get</h2>
-        <ul class="why-points">
-          <li>
-            <strong>Free. All of it.</strong>
-            No paywall, no trial, no countdown, no &ldquo;pro&rdquo; tier.
-          </li>
-          <li>
-            <strong>No account.</strong>
-            Nothing to sign up for. Open the page and design.
-          </li>
-          <li>
-            <strong>No ads, no trackers.</strong>
-            No analytics and no third-party scripts. <a href="#privacy">Privacy</a>
-          </li>
-          <li>
-            <strong>Works offline.</strong>
-            After the first visit the app is saved on your device and opens without a connection.
-          </li>
-          <li>
-            <strong>Direct USB printing.</strong>
-            In Chrome or Edge on Linux, macOS and ChromeOS, print straight to the printer: no
-            driver, no print dialog. Darkness, speed and offsets are yours to set. On Windows, print
-            through your printer's driver.
-          </li>
-          <li>
-            <strong>Shipping labels from PDF.</strong>
-            Drop in a label PDF you bought elsewhere. It is cropped to the label and re-rendered at
-            your printer&rsquo;s exact resolution, so barcodes stay crisp.
-          </li>
-          <li>
-            <strong>Bulk printing from CSV.</strong>
-            Bind text and barcodes to columns, load a CSV and print the whole run. No cap on how
-            many.
-          </li>
-          <li>
-            <strong>What you see is what prints.</strong>
-            1-bit output at 203 or 300 DPI, previewed dot for dot before it prints.
-          </li>
-          <li>
-            <strong>Open source, self-hostable.</strong>
-            MIT licensed. It is a static site: run your own copy with Docker or any web server.
-          </li>
-        </ul>
-      </section>
-
-      <section id="printers" aria-labelledby="why-printers">
-        <h2 id="why-printers">Tested printers</h2>
-        <p>What has actually been printed on, and what has only been checked in software.</p>
-        <div class="why-table-wrap">
-          <table class="why-table">
-            <thead>
-              <tr>
-                <th scope="col">Printer</th>
-                <th scope="col">How</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Rollo (TSPL)</th>
-                <td>Direct USB</td>
-                <td><span class="why-ok">Tested on the printer</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Brother MFC-L2710DW</th>
-                <td>Print dialog, 3&times;5&nbsp;in and larger</td>
-                <td><span class="why-ok">Tested on the printer</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Zebra and other ZPL printers</th>
-                <td>Direct USB</td>
-                <td>
-                  Verified in software only: the output matches the Labelary ZPL viewer dot for dot.
-                  Not yet tested on a printer.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">ESC/POS receipt printers (80&nbsp;mm, 58&nbsp;mm)</th>
-                <td>Direct USB</td>
-                <td>
-                  Verified in software only: an independent ESC/POS parser rebuilds the same image.
-                  Not yet tested on a printer.
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <main>
+        <div class="why-hero">
+          <div>
+            <h1>Labels for thermal printers. No account, no ads, no catch.</h1>
+            <p class="why-lead">
+              No BS Labels is a free label designer that runs in your browser and prints straight to
+              your thermal printer. Open it and start.
+            </p>
+            <p class="why-actions">
+              <a class="why-button" href="/">Open the editor</a>
+              <a class="why-ghost" href="https://github.com/JacobBanghart/label-designer"
+                >View source &rarr;</a
+              >
+            </p>
+          </div>
+          <div class="why-art">
+            <svg
+              viewBox="0 0 380 570"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="A 4 by 6 inch shipping label"
+              class="why-art-label"
+            >
+              <rect x="1" y="1" width="378" height="568" rx="8" fill="#fff" />
+              <g fill="#17191e" font-family="'UI Inter', system-ui, sans-serif">
+                <text x="28" y="52" font-size="15" font-weight="700" letter-spacing="1">FROM</text>
+                <text x="28" y="74" font-size="15">Your Shop</text>
+                <text x="28" y="94" font-size="15">123 Example Street</text>
+                <text x="28" y="114" font-size="15">Springfield, ST 00000</text>
+                <rect x="28" y="134" width="324" height="3" />
+                <text x="28" y="166" font-size="15" font-weight="700" letter-spacing="1">
+                  SHIP TO
+                </text>
+                <text x="28" y="200" font-size="25">Recipient Name</text>
+                <text x="28" y="230" font-size="25">456 Sample Avenue</text>
+                <text x="28" y="260" font-size="25">Riverside, ST 00000</text>
+                <rect x="28" y="280" width="324" height="3" />
+                <rect x="40.0" y="300" width="8.7" height="92" />
+                <rect x="60.4" y="300" width="5.8" height="92" />
+                <rect x="69.1" y="300" width="2.9" height="92" />
+                <rect x="83.7" y="300" width="2.9" height="92" />
+                <rect x="92.4" y="300" width="11.7" height="92" />
+                <rect x="109.9" y="300" width="8.7" height="92" />
+                <rect x="130.3" y="300" width="11.7" height="92" />
+                <rect x="150.7" y="300" width="5.8" height="92" />
+                <rect x="162.3" y="300" width="5.8" height="92" />
+                <rect x="176.9" y="300" width="5.8" height="92" />
+                <rect x="194.4" y="300" width="2.9" height="92" />
+                <rect x="208.9" y="300" width="2.9" height="92" />
+                <rect x="217.7" y="300" width="5.8" height="92" />
+                <rect x="232.2" y="300" width="8.7" height="92" />
+                <rect x="249.7" y="300" width="8.7" height="92" />
+                <rect x="264.3" y="300" width="11.7" height="92" />
+                <rect x="278.8" y="300" width="2.9" height="92" />
+                <rect x="287.6" y="300" width="11.7" height="92" />
+                <rect x="302.1" y="300" width="11.7" height="92" />
+                <rect x="322.5" y="300" width="11.7" height="92" />
+                <text
+                  x="190"
+                  y="412"
+                  font-size="13"
+                  text-anchor="middle"
+                  font-family="ui-monospace, monospace"
+                  letter-spacing="2"
+                >
+                  ORDER-1001
+                </text>
+                <rect
+                  x="28"
+                  y="436"
+                  width="324"
+                  height="104"
+                  rx="12"
+                  fill="none"
+                  stroke="#17191e"
+                  stroke-width="3"
+                />
+                <text x="190" y="480" font-size="24" font-weight="800" text-anchor="middle">
+                  Thank you for your order!
+                </text>
+                <text x="190" y="510" font-size="13" text-anchor="middle">
+                  We hope you love it. Questions? Just reply.
+                </text>
+              </g>
+            </svg>
+          </div>
         </div>
-        <p class="why-note">
-          Direct USB needs Chrome or Edge; other browsers print through the print dialog. Printed on
-          something else?
-          <a href="https://github.com/JacobBanghart/label-designer/issues">Open an issue</a> and say
-          how it went.
-        </p>
-      </section>
 
-      <section id="privacy" aria-labelledby="why-privacy">
-        <h2 id="why-privacy">Privacy</h2>
-        <ul class="why-list">
-          <li><strong>No accounts.</strong> There is nothing to sign in to.</li>
-          <li><strong>No analytics, no trackers.</strong> No third-party scripts of any kind.</li>
-          <li>
-            <strong>No requests beyond loading the app.</strong> It only fetches its own files from
-            the server it came from, plus, once per visit, a small file saying who hosts this copy.
-            Nothing you make is sent anywhere. The page&rsquo;s security policy blocks connections
-            to any other site.
-          </li>
-          <li>
-            <strong>Your labels stay in this browser.</strong> They are stored on this device only.
-            Clearing the site&rsquo;s data deletes them, so export a label to keep a copy.
-          </li>
-          <li>
-            <strong>Imported files never leave your device.</strong> Images, PDFs and CSV files are
-            read in the browser and never uploaded.
-          </li>
-          <li>
-            <strong>USB printing is local.</strong> The browser talks to the printer directly; no
-            server is involved.
-          </li>
-        </ul>
-        <p class="why-note">
-          The server sees the ordinary requests for the app&rsquo;s files, like any website. Links
-          to other sites (the source code, for one) take you there when you click them.
-        </p>
-      </section>
+        <section id="get" class="why-sec" aria-labelledby="why-get">
+          <h2 id="why-get">What you get</h2>
+          <ul class="why-points">
+            <li>
+              <strong>Free. All of it.</strong>
+              No paywall, no trial, no countdown, no &ldquo;pro&rdquo; tier.
+            </li>
+            <li>
+              <strong>No account.</strong>
+              Nothing to sign up for. Open the page and design.
+            </li>
+            <li>
+              <strong>No ads, no trackers.</strong>
+              No analytics and no third-party scripts. <a href="#privacy">Privacy</a>
+            </li>
+            <li>
+              <strong>Works offline.</strong>
+              After the first visit the app is saved on your device and opens without a connection.
+            </li>
+            <li>
+              <strong>Direct USB printing.</strong>
+              In Chrome or Edge on Linux, macOS and ChromeOS, print straight to the printer: no
+              driver, no print dialog. Darkness, speed and offsets are yours to set. On Windows,
+              print through your printer's driver.
+            </li>
+            <li>
+              <strong>Shipping labels from PDF.</strong>
+              Drop in a label PDF you bought elsewhere. It is cropped to the label and re-rendered
+              at your printer&rsquo;s exact resolution, so barcodes stay crisp.
+            </li>
+            <li>
+              <strong>Bulk printing from CSV.</strong>
+              Bind text and barcodes to columns, load a CSV and print the whole run. No cap on how
+              many.
+            </li>
+            <li>
+              <strong>What you see is what prints.</strong>
+              1-bit output at 203 or 300 DPI, previewed dot for dot before it prints.
+            </li>
+            <li>
+              <strong>Open source, self-hostable.</strong>
+              MIT licensed. It is a static site: run your own copy with Docker or any web server.
+            </li>
+          </ul>
+        </section>
 
-      <p class="why-cta"><a class="why-button why-button-large" href="/">Open the editor</a></p>
-    </main>
+        <section id="printers" class="why-sec" aria-labelledby="why-printers">
+          <h2 id="why-printers">Tested printers</h2>
+          <div>
+            <p>What has actually been printed on, and what has only been checked in software.</p>
+            <div class="why-table-wrap">
+              <table class="why-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Printer</th>
+                    <th scope="col">How</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Rollo (TSPL)</th>
+                    <td>Direct USB</td>
+                    <td><span class="why-ok">Tested on the printer</span></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Brother MFC-L2710DW</th>
+                    <td>Print dialog, 3&times;5&nbsp;in and larger</td>
+                    <td><span class="why-ok">Tested on the printer</span></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Zebra and other ZPL printers</th>
+                    <td>Direct USB</td>
+                    <td class="why-sw">
+                      Verified in software only: the output matches the Labelary ZPL viewer dot for
+                      dot. Not yet tested on a printer.
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">ESC/POS receipt printers (80&nbsp;mm, 58&nbsp;mm)</th>
+                    <td>Direct USB</td>
+                    <td class="why-sw">
+                      Verified in software only: an independent ESC/POS parser rebuilds the same
+                      image. Not yet tested on a printer.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="why-note">
+              Direct USB needs Chrome or Edge; other browsers print through the print dialog.
+              Printed on something else?
+              <a href="https://github.com/JacobBanghart/label-designer/issues">Open an issue</a> and
+              say how it went.
+            </p>
+          </div>
+        </section>
 
-    <footer class="why-footer">
-      <span>MIT licensed</span>
-      <a href="https://github.com/JacobBanghart/label-designer">Source code</a>
-      <span id="why-donate" hidden></span>
-      <span id="why-sponsor" hidden></span>
-    </footer>
+        <section id="privacy" class="why-sec" aria-labelledby="why-privacy">
+          <h2 id="why-privacy">Privacy</h2>
+          <div>
+            <ul class="why-priv">
+              <li><strong>No accounts.</strong> There is nothing to sign in to.</li>
+              <li>
+                <strong>No analytics, no trackers.</strong> No third-party scripts of any kind.
+              </li>
+              <li>
+                <strong>No requests beyond loading the app.</strong> It only fetches its own files
+                from the server it came from, plus, once per visit, a small file saying who hosts
+                this copy. Nothing you make is sent anywhere. The page&rsquo;s security policy
+                blocks connections to any other site.
+              </li>
+              <li>
+                <strong>Your labels stay in this browser.</strong> They are stored on this device
+                only. Clearing the site&rsquo;s data deletes them, so export a label to keep a copy.
+              </li>
+              <li>
+                <strong>Imported files never leave your device.</strong> Images, PDFs and CSV files
+                are read in the browser and never uploaded.
+              </li>
+              <li>
+                <strong>USB printing is local.</strong> The browser talks to the printer directly;
+                no server is involved.
+              </li>
+            </ul>
+            <p class="why-note">
+              The server sees the ordinary requests for the app&rsquo;s files, like any website.
+              Links to other sites (the source code, for one) take you there when you click them.
+            </p>
+          </div>
+        </section>
+
+        <div class="why-cta">
+          <p class="why-cta-title">Open it and start.</p>
+          <a class="why-button" href="/">Open the editor</a>
+        </div>
+      </main>
+
+      <footer class="why-footer">
+        <span>MIT licensed</span>
+        <a href="https://github.com/JacobBanghart/label-designer">Source code</a>
+        <span id="why-donate" hidden></span>
+        <span id="why-sponsor" hidden></span>
+      </footer>
+    </div>
 
     <script type="module" src="/src/why/why.ts"></script>
   </body>
