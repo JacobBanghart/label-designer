@@ -206,7 +206,7 @@ describe("long-token wrapping", () => {
           widthPx: 200,
           heightPx: 180,
           rotation: 0,
-          text: "20250903ku6pmv20250903ku6pmv",
+          text: "20240117x7q2rd20240117x7q2rd",
           fontSizePx: 40,
           fontFamily: "sans-serif",
           verticalAlign: "top",

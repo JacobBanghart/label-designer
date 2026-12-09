@@ -15,7 +15,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 
 import type { CanvasFactory, CanvasLike } from "./core/canvas.ts";
-import { simicOrderLabel } from "./core/fixtures/index.ts";
+import { sampleOrderLabel } from "./core/fixtures/index.ts";
 import { documentGeometry, type LabelSizeId, type Orientation } from "./core/label.ts";
 import { assertValidRaster } from "./core/raster.ts";
 import { inToPt } from "./core/units.ts";
@@ -68,7 +68,7 @@ describe("document -> raster -> pdf", () => {
   });
 
   it("round-trips the reference order label with ink on the page", async () => {
-    const doc = simicOrderLabel();
+    const doc = sampleOrderLabel();
     const geometry = documentGeometry(doc);
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
@@ -82,7 +82,7 @@ describe("document -> raster -> pdf", () => {
   });
 
   it("emits one page per copy through the full pipeline", async () => {
-    const doc = simicOrderLabel();
+    const doc = sampleOrderLabel();
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
 
     const pdf = await PDFDocument.load(await buildPdf(raster, { copies: 4 }));

@@ -14,7 +14,7 @@ import {
 } from "../core/document.ts";
 import { layoutBarcode } from "../core/barcode/index.ts";
 import type { CanvasFactory, CanvasLike } from "../core/canvas.ts";
-import { simicOrderLabel } from "../core/fixtures/index.ts";
+import { sampleOrderLabel } from "../core/fixtures/index.ts";
 import { documentGeometry } from "../core/label.ts";
 import { getPixel } from "../core/raster.ts";
 import { rasterizeDocument } from "../raster/index.ts";
@@ -124,7 +124,7 @@ describe("setDocumentDpi", () => {
   });
 
   it("keeps a converted design on the label, and its barcode scannable", async () => {
-    const doc = setDocumentDpi(simicOrderLabel(), 300);
+    const doc = setDocumentDpi(sampleOrderLabel(), 300);
     expect(outOfBoundsIds(doc)).toEqual([]);
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
     expect([raster.widthPx, raster.heightPx, raster.dpi]).toEqual([1200, 1800, 300]);

@@ -7,10 +7,10 @@
 
 import { describe, expect, it } from "vite-plus/test";
 
-import simicExample from "../../examples/simic-order-label.json?raw";
+import orderExample from "../../examples/order-label.json?raw";
 import calibrationExample from "../../examples/calibration-4x6.json?raw";
 import { SCHEMA_VERSION, type LabelDocument } from "../core/document.ts";
-import { simicOrderLabel } from "../core/fixtures/index.ts";
+import { sampleOrderLabel } from "../core/fixtures/index.ts";
 import { documentGeometry } from "../core/label.ts";
 import { createDocument, setCustomLabelSize, setDocumentDpi } from "../editor/operations.ts";
 import { TEMPLATES } from "../editor/templates.ts";
@@ -30,9 +30,9 @@ function reason(value: unknown): string {
 
 describe("existing documents load unchanged", () => {
   const files: [string, string][] = [
-    ["examples/simic-order-label.json", simicExample],
+    ["examples/order-label.json", orderExample],
     ["examples/calibration-4x6.json", calibrationExample],
-    ["the simicOrderLabel fixture", JSON.stringify(simicOrderLabel())],
+    ["the sampleOrderLabel fixture", JSON.stringify(sampleOrderLabel())],
     ...TEMPLATES.map((t): [string, string] => [`the ${t.id} template`, JSON.stringify(t.build())]),
   ];
 
@@ -59,7 +59,7 @@ describe("existing documents load unchanged", () => {
   }
 
   it("still upgrades a v0 document with no dpi to 203", () => {
-    const { schemaVersion: _v, dpi: _d, ...v0 } = JSON.parse(simicExample) as LabelDocument;
+    const { schemaVersion: _v, dpi: _d, ...v0 } = JSON.parse(orderExample) as LabelDocument;
     const loaded = migrate(v0);
     expect(loaded?.dpi).toBe(203);
     expect(loaded?.sizeId).toBe("4x6");

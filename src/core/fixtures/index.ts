@@ -43,7 +43,7 @@ export function unalignedRaster(): MonoRaster {
 }
 
 /**
- * The reference document: the Simic Systems order label. A 4x6 portrait label
+ * The reference document: the Harbor Card Co. order label. A 4x6 portrait label
  * (812 x 1218 px) carrying text rotated 90 degrees, which is the label actually
  * printed today. The MVP is complete when this round-trips from editor to paper.
  *
@@ -59,7 +59,7 @@ export function unalignedRaster(): MonoRaster {
  * Both columns share a vertical centre of 609 (half of 1218) and are offset
  * horizontally from each other.
  */
-export function simicOrderLabel(): LabelDocument {
+export function sampleOrderLabel(): LabelDocument {
   const columnWidth = 1000; // length of the text run, along the box's x axis
   const columnHeight = 190; // thickness of the column once rotated
   const verticalCentre = 1218 / 2;
@@ -72,8 +72,8 @@ export function simicOrderLabel(): LabelDocument {
 
   return {
     schemaVersion: SCHEMA_VERSION,
-    id: "fixture-simic-order",
-    name: "Simic Systems Order",
+    id: "fixture-order",
+    name: "Harbor Card Co. Order",
     sizeId: "4x6",
     orientation: "portrait",
     dpi: DPI,
@@ -85,7 +85,7 @@ export function simicOrderLabel(): LabelDocument {
         widthPx: columnWidth,
         heightPx: columnHeight,
         rotation: 90,
-        text: "Simic Systems LLC",
+        text: "Harbor Card Co.",
         fontSizePx: 96,
         fontFamily: "sans-serif",
         bold: false,
@@ -100,7 +100,7 @@ export function simicOrderLabel(): LabelDocument {
         widthPx: columnWidth,
         heightPx: columnHeight,
         rotation: 90,
-        text: "Order Number: 20250903ku6pmv",
+        text: "Order Number: 20240117x7q2rd",
         fontSizePx: 72,
         fontFamily: "sans-serif",
         bold: false,

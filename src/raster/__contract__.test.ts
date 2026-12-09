@@ -12,7 +12,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { assertValidRaster, bytesPerRow, getPixel } from "../core/raster.ts";
 import type { CanvasFactory, CanvasLike } from "../core/canvas.ts";
 import { documentGeometry, resolveGeometry } from "../core/label.ts";
-import { simicOrderLabel } from "../core/fixtures/index.ts";
+import { sampleOrderLabel } from "../core/fixtures/index.ts";
 import { DPI } from "../core/units.ts";
 
 import { rasterizeDocument, thresholdImageData } from "./index.ts";
@@ -79,7 +79,7 @@ describe("thresholdImageData", () => {
 
 describe("rasterizeDocument", () => {
   it("produces a raster matching the document's resolved label geometry", async () => {
-    const doc = simicOrderLabel();
+    const doc = sampleOrderLabel();
     const geometry = documentGeometry(doc);
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
@@ -91,7 +91,7 @@ describe("rasterizeDocument", () => {
   });
 
   it("swaps dimensions for landscape orientation", async () => {
-    const doc = { ...simicOrderLabel(), orientation: "landscape" as const };
+    const doc = { ...sampleOrderLabel(), orientation: "landscape" as const };
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
 
@@ -106,7 +106,7 @@ describe("rasterizeDocument", () => {
   // must follow both -- never the 203 DPI default.
   it("renders a custom-size, 300 DPI document at that geometry and DPI", async () => {
     const doc = {
-      ...simicOrderLabel(),
+      ...sampleOrderLabel(),
       sizeId: "custom" as const,
       customSize: { shape: "rect" as const, widthIn: 3, heightIn: 2 },
       dpi: 300,
@@ -123,7 +123,7 @@ describe("rasterizeDocument", () => {
   });
 
   it("renders text as some black pixels rather than a blank label", async () => {
-    const doc = simicOrderLabel();
+    const doc = sampleOrderLabel();
 
     const raster = await rasterizeDocument(doc, { createCanvas: nodeCanvas });
 

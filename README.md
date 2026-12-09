@@ -242,7 +242,7 @@ JSON and delete something.
 
 ## Examples
 
-`examples/simic-order-label.json` is a complete 4×6 order label — import it
+`examples/order-label.json` is a complete 4×6 order label — import it
 with the Import button to see a realistic design. Exported labels are plain
 JSON and can be committed, diffed, and shared.
 
