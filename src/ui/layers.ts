@@ -22,6 +22,8 @@ export interface LayerRow {
   selected: boolean;
   /** Lies at least partly outside the label, so it will be cut off. */
   clipped: boolean;
+  /** Clipped only by a band of the label the printer can't print. */
+  unprintable: boolean;
   /** Position in paint order (0 = bottom), for moveTo. */
   paintIndex: number;
 }
@@ -55,6 +57,7 @@ export function layerRows(
   doc: Pick<LabelDocument, "elements">,
   selectedIds: readonly string[] = [],
   clippedIds: readonly string[] = [],
+  bandIds: readonly string[] = [],
 ): LayerRow[] {
   const unnamedCount = new Map<string, number>();
   for (const el of doc.elements) {
@@ -77,6 +80,7 @@ export function layerRows(
       label,
       selected: selectedIds.includes(el.id),
       clipped: clippedIds.includes(el.id),
+      unprintable: bandIds.includes(el.id),
       paintIndex,
     };
   });
@@ -109,11 +113,14 @@ function ownLabel(el: Element): string | null {
  * whose label already is its kind -- "Rectangle", "Rectangle 2" -- says it
  * once, not "Rectangle: Rectangle".
  */
-export function layerName(row: Pick<LayerRow, "kindName" | "label" | "clipped">): string {
+export function layerName(
+  row: Pick<LayerRow, "kindName" | "label" | "clipped"> & { unprintable?: boolean },
+): string {
   const repeats =
     row.label === row.kindName ||
     (/^ \d+$/.test(row.label.slice(row.kindName.length)) && row.label.startsWith(row.kindName));
   const name = repeats ? row.label : `${row.kindName}: ${row.label}`;
+  if (row.unprintable) return `${name}, where the printer can’t print`;
   return row.clipped ? `${name}, outside the label` : name;
 }
 

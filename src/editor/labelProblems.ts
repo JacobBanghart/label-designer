@@ -4,6 +4,8 @@
  *
  *   - a barcode that will not encode (blocking: it would print as nothing);
  *   - elements past the label's edge, cut off on print -- "Move onto label";
+ *   - elements on the label but where the printer can't print (a receipt's
+ *     or Brother DK label's unprintable bands) -- the same fix;
  *   - text that does not fit its box, printed cut off -- "Shrink to fit";
  *   - an image whose 1-bit result loses most of its ink -- "Use Photo".
  *
@@ -20,7 +22,7 @@ import {
   type LabelDocument,
 } from "../core/document.ts";
 import { layoutText, type TextMeasureContext } from "../core/textLayout.ts";
-import { outOfBoundsIds } from "./bounds.ts";
+import { outOfBoundsIds, unprintableBandIds } from "./bounds.ts";
 import { barcodeProblems } from "./preflight.ts";
 
 export type LabelFix =
@@ -32,7 +34,7 @@ export type LabelFix =
   | { kind: "dither"; label: "Use Photo" };
 
 export interface LabelProblem {
-  kind: "barcode" | "off-label" | "overflow" | "ink";
+  kind: "barcode" | "off-label" | "unprintable" | "overflow" | "ink";
   /** The elements concerned, for Select and for the fix. */
   ids: readonly string[];
   message: string;
@@ -90,7 +92,8 @@ export function labelProblems(
     }
   }
 
-  const clipped = outOfBoundsIds(doc);
+  const inBand = new Set(unprintableBandIds(doc));
+  const clipped = outOfBoundsIds(doc).filter((id) => !inBand.has(id));
   if (clipped.length > 0) {
     soft.push({
       kind: "off-label",
@@ -99,6 +102,19 @@ export function labelProblems(
         clipped.length === 1
           ? `${describe(byId.get(clipped[0]!)!)} extends past the label and will be cut off.`
           : `${clipped.length} elements extend past the label and will be cut off.`,
+      blocking: false,
+      fix: { kind: "clamp", label: "Move onto label" },
+    });
+  }
+  if (inBand.size > 0) {
+    const ids = [...inBand];
+    soft.push({
+      kind: "unprintable",
+      ids,
+      message:
+        ids.length === 1
+          ? `${describe(byId.get(ids[0]!)!)} sits where the printer can’t print and will be cut off.`
+          : `${ids.length} elements sit where the printer can’t print and will be cut off.`,
       blocking: false,
       fix: { kind: "clamp", label: "Move onto label" },
     });

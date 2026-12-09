@@ -88,6 +88,20 @@ export function outOfBoundsIds(doc: LabelDocument): string[] {
 }
 
 /**
+ * Ids of the elements clipped only because they reach into a band the
+ * printer never prints (a receipt's sides, a Brother DK label's strips and
+ * ends) while staying on the label: worded differently, as nothing about
+ * them looks off the label.
+ */
+export function unprintableBandIds(doc: LabelDocument): string[] {
+  const geometry = documentGeometry(doc);
+  const label = { ...geometry, unprintableXPx: 0, unprintableYPx: 0 };
+  return doc.elements
+    .filter((el) => isOutOfBounds(el, geometry) && !isOutOfBounds(el, label))
+    .map((el) => el.id);
+}
+
+/**
  * Move the given elements back onto the label.
  *
  * Necessary, not merely convenient: the canvas is sized to the label, so an

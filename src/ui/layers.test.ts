@@ -104,6 +104,9 @@ describe("naming (round 3)", () => {
       "Rectangle 2, outside the label",
     );
     expect(layerName({ kindName: "Text", label: "Ship to", clipped: false })).toBe("Text: Ship to");
+    expect(
+      layerName({ kindName: "Text", label: "Ship to", clipped: true, unprintable: true }),
+    ).toBe("Text: Ship to, where the printer can’t print");
     expect(layerName({ kindName: "Text", label: "Text 2 go", clipped: false })).toBe(
       "Text: Text 2 go",
     );

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LabelDocument, TextElement } from "../core/document.ts";
 import { resolveGeometry } from "../core/label.ts";
-import { clampIntoBounds, isOutOfBounds, outOfBoundsIds } from "./bounds.ts";
+import { clampIntoBounds, isOutOfBounds, outOfBoundsIds, unprintableBandIds } from "./bounds.ts";
 import { createDocument } from "./operations.ts";
 
 const rect = resolveGeometry("4x6", "portrait"); // 812 x 1218
@@ -103,6 +103,9 @@ describe("Brother DK side strips", () => {
       elements: [text("edge", 2, 100)],
     };
     expect(outOfBoundsIds(doc)).toEqual(["edge"]);
+    expect(unprintableBandIds(doc)).toEqual(["edge"]);
+    const off = { ...doc, elements: [text("off", -50, 100)] };
+    expect([outOfBoundsIds(off), unprintableBandIds(off)]).toEqual([["off"], []]);
     const fixed = clampIntoBounds(doc, ["edge"]);
     expect(fixed.elements[0]!.x).toBe(18);
     expect(outOfBoundsIds(fixed)).toEqual([]);

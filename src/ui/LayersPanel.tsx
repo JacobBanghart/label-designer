@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import { unprintableBandIds } from "../editor/bounds.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { dropIndex, layerName, layerRows, reorderTargets, type LayerIcon } from "./layers.ts";
 import { rovingIndex } from "./rovingIndex.ts";
@@ -41,7 +42,7 @@ function openByDefault(): boolean {
 export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
   const [open, setOpen] = usePersistentFlag("label-designer:layers-open", openByDefault());
   const rows = useMemo(
-    () => layerRows(doc, selectedIds, clippedIds),
+    () => layerRows(doc, selectedIds, clippedIds, unprintableBandIds(doc)),
     [doc, selectedIds, clippedIds],
   );
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -199,7 +200,11 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
                   >
                     <KindIcon icon={row.icon} />
                     <span className="layer-label">{row.label}</span>
-                    {row.clipped && <span className="layer-flag">off label</span>}
+                    {row.clipped && (
+                      <span className="layer-flag">
+                        {row.unprintable ? "can’t print" : "off label"}
+                      </span>
+                    )}
                   </button>
                   {coarse && (
                     <MoveButtons

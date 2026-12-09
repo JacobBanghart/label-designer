@@ -11,7 +11,7 @@ import { documentGeometry, documentSheet, formatDimensions, stockUse } from "../
 import { getTransport } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createBlankLike, documentDpi, nextId } from "../editor/operations.ts";
-import { outOfBoundsIds } from "../editor/bounds.ts";
+import { outOfBoundsIds, unprintableBandIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
@@ -672,6 +672,11 @@ export function App() {
    * printed label.
    */
   const clippedIds = useMemo(() => outOfBoundsIds(doc), [doc]);
+  /** Every clipped element is on the label, only in a band the printer can't reach. */
+  const bandOnly = useMemo(
+    () => clippedIds.length > 0 && unprintableBandIds(doc).length === clippedIds.length,
+    [doc, clippedIds],
+  );
 
   /*
    * Selecting an element pulls the sidebar back to Design from the Data tab,
@@ -1595,9 +1600,11 @@ export function App() {
             {clippedIds.length > 0 && (
               <div className="warning">
                 <span>
-                  {clippedIds.length} element{clippedIds.length === 1 ? "" : "s"} extend
-                  {clippedIds.length === 1 ? "s" : ""} past the label and will be cut off when
-                  printed.
+                  {bandOnly
+                    ? clippedIds.length === 1
+                      ? "1 element sits where the printer can’t print."
+                      : `${clippedIds.length} elements sit where the printer can’t print.`
+                    : `${clippedIds.length} element${clippedIds.length === 1 ? "" : "s"} extend${clippedIds.length === 1 ? "s" : ""} past the label and will be cut off when printed.`}
                 </span>
                 {/*
                   These buttons are the only handles on a strayed element: the

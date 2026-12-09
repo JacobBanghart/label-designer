@@ -142,3 +142,30 @@ describe("labelProblems, grouped", () => {
     ]);
   });
 });
+
+describe("labelProblems, unprintable bands", () => {
+  it("says content in a band sits where the printer can't print, not off the label", () => {
+    // DK-1202 at 300 DPI: 18-dot strips down the sides, 35-dot ends.
+    const base = { ...createDocument("brother-dk1202"), dpi: 300 };
+    const inStrip = { ...createTextElement(base, "Edge"), id: "strip", x: 4, y: 200 };
+    const offLabel = { ...createTextElement(base, "Gone"), id: "off", x: -80, y: 400 };
+    let doc = addElement(base, inStrip);
+    let problems = labelProblems(doc);
+    expect(problems).toEqual([
+      {
+        kind: "unprintable",
+        ids: ["strip"],
+        message: "Text “Edge” sits where the printer can’t print and will be cut off.",
+        blocking: false,
+        fix: { kind: "clamp", label: "Move onto label" },
+      },
+    ]);
+    doc = addElement(doc, offLabel);
+    problems = labelProblems(doc);
+    expect(problems.map((p) => [p.kind, p.ids])).toEqual([
+      ["off-label", ["off"]],
+      ["unprintable", ["strip"]],
+    ]);
+    expect(problems[0]!.message).toBe("Text “Gone” extends past the label and will be cut off.");
+  });
+});
