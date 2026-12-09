@@ -25,6 +25,7 @@ import {
   backupImportMessage,
   downloadBackup,
   importBackup,
+  isBackupText,
   parseBackup,
 } from "../storage/backup.ts";
 import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
@@ -733,34 +734,6 @@ export function App() {
     setNameRequest((n) => n + 1);
   }, [createAndOpen, dataset, dispatch, doc, flushAutosave, toast.show]);
 
-  /** Open a .json label design as a label of its own, never over an existing one. */
-  const importLabelFile = useCallback(
-    async (file: File) => {
-      const parsed = parseLabelFile(await file.text());
-      if (!parsed.ok) {
-        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
-        return;
-      }
-      if (!flushAutosave()) return;
-      // Never under an id already in use: see planImport.
-      const plan = planImport(loadLibrary(), parsed.doc);
-      if (plan.kind === "same") {
-        handleOpen(plan.doc);
-        if (blankId && blankId !== plan.doc.id) setLibrary(removeFromLibrary(blankId));
-      } else createAndOpen(plan.doc, undefined, true);
-      clearStatus();
-      toast.show({
-        message:
-          plan.kind === "same"
-            ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
-            : plan.kind === "copy"
-              ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
-              : `Imported “${plan.doc.name}”.`,
-      });
-    },
-    [createAndOpen, flushAutosave, handleOpen, blankId, toast.show, showStatus, clearStatus],
-  );
-
   /** Download every label, its data and the templates as one file. */
   const exportAllLabels = useCallback(() => {
     // The open label's newest edits can still be inside the autosave debounce.
@@ -772,11 +745,11 @@ export function App() {
   }, [flushAutosave, toast.show]);
 
   /** Merge a backup file into the library, never overwriting a saved label. */
-  const importBackupFile = useCallback(
-    async (file: File) => {
-      const parsed = parseBackup(await file.text());
+  const importBackupText = useCallback(
+    (fileName: string, text: string) => {
+      const parsed = parseBackup(text);
       if (!parsed.ok) {
-        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
+        showStatus("error", `Could not import ${fileName}: ${parsed.reason}`);
         return;
       }
       if (!flushAutosave()) return;
@@ -804,6 +777,49 @@ export function App() {
       toast.show({ message: backupImportMessage(plan, parsed.skipped) });
     },
     [blankId, clearStatus, dispatch, flushAutosave, showStatus, toast.show, userTemplates.reload],
+  );
+
+  /** Open a .json label design as a label of its own, never over an existing one. */
+  const importLabelFile = useCallback(
+    async (file: File) => {
+      const text = await file.text();
+      // A whole-library backup picked here instead of under Labels → Backup.
+      if (isBackupText(text)) {
+        importBackupText(file.name, text);
+        return;
+      }
+      const parsed = parseLabelFile(text);
+      if (!parsed.ok) {
+        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
+        return;
+      }
+      if (!flushAutosave()) return;
+      // Never under an id already in use: see planImport.
+      const plan = planImport(loadLibrary(), parsed.doc);
+      if (plan.kind === "same") {
+        handleOpen(plan.doc);
+        if (blankId && blankId !== plan.doc.id) setLibrary(removeFromLibrary(blankId));
+      } else createAndOpen(plan.doc, undefined, true);
+      clearStatus();
+      toast.show({
+        message:
+          plan.kind === "same"
+            ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
+            : plan.kind === "copy"
+              ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
+              : `Imported “${plan.doc.name}”.`,
+      });
+    },
+    [
+      createAndOpen,
+      flushAutosave,
+      handleOpen,
+      blankId,
+      toast.show,
+      showStatus,
+      clearStatus,
+      importBackupText,
+    ],
   );
 
   /**
@@ -1553,7 +1569,9 @@ export function App() {
                 onRestore={restoreFromTrash}
                 onUndoDelete={labelUndo.run}
                 onExportAll={exportAllLabels}
-                onImportBackup={(file) => void importBackupFile(file)}
+                onImportBackup={(file) =>
+                  void file.text().then((text) => importBackupText(file.name, text))
+                }
                 reveal={libraryReveal}
               />
             ) : sidebarTab === "data" ? (

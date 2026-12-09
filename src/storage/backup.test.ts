@@ -10,6 +10,7 @@ import {
   backupFromStorage,
   backupImportMessage,
   importBackup,
+  isBackupText,
   parseBackup,
   planBackupMerge,
 } from "./backup.ts";
@@ -76,6 +77,14 @@ describe("export", () => {
 
   it("names the file by local date", () => {
     expect(backupFileName(new Date(2026, 0, 5))).toBe("no-bs-labels-backup-2026-01-05.json");
+  });
+});
+
+describe("isBackupText", () => {
+  it("tells a backup from a label design", () => {
+    expect(isBackupText(JSON.stringify(backupFromStorage()))).toBe(true);
+    expect(isBackupText(JSON.stringify(doc("a")))).toBe(false);
+    expect(isBackupText("not json")).toBe(false);
   });
 });
 

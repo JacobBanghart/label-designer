@@ -105,6 +105,20 @@ export function downloadBackup(now: Date = new Date()): number {
   return backup.labels.length;
 }
 
+/** Whether `text` is a backup file (good or not), rather than a single label design. */
+export function isBackupText(text: string): boolean {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return (
+      typeof raw === "object" &&
+      raw !== null &&
+      (raw as { format?: unknown }).format === BACKUP_FORMAT
+    );
+  } catch {
+    return false;
+  }
+}
+
 export type BackupFileResult = { ok: true; backup: Backup } | { ok: false; reason: string };
 
 function isDataset(value: unknown): value is Dataset {
