@@ -261,15 +261,17 @@ export function App() {
       : printTarget === "serial"
         ? (serial.name ?? "the serial port")
         : null;
-  /** What the Print button says it goes through. */
+  /** What the Print button says it goes through. Sheet stock always uses the dialog. */
   const routeTag =
-    printTarget === "usb"
-      ? " (USB)"
-      : printTarget === "serial"
-        ? " (Serial)"
-        : printTarget === "text"
-          ? " (ZPL)"
-          : "";
+    documentSheet(doc) !== null
+      ? ""
+      : printTarget === "usb"
+        ? " (USB)"
+        : printTarget === "serial"
+          ? " (Serial)"
+          : printTarget === "text"
+            ? " (ZPL)"
+            : "";
   const printReminder = usePrintReminder();
   const pdfPicker = usePdfPagePicker();
   const sheetPicker = useSheetPicker();
