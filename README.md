@@ -147,6 +147,16 @@ you use, carry over the security headers (including the CSP), serve `.mjs` as
 JavaScript (pdf.js loads its worker as a module), cache `/assets/` forever and
 revalidate `index.html`. Both setups below already do.
 
+The build has two pages: the editor at `/` and a short pitch page at `/why`
+(`why.html`, served without the extension). Serve unknown paths with
+`index.html`, as both setups below do.
+
+`/hosting.json` is optional. A host that sponsors the public instance writes
+`{"sponsor":"ferrix"}` there, and the app then shows a "Hosting sponsored by"
+line. Leave it out on your own copy; a 404 or the `index.html` fallback both
+mean "no sponsor". Donate links appear only once `DONATE_URL` in
+`src/site/links.ts` is set.
+
 ### Cloudflare Workers
 
 The public instance runs on Cloudflare Workers static assets. `wrangler.jsonc`
@@ -245,6 +255,28 @@ JSON and delete something.
 `examples/order-label.json` is a complete 4×6 order label — import it
 with the Import button to see a realistic design. Exported labels are plain
 JSON and can be committed, diffed, and shared.
+
+## Tested printers
+
+What has actually been printed on, and what has only been checked in software:
+
+| Printer                                 | How                             | Status                                                                                                         |
+| --------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Rollo (TSPL)                            | Direct USB                      | Tested on the printer                                                                                          |
+| Brother MFC-L2710DW                     | Print dialog, 3×5 in and larger | Tested on the printer                                                                                          |
+| Zebra and other ZPL printers            | Direct USB                      | Verified in software only (matches the Labelary ZPL viewer dot for dot); not yet tested on a printer           |
+| ESC/POS receipt printers (80 mm, 58 mm) | Direct USB                      | Verified in software only (an independent ESC/POS parser rebuilds the same image); not yet tested on a printer |
+
+Printed on something else? Please open an issue saying how it went.
+
+## Privacy
+
+No accounts, no analytics, no trackers, no third-party scripts. The app only
+fetches its own files from the server it was loaded from (plus `/hosting.json`,
+below); the Content Security Policy (`connect-src 'self'`) blocks anything
+else. Labels live in this browser's `localStorage` on this device, and imported
+images, PDFs and CSV files are read in the browser and never uploaded. The same
+statement is on the app's `/why` page.
 
 ## Printing
 
