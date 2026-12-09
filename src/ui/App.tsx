@@ -194,7 +194,7 @@ export function App() {
    * empty doc straight back. Seeding means no empty document ever exists.
    */
   const [initialDoc] = useState(() => loadActive() ?? undefined);
-  const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo } =
+  const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo, history } =
     useEditor(initialDoc);
   useAutoHeight(doc, dispatch);
   /**
@@ -1525,7 +1525,7 @@ export function App() {
           <p id="canvas-help" className="visually-hidden">
             {t("app.canvasHelp")}
           </p>
-          <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
+          <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} history={history} />
           {contextMenu.element}
           {doc.elements.length === 0 && tool === null && (
             <EmptyState
@@ -1672,6 +1672,7 @@ export function App() {
           className={sheet.dragging ? "sidebar dragging" : "sidebar"}
           ref={sidebarRef}
           data-sheet={sheet.snap}
+          aria-label={t("app.sidebar")}
           style={narrow ? undefined : sidebarWidth.style}
         >
           <SheetHandle sheet={sheet} />
@@ -1679,6 +1680,7 @@ export function App() {
           <div
             className="sidebar-tabs"
             role="tablist"
+            aria-label={t("app.sidebar.tabs")}
             onKeyDown={(event) => tablistKeyDown(event, SIDEBAR_TABS, sidebarTab, setSidebarTab)}
           >
             <button

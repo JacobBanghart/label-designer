@@ -279,6 +279,9 @@ export const app = {
   // The sidebar's divider and the phone's sheet handle
   "app.resizer.label": "Resize sidebar",
   "app.resizer.title": "Drag to resize the sidebar. Double-click to reset.",
+  // The sidebar's landmark name, and its Design / Data / Printer / Labels tab list.
+  "app.sidebar": "Editor panel",
+  "app.sidebar.tabs": "Panel sections",
   // {action}: "Raise the panel" or "Lower the panel".
   "app.sheetHandle.title": "{action} (drag, or ↑ / ↓)",
 } satisfies Record<string, string>;

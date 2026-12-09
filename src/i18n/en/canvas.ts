@@ -32,6 +32,24 @@ export const canvas = {
   // {element} is a description above; {position} its place in paint order.
   "canvas.selection.one": "{element}, {position} of {total}",
 
+  // Said after a change the canvas cannot show a screen reader: a delete, an
+  // undo or a redo. {element} is a description above; {change} one of the
+  // removed/restored lines; {selection} the selection as read above.
+  "canvas.change.deleted": "Deleted {element}",
+  "canvas.change.deletedMany":
+    "{count, plural, one {Deleted # element} other {Deleted # elements}}",
+  "canvas.change.removed": "{element} removed",
+  "canvas.change.removedMany":
+    "{count, plural, one {# element removed} other {# elements removed}}",
+  "canvas.change.restored": "{element} restored",
+  "canvas.change.restoredMany":
+    "{count, plural, one {# element restored} other {# elements restored}}",
+  "canvas.change.undone": "Undone",
+  "canvas.change.redone": "Redone",
+  "canvas.change.undoneWith": "Undone: {change}",
+  "canvas.change.redoneWith": "Redone: {change}",
+  "canvas.change.withSelection": "{change}. {selection}",
+
   // Hints worded for the pointer in hand: "touch" for a finger, "mouse" otherwise.
   "canvas.hint.nothingSelected.touch":
     "Add a text element, or tap one on the label to edit it. Drag to move, use the handles to resize and rotate.",

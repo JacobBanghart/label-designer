@@ -503,6 +503,8 @@ export function useEditor(initial?: LabelDocument) {
     dispatch,
     canUndo: canUndo(state.history),
     canRedo: canRedo(state.history),
+    /** For telling an undo or redo apart from a new step (changeAnnouncement.ts). */
+    history: state.history,
   };
 }
 
