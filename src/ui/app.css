@@ -3930,6 +3930,8 @@ dialog.modal[data-scroll~="down"]::after {
 
 .about-links .hosting-sponsor {
   font-size: inherit;
+}
+
 /* ---- Windows: printing options, serial port, text queue ---- */
 
 .windows-help-options {
