@@ -8,7 +8,7 @@
  * here and in the library -- the same thing the rulers show.
  */
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import {
@@ -24,6 +24,7 @@ import { Modal } from "./Modal.tsx";
 import { NumberInput, parseNumberDraft } from "./NumberInput.tsx";
 import { useMediaQuery } from "./useMediaQuery.ts";
 import { StockLibraryDialog } from "./StockLibrary.tsx";
+import { isSelectConfirmKey, isSelectNavigationKey } from "./selectKeys.ts";
 import {
   CUSTOM_OPTION,
   LIBRARY_OPTION,
@@ -82,7 +83,16 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
   const [recent, remember] = useRecentSizes();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  /**
+   * A dialog option the keyboard stepped onto, shown as chosen and opened by
+   * Enter or Space rather than on arrival (see selectKeys.ts).
+   */
+  const [pending, setPending] = useState<"dialog" | "library" | null>(null);
+  /** The key being handled steps the closed select: its `change` is a step. */
+  const stepping = useRef(false);
   const menu = sizeMenu(doc, recent);
+  const openDialog = (which: "dialog" | "library") =>
+    which === "dialog" ? setDialogOpen(true) : setLibraryOpen(true);
   const roomy = useMediaQuery(ROOMY_TOOLBAR);
 
   return (
@@ -90,16 +100,39 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
       <label htmlFor={id}>{t("library.sizePicker.label")}</label>
       <select
         id={id}
-        value={menu.value}
+        value={
+          pending === "dialog" ? CUSTOM_OPTION : pending === "library" ? LIBRARY_OPTION : menu.value
+        }
         title={t("library.sizePicker.title")}
+        onKeyDown={(event) => {
+          if (pending && isSelectConfirmKey(event.key)) {
+            event.preventDefault();
+            setPending(null);
+            openDialog(pending);
+            return;
+          }
+          if (pending && event.key === "Escape") setPending(null);
+          stepping.current = isSelectNavigationKey(event);
+        }}
+        onKeyUp={() => {
+          stepping.current = false;
+        }}
+        onBlur={() => setPending(null)}
         onChange={(event) => {
           const choice = readSizeMenu(event.target.value, recent);
+          const stepped = stepping.current;
+          stepping.current = false;
+          setPending(null);
+          if (choice.kind === "dialog" || choice.kind === "library") {
+            if (stepped) setPending(choice.kind);
+            else openDialog(choice.kind);
+            return;
+          }
           if (choice.kind === "preset") onPreset(choice.sizeId);
           else if (choice.kind === "custom") {
             remember(choice.stock);
             onStock(onScreen(choice.stock, doc.orientation));
-          } else if (choice.kind === "dialog") setDialogOpen(true);
-          else if (choice.kind === "library") setLibraryOpen(true);
+          }
         }}
       >
         {menu.presets.map((option) => (
