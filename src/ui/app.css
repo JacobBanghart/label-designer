@@ -3876,3 +3876,38 @@ dialog.modal[data-scroll~="down"]::after {
 .toolbar .group.right > button.primary + .menu > button:hover:not(:disabled) {
   filter: brightness(1.1);
 }
+
+/* ---- about: first-visit card, help dialog footer ---- */
+
+.toast.intro-card {
+  --notice-color: var(--accent);
+  align-items: flex-start;
+}
+
+.intro-card a,
+.about-links a {
+  color: var(--accent);
+}
+
+.intro-links {
+  white-space: nowrap;
+}
+
+.hosting-sponsor {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.about-links .hosting-sponsor {
+  font-size: inherit;
+}

@@ -75,6 +75,7 @@ import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { useAppUpdate } from "./appUpdate.ts";
 import { UpdateNotice } from "./UpdateNotice.tsx";
+import { IntroCard } from "./IntroCard.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
 import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
 import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
@@ -1418,6 +1419,7 @@ export function App() {
             />
             <Toast toast={toast.toast} dismiss={toast.dismiss} />
             <UpdateNotice update={appUpdate} />
+            <IntroCard />
           </div>
         </main>
 

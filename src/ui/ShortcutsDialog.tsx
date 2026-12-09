@@ -7,6 +7,7 @@
 
 import { useEffect } from "react";
 
+import { AboutLinks } from "./AboutLinks.tsx";
 import { Modal } from "./Modal.tsx";
 import { keyParts, SHORTCUTS, type ShortcutSection } from "./shortcuts.ts";
 import { TOUCH_GESTURES } from "./touchHelp.ts";
@@ -62,6 +63,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           </table>
         ))}
       </div>
+      <AboutLinks />
     </Modal>
   );
 }
