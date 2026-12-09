@@ -24,6 +24,7 @@ import {
   type RecordProblem,
 } from "../core/merge.ts";
 import type { TextMeasureContext } from "../core/textLayout.ts";
+import { t } from "../i18n/index.ts";
 
 export interface RunProblems {
   /** Records in the run. */
@@ -76,22 +77,27 @@ export function validRecords(dataset: Dataset, problems: RunProblems): Dataset {
  */
 export function rowList(rows: readonly number[], shown = 4): string {
   const numbers = rows.map((row) => String(row + 1));
-  if (numbers.length === 0) return "no rows";
-  if (numbers.length === 1) return `row ${numbers[0]}`;
+  if (numbers.length === 0) return t("data.rows.none");
+  if (numbers.length === 1) return t("data.rows.one", { row: numbers[0]! });
+  const separator = t("data.rows.separator");
   if (numbers.length > shown + 1) {
-    return `rows ${numbers.slice(0, shown).join(", ")} and ${numbers.length - shown} more`;
+    return t("data.rows.more", {
+      list: numbers.slice(0, shown).join(separator),
+      count: numbers.length - shown,
+    });
   }
-  return `rows ${numbers.slice(0, -1).join(", ")} and ${numbers.at(-1)}`;
+  return t("data.rows.list", {
+    list: numbers.slice(0, -1).join(separator),
+    last: numbers.at(-1)!,
+  });
 }
-
-const labels = (n: number) => (n === 1 ? "1 label" : `${n} labels`);
 
 /** Headline for the blocking rows, e.g. "2 of 10 records won’t print: their barcode won’t encode." */
 export function blockingSummary(problems: RunProblems): string | null {
   const rows = problems.blockedRows.length;
   if (rows === 0) return null;
-  if (problems.total === 1) return "This record won’t print: its barcode won’t encode.";
-  return `${rows} of ${problems.total} records won’t print: ${rows === 1 ? "its" : "their"} barcode won’t encode.`;
+  if (problems.total === 1) return t("data.run.blockingOne");
+  return t("data.run.blocking", { rows, total: problems.total });
 }
 
 /** Headline for the soft problems, e.g. "3 of 10 records may not print as intended." */
@@ -99,8 +105,8 @@ export function softSummary(problems: RunProblems): string | null {
   const rows = new Set(problems.soft.map((p) => p.row)).size;
   if (rows === 0) return null;
   return problems.total === 1
-    ? "This record may not print as intended."
-    : `${rows} of ${problems.total} records may not print as intended.`;
+    ? t("data.run.softOne")
+    : t("data.run.soft", { rows, total: problems.total });
 }
 
 export type RunVerb = "Print" | "Export";
@@ -117,23 +123,34 @@ export function runGoLabel(
   if (problems.blockedRows.length > 0) {
     const valid = problems.validRows.length;
     if (valid === 0) return null;
-    return valid === 1 ? `${verb} the 1 valid label` : `${verb} the ${valid} valid labels`;
+    return t("data.run.goValid", { verb, count: valid });
   }
-  return problems.soft.length > 0 ? `${plain} anyway` : plain;
+  // The bare verb is translated here; a caller's own wording ("Export PDF")
+  // arrives already in the current language.
+  if (plain === verb) {
+    return problems.soft.length > 0
+      ? t("data.run.anywayVerb", { verb })
+      : t("data.run.verb", { verb });
+  }
+  return problems.soft.length > 0 ? t("data.run.anyway", { action: plain }) : plain;
 }
 
 /** What going ahead leaves out, for the dialog and the report afterwards; null when nothing. */
 export function skippedNote(problems: RunProblems): string | null {
   if (problems.blockedRows.length === 0 || problems.validRows.length === 0) return null;
   const rows = rowList(problems.blockedRows);
-  return `Skips ${rows}, so ${labels(problems.validRows.length)} instead of ${problems.total}.`;
+  return t("data.run.skippedNote", {
+    rows,
+    count: problems.validRows.length,
+    total: problems.total,
+  });
 }
 
 /** Appended to the success report of a run that skipped rows. */
 export function skippedReport(problems: RunProblems): string {
   if (problems.blockedRows.length === 0) return "";
   const rows = rowList(problems.blockedRows);
-  return ` Skipped ${rows} (barcode won’t encode).`;
+  return ` ${t("data.run.skippedReport", { rows })}`;
 }
 
 /**

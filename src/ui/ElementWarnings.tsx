@@ -22,6 +22,7 @@ import { barcodeFailure, InvalidBarcode } from "./BarcodeNode.tsx";
 import { measureContext } from "./textMeasure.ts";
 import { useInkLossIds } from "./useImageInk.ts";
 import { useFontsVersion } from "./useFonts.ts";
+import { useT } from "../i18n/react.ts";
 
 const WARN = "#b54708";
 
@@ -34,19 +35,20 @@ export interface ElementWarning {
 export function useElementWarnings(elements: readonly Element[]): ElementWarning[] {
   const inkLoss = useInkLossIds(elements);
   const fonts = useFontsVersion();
+  const t = useT();
   return useMemo(() => {
     void fonts;
     const ctx = measureContext();
     const warnings: ElementWarning[] = [];
     for (const el of elements) {
       if (isTextElement(el) && ctx && layoutText(ctx, el).overflow) {
-        warnings.push({ id: el.id, message: "Text doesn't fit" });
+        warnings.push({ id: el.id, message: t("inspector.warning.textOverflow") });
       } else if (inkLoss.has(el.id)) {
-        warnings.push({ id: el.id, message: "Mostly lost in 1-bit" });
+        warnings.push({ id: el.id, message: t("inspector.warning.inkLoss") });
       }
     }
     return warnings;
-  }, [elements, inkLoss, fonts]);
+  }, [elements, inkLoss, fonts, t]);
 }
 
 /** Width of the tag text, measured in the font Konva draws it with. */

@@ -17,6 +17,7 @@ import {
   maxSidebarWidth,
   readSidebarWidth,
 } from "./sidebarWidth.ts";
+import { useT } from "../i18n/react.ts";
 
 const viewportWidth = () => (typeof window === "undefined" ? 1280 : window.innerWidth);
 
@@ -68,6 +69,7 @@ export function useSidebarWidth(): SidebarWidth {
 }
 
 export function SidebarResizer({ sidebar }: { sidebar: SidebarWidth }) {
+  const t = useT();
   const start = useRef<{ x: number; width: number } | null>(null);
   const { width, max, dragging, setWidth, setDragging } = sidebar;
 
@@ -82,12 +84,12 @@ export function SidebarResizer({ sidebar }: { sidebar: SidebarWidth }) {
       className={dragging ? "sidebar-resizer dragging" : "sidebar-resizer"}
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize sidebar"
+      aria-label={t("app.resizer.label")}
       aria-controls="sidebar"
       aria-valuenow={width}
       aria-valuemin={MIN_SIDEBAR_WIDTH}
       aria-valuemax={max}
-      title="Drag to resize the sidebar. Double-click to reset."
+      title={t("app.resizer.title")}
       tabIndex={0}
       onPointerDown={(event) => {
         if (event.button !== 0) return;

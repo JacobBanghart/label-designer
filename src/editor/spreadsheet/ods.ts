@@ -15,6 +15,7 @@
  * (office:value-type, table:number-*-repeated).
  */
 
+import { t } from "../../i18n/index.ts";
 import { LIMITS, SpreadsheetError, type RawSheet, type SheetCollector } from "./limits.ts";
 import type { ZipReader } from "./unzip.ts";
 import { walkXml } from "./xml.ts";
@@ -32,10 +33,10 @@ export async function readOds(
 ): Promise<RawSheet[]> {
   const mime = (await zip.readText("mimetype", 1024))?.trim();
   if (mime !== undefined && mime !== ODS_MIME) {
-    throw new SpreadsheetError("This OpenDocument file is not a spreadsheet.");
+    throw new SpreadsheetError(t("data.import.odsNotSpreadsheet"));
   }
   const xml = await zip.readText("content.xml", LIMITS.partBytes);
-  if (!xml) throw new SpreadsheetError("This is not an OpenDocument spreadsheet.");
+  if (!xml) throw new SpreadsheetError(t("data.import.notOds"));
 
   const sheets: RawSheet[] = [];
   let sheet: { name: string; out: SheetCollector } | null = null;

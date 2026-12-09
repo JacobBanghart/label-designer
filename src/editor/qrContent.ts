@@ -10,6 +10,8 @@
  * value parses, and the raw text when it does not.
  */
 
+import { t, type MessageId } from "../i18n/index.ts";
+
 export type WifiSecurity = "WPA" | "WEP" | "nopass";
 
 export interface WifiContent {
@@ -20,10 +22,11 @@ export interface WifiContent {
   hidden: boolean;
 }
 
-export const WIFI_SECURITY_LABELS: Record<WifiSecurity, string> = {
-  WPA: "WPA2 / WPA3",
-  WEP: "WEP (old)",
-  nopass: "None (open network)",
+/** The security choices' names, as message ids. */
+export const WIFI_SECURITY_LABELS: Record<WifiSecurity, MessageId> = {
+  WPA: "inspector.wifi.securityWpa",
+  WEP: "inspector.wifi.securityWep",
+  nopass: "inspector.wifi.securityNone",
 };
 
 export const EMPTY_WIFI: WifiContent = { ssid: "", security: "WPA", password: "", hidden: false };
@@ -97,29 +100,34 @@ export function parseWifi(value: string): WifiContent | null {
  * connect, which the person holding it cannot tell from a wrong password.
  */
 export function wifiProblem(wifi: WifiContent): string | null {
-  if (!wifi.ssid) return "Enter the network name.";
+  if (!wifi.ssid) return t("inspector.wifi.problem.noSsid");
   if (new TextEncoder().encode(wifi.ssid).length > 32) {
-    return "Network names are at most 32 bytes. Check it matches the router exactly.";
+    return t("inspector.wifi.problem.ssidTooLong");
   }
   if (wifi.security === "WPA") {
-    if (!wifi.password) return "Enter the password, or set security to None for an open network.";
+    if (!wifi.password) return t("inspector.wifi.problem.noPassword");
     const hex64 = /^[0-9a-f]{64}$/i.test(wifi.password);
     if (!hex64 && (wifi.password.length < 8 || wifi.password.length > 63)) {
-      return "WPA passwords are 8 to 63 characters.";
+      return t("inspector.wifi.problem.wpaLength");
     }
   }
   if (wifi.security === "WEP") {
     const ok =
       [5, 13].includes(wifi.password.length) ||
       (/^[0-9a-f]+$/i.test(wifi.password) && [10, 26].includes(wifi.password.length));
-    if (!ok) return "WEP keys are 5 or 13 characters, or 10 or 26 hex digits.";
+    if (!ok) return t("inspector.wifi.problem.wepLength");
   }
   return null;
 }
 
-/** The words printed beside a Wi-Fi code, for anyone joining by hand. */
+/**
+ * The words printed beside a Wi-Fi code, for anyone joining by hand: written
+ * into the label in the editor's language, like any text the user adds.
+ */
 export function wifiCaption(wifi: WifiContent): string {
-  const lines = [`Wi-Fi: ${wifi.ssid}`];
-  if (wifi.security !== "nopass") lines.push(`Password: ${wifi.password}`);
+  const lines = [t("inspector.wifi.captionSsid", { ssid: wifi.ssid })];
+  if (wifi.security !== "nopass") {
+    lines.push(t("inspector.wifi.captionPassword", { password: wifi.password }));
+  }
   return lines.join("\n");
 }

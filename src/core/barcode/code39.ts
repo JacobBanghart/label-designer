@@ -9,6 +9,8 @@
  * a wide-to-narrow ratio that survives thermal dot gain reads best.
  */
 
+import { t } from "../../i18n/index.ts";
+
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*";
 
 /**
@@ -29,8 +31,8 @@ export function checkCode39(value: string): string | null {
   for (const ch of value) {
     if (ch === "*" || !ALPHABET.includes(ch)) {
       return /[a-z]/.test(ch)
-        ? "Code 39 has no lower case: use capitals"
-        : `Code 39 takes 0-9, A-Z, space and - . $ / + % only, not “${ch}”`;
+        ? t("inspector.barcode.error.code39Lower")
+        : t("inspector.barcode.error.code39Char", { char: ch });
     }
   }
   return null;

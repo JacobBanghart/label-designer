@@ -19,6 +19,7 @@ import { useEffect, useId, useRef } from "react";
 import type { LabelDocument } from "../core/document.ts";
 import { DISPLAY_UNITS, type DisplayUnit } from "../core/units.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { useT } from "../i18n/react.ts";
 import type { ExportAction } from "./ExportMenu.tsx";
 import { Modal } from "./Modal.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
@@ -56,6 +57,7 @@ export function MoreSheet({
   focusName,
   onClose,
 }: Props) {
+  const t = useT();
   const id = useId();
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -73,9 +75,9 @@ export function MoreSheet({
   };
 
   return (
-    <Modal title="Label options" onClose={onClose} className="more-sheet">
+    <Modal title={t("app.more.title")} onClose={onClose} className="more-sheet">
       <label className="field">
-        <span>Name</span>
+        <span>{t("app.more.name")}</span>
         <input
           ref={nameRef}
           type="text"
@@ -97,7 +99,7 @@ export function MoreSheet({
         />
       </label>
 
-      <h3 id={`${id}-labels`}>Labels</h3>
+      <h3 id={`${id}-labels`}>{t("app.more.labels")}</h3>
       <div className="more-sheet-actions" role="group" aria-labelledby={`${id}-labels`}>
         {labelActions.map((action) => (
           <button key={action.id} type="button" onClick={then(action.run)}>
@@ -107,7 +109,7 @@ export function MoreSheet({
         ))}
       </div>
 
-      <h3>This label</h3>
+      <h3>{t("app.more.thisLabel")}</h3>
       <div className="more-sheet-grid">
         {/* The toolbar's own picker, Custom size dialog and all. */}
         <div className="field more-sheet-size">
@@ -120,14 +122,14 @@ export function MoreSheet({
           />
         </div>
         <div className="field">
-          <span>Orientation</span>
+          <span>{t("app.more.orientation")}</span>
           <OrientationToggle
             doc={doc}
             onChange={(orientation) => dispatch({ type: "setOrientation", orientation })}
           />
         </div>
         <label className="field">
-          <span>Units</span>
+          <span>{t("app.units")}</span>
           <select
             value={unit}
             onChange={(event) => onUnitChange(event.target.value as DisplayUnit)}
@@ -140,7 +142,7 @@ export function MoreSheet({
           </select>
         </label>
         <label className="field">
-          <span>Copies</span>
+          <span>{t("app.copies")}</span>
           <input
             type="number"
             inputMode="numeric"
@@ -152,7 +154,7 @@ export function MoreSheet({
         </label>
       </div>
 
-      <h3 id={`${id}-export`}>Export</h3>
+      <h3 id={`${id}-export`}>{t("app.export")}</h3>
       <div className="more-sheet-actions" role="group" aria-labelledby={`${id}-export`}>
         {exportActions.map((action) => (
           <button key={action.id} type="button" onClick={then(action.run)}>
@@ -162,15 +164,15 @@ export function MoreSheet({
         ))}
       </div>
 
-      <h3 id={`${id}-file`}>File and help</h3>
+      <h3 id={`${id}-file`}>{t("app.more.fileAndHelp")}</h3>
       <div className="more-sheet-actions" role="group" aria-labelledby={`${id}-file`}>
         <button type="button" onClick={then(onImport)}>
-          <span className="more-sheet-action">Import&hellip;</span>
-          <span className="more-sheet-hint">A label, an image or PDF, or merge data</span>
+          <span className="more-sheet-action">{t("app.more.import")}</span>
+          <span className="more-sheet-hint">{t("app.more.importHint")}</span>
         </button>
         <button type="button" onClick={then(onHelp)}>
-          <span className="more-sheet-action">Help</span>
-          <span className="more-sheet-hint">Gestures and keyboard shortcuts</span>
+          <span className="more-sheet-action">{t("app.more.help")}</span>
+          <span className="more-sheet-hint">{t("app.more.helpHint")}</span>
         </button>
       </div>
     </Modal>
@@ -182,13 +184,14 @@ export function MoreSheet({
  * a tap opens the More sheet's name field to rename it.
  */
 export function PhoneTitle({ name, onOpen }: { name: string; onOpen: () => void }) {
-  const shown = name || "Untitled label";
+  const t = useT();
+  const shown = name || t("app.untitled");
   return (
     <button
       type="button"
       className="phone-title"
       onClick={onOpen}
-      aria-label={`Label name: ${shown}. Rename`}
+      aria-label={t("app.phoneTitle", { name: shown })}
       title={shown}
     >
       <span>{shown}</span>

@@ -9,6 +9,7 @@
  * stock, and a thermal label's edge is clean.
  */
 
+import { t } from "../../i18n/index.ts";
 import { checkDigitError, gs1CheckDigit } from "./gs1.ts";
 
 /** Five elements per digit; a set bit is wide. */
@@ -24,18 +25,27 @@ export interface Itf14Check {
 /** Validate an ITF-14 value: 14 digits (spaces ignored), check digit verified. */
 export function checkItf14(value: string): Itf14Check {
   const digits = value.replace(/\s/g, "");
-  if (!/^\d+$/.test(digits)) return { ok: false, error: "ITF-14 takes digits only" };
+  if (!/^\d+$/.test(digits)) {
+    return { ok: false, error: t("inspector.barcode.error.digitsOnly", { name: "ITF-14" }) };
+  }
   if (digits.length === 13) {
     return {
       ok: false,
-      error: `ITF-14 needs 14 digits; with its check digit this is ${digits}${gs1CheckDigit(digits)}`,
+      error: t("inspector.barcode.error.itf14AddCheck", {
+        full: `${digits}${gs1CheckDigit(digits)}`,
+      }),
     };
   }
   if (digits.length !== 14) {
-    return { ok: false, error: `ITF-14 needs 14 digits, got ${digits.length}` };
+    return {
+      ok: false,
+      error: t("inspector.barcode.error.itf14Length", { got: String(digits.length) }),
+    };
   }
   const error = checkDigitError(digits);
-  return error ? { ok: false, error: `ITF-14 ${error}` } : { ok: true, digits };
+  return error
+    ? { ok: false, error: t("inspector.barcode.error.itf14Prefixed", { error }) }
+    : { ok: true, digits };
 }
 
 function push(modules: boolean[], bar: boolean, wide: boolean) {

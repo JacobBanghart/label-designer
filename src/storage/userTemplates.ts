@@ -12,6 +12,7 @@
  * label again updates its template instead of piling up near-copies.
  */
 
+import { t } from "../i18n/index.ts";
 import type { LabelDocument } from "../core/document.ts";
 import { boundNames } from "../core/merge.ts";
 import { nextId } from "../editor/operations.ts";
@@ -98,7 +99,7 @@ export function saveUserTemplate(doc: LabelDocument, now = Date.now()): SaveResu
     sourceId: doc.id,
     savedAt: now,
     variables: boundNames(doc),
-    doc: { ...doc, name: doc.name.trim() || "Untitled template" },
+    doc: { ...doc, name: doc.name.trim() || t("library.templates.untitled") },
   };
   const next = at === -1 ? [...templates, saved] : templates.with(at, saved);
   store(next);

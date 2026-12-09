@@ -121,6 +121,7 @@ body {
 button,
 select,
 input[type="number"],
+input.number-input,
 input[type="text"],
 textarea {
   font: inherit;
@@ -162,7 +163,8 @@ button.danger {
   width: 100%;
 }
 
-input[type="number"] {
+input[type="number"],
+input.number-input {
   width: 68px;
 }
 
@@ -1126,7 +1128,8 @@ input[type="number"] {
   white-space: nowrap;
 }
 
-.record-stepper input[type="number"] {
+.record-stepper input[type="number"],
+.record-stepper input.number-input {
   width: 52px;
   padding: 5px 4px;
   text-align: center;
@@ -1366,6 +1369,7 @@ input[type="number"] {
   button,
   select,
   input[type="number"],
+  input.number-input,
   input[type="text"],
   .doc-name {
     min-height: 44px;
@@ -2058,19 +2062,26 @@ dialog.modal:not([open]) {
     width: 104px;
   }
 
-  /* Fixed width, so "Saving…" replacing "Saved locally" never shifts the header. */
+  /* As wide as its longest text (SaveIndicator.tsx), so a new state never shifts the header. */
   .toolbar .save-indicator {
     flex: none;
     display: inline-block;
-    width: 92px;
   }
 }
 
 /* "Print 120 labels" reads "Print 120" until 1440px; the name stays whole. */
+.print-short {
+  display: none;
+}
+
 @media (min-width: 721px) and (max-width: 1439px) {
-  .toolbar .print-noun,
+  .toolbar .print-full,
   .toolbar .print-route-tag {
     display: none;
+  }
+
+  .toolbar .print-short {
+    display: inline;
   }
 }
 
@@ -3190,6 +3201,18 @@ dialog.modal[data-scroll~="down"]::after {
   cursor: pointer;
 }
 
+.save-indicator-button {
+  display: inline-grid;
+}
+
+.save-indicator-button > span {
+  grid-area: 1 / 1;
+}
+
+.save-indicator-sizer {
+  visibility: hidden;
+}
+
 .save-indicator-button:hover {
   color: var(--text);
 }
@@ -3988,6 +4011,31 @@ dialog.modal[data-scroll~="down"]::after {
 
 .about-links .hosting-sponsor {
   font-size: inherit;
+}
+
+.language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding-top: 10px;
+  margin-bottom: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.language-picker label {
+  color: var(--muted);
+}
+
+.language-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+
+.language-note a {
+  color: var(--accent);
 }
 
 /* ---- Windows: printing options, serial port, text queue ---- */

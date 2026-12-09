@@ -15,6 +15,7 @@ import {
   softSummary,
   type RunProblems,
 } from "../editor/runProblems.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { measureContext } from "./textMeasure.ts";
 
 const SHOWN = 5;
@@ -41,23 +42,28 @@ function Rows({
   problems: readonly RecordProblem[];
   onJumpToRow?: (row: number) => void;
 }) {
+  const t = useT();
   return (
     <>
       <ul>
         {problems.slice(0, SHOWN).map((problem, i) => (
           <li key={i}>
-            {onJumpToRow ? (
-              <button type="button" onClick={() => onJumpToRow(problem.row)}>
-                Row {problem.row + 1}
-              </button>
-            ) : (
-              `Row ${problem.row + 1}`
-            )}
-            : {problem.message}
+            {rich(t("data.problems.row", { row: problem.row + 1, message: problem.message }), {
+              row: (text) =>
+                onJumpToRow ? (
+                  <button type="button" onClick={() => onJumpToRow(problem.row)}>
+                    {text}
+                  </button>
+                ) : (
+                  text
+                ),
+            })}
           </li>
         ))}
       </ul>
-      {problems.length > SHOWN && <p>…and {problems.length - SHOWN} more.</p>}
+      {problems.length > SHOWN && (
+        <p>{t("data.problems.more", { count: problems.length - SHOWN })}</p>
+      )}
     </>
   );
 }

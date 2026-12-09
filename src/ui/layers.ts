@@ -9,6 +9,7 @@
 import type { Element, LabelDocument } from "../core/document.ts";
 import { symbologyName } from "../editor/barcodeName.ts";
 import { parseWifi } from "../editor/qrContent.ts";
+import { t, type MessageId } from "../i18n/index.ts";
 
 export type LayerIcon = Element["kind"] | "qr";
 
@@ -28,15 +29,15 @@ export interface LayerRow {
   paintIndex: number;
 }
 
-const KIND_NAMES: Record<Element["kind"], string> = {
-  text: "Text",
-  rect: "Rectangle",
-  ellipse: "Ellipse",
-  line: "Line",
-  arrow: "Arrow",
-  freehand: "Pen stroke",
-  image: "Image",
-  barcode: "Barcode",
+const KIND_NAMES: Record<Element["kind"], MessageId> = {
+  text: "inspector.layers.kind.text",
+  rect: "inspector.layers.kind.rect",
+  ellipse: "inspector.layers.kind.ellipse",
+  line: "inspector.layers.kind.line",
+  arrow: "inspector.layers.kind.arrow",
+  freehand: "inspector.layers.kind.freehand",
+  image: "inspector.layers.kind.image",
+  barcode: "inspector.layers.kind.barcode",
 };
 
 /** Long enough to tell rows apart, short enough for a 280px sidebar. */
@@ -70,13 +71,17 @@ export function layerRows(
     if (label === null) {
       const n = (seen.get(el.kind) ?? 0) + 1;
       seen.set(el.kind, n);
+      const kind = t(KIND_NAMES[el.kind]);
       label =
-        (unnamedCount.get(el.kind) ?? 0) > 1 ? `${KIND_NAMES[el.kind]} ${n}` : KIND_NAMES[el.kind];
+        (unnamedCount.get(el.kind) ?? 0) > 1 ? t("inspector.layers.numbered", { kind, n }) : kind;
     }
     return {
       id: el.id,
       icon: el.kind === "barcode" && el.symbology === "qr" ? "qr" : el.kind,
-      kindName: el.kind === "barcode" && el.symbology === "qr" ? "QR code" : KIND_NAMES[el.kind],
+      kindName:
+        el.kind === "barcode" && el.symbology === "qr"
+          ? t("inspector.layers.kind.qr")
+          : t(KIND_NAMES[el.kind]),
       label,
       selected: selectedIds.includes(el.id),
       clipped: clippedIds.includes(el.id),
@@ -99,7 +104,9 @@ function ownLabel(el: Element): string | null {
   }
   if (el.kind === "barcode") {
     const wifi = el.symbology === "qr" && !el.binding ? parseWifi(el.value) : null;
-    if (wifi) return truncate(wifi.ssid ? `Wi-Fi ${wifi.ssid}` : "Wi-Fi");
+    if (wifi) {
+      return truncate(wifi.ssid ? t("inspector.layers.wifiNamed", { ssid: wifi.ssid }) : "Wi-Fi");
+    }
     const value = el.binding ? `{${el.binding}}` : el.value.trim();
     const name = symbologyName(el).split(" / ")[0]!;
     return truncate(value ? `${name} ${value}` : name);
@@ -119,9 +126,11 @@ export function layerName(
   const repeats =
     row.label === row.kindName ||
     (/^ \d+$/.test(row.label.slice(row.kindName.length)) && row.label.startsWith(row.kindName));
-  const name = repeats ? row.label : `${row.kindName}: ${row.label}`;
-  if (row.unprintable) return `${name}, where the printer can’t print`;
-  return row.clipped ? `${name}, outside the label` : name;
+  const name = repeats
+    ? row.label
+    : t("inspector.layers.name", { kind: row.kindName, label: row.label });
+  if (row.unprintable) return t("inspector.layers.unprintable", { name });
+  return row.clipped ? t("inspector.layers.outside", { name }) : name;
 }
 
 /**

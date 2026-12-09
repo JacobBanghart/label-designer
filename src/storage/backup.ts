@@ -17,6 +17,7 @@
  * to the device, not to the work.
  */
 
+import { t } from "../i18n/index.ts";
 import type { LabelDocument } from "../core/document.ts";
 import { EMPTY_DATASET, type Dataset } from "../core/merge.ts";
 import { nextId } from "../editor/operations.ts";
@@ -144,25 +145,28 @@ export function parseBackup(text: string): BackupFileResult & { skipped?: number
   } catch {
     return {
       ok: false,
-      reason: "it is not a JSON file. Backups are the .json files made by Export all labels.",
+      reason: t("library.backup.file.notJson"),
     };
   }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return { ok: false, reason: "it is JSON, but not a backup." };
+    return { ok: false, reason: t("library.backup.file.notBackup") };
   }
   const file = raw as Record<string, unknown>;
   if (file.format !== BACKUP_FORMAT) {
     return Array.isArray(file.elements)
       ? {
           ok: false,
-          reason: "it is a single label design, not a backup. Use Import label to open it.",
+          reason: t("library.backup.file.singleLabel"),
         }
-      : { ok: false, reason: "it is JSON, but not a backup made by Export all labels." };
+      : { ok: false, reason: t("library.backup.file.notOurs") };
   }
   if (typeof file.version !== "number" || file.version > BACKUP_VERSION) {
     return {
       ok: false,
-      reason: `it was made by a newer version of No BS Labels (backup format ${String(file.version)}; this one reads up to ${BACKUP_VERSION}). Reload the page to update, then try again.`,
+      reason: t("library.backup.file.newer", {
+        version: String(file.version),
+        supported: String(BACKUP_VERSION),
+      }),
     };
   }
 
@@ -263,7 +267,10 @@ export function planBackupMerge(
       doc = {
         ...label.doc,
         id: nextId("doc"),
-        name: uniqueName(next, `${label.doc.name || "Untitled label"} (imported)`),
+        name: uniqueName(
+          next,
+          t("library.name.imported", { name: label.doc.name || t("library.untitled") }),
+        ),
       };
       copied += 1;
     } else {
@@ -282,8 +289,9 @@ export function planBackupMerge(
     if (existing && sameJson(existing, template)) continue;
     if (existing) {
       const names = new Set(mergedTemplates.map((t) => t.doc.name));
-      let name = `${template.doc.name} (imported)`;
-      for (let n = 2; names.has(name); n++) name = `${template.doc.name} (imported) ${n}`;
+      const base = t("library.name.imported", { name: template.doc.name });
+      let name = base;
+      for (let n = 2; names.has(name); n++) name = `${base} ${n}`;
       mergedTemplates.push({ ...template, id: nextId("template"), doc: { ...template.doc, name } });
     } else {
       mergedTemplates.push(template);
@@ -339,30 +347,24 @@ export function backupImportMessage(
   plan: Pick<BackupMergePlan, "added" | "copied" | "unchanged" | "templatesAdded">,
   skipped = 0,
 ): string {
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const imported = plan.added + plan.copied;
   const parts: string[] = [];
   if (imported === 0 && plan.templatesAdded === 0) {
-    parts.push("Everything in that backup is already here. Nothing changed.");
+    parts.push(t("library.backup.result.nothing"));
   } else {
     parts.push(
-      `Imported ${plural(imported, "label", "labels")}${plan.templatesAdded > 0 ? ` and ${plural(plan.templatesAdded, "template", "templates")}` : ""}.`,
+      plan.templatesAdded > 0
+        ? t("library.backup.result.importedWithTemplates", {
+            labels: imported,
+            templates: plan.templatesAdded,
+          })
+        : t("library.backup.result.imported", { labels: imported }),
     );
-    if (plan.copied > 0) {
-      parts.push(
-        plan.copied === 1
-          ? "One came in as an “(imported)” copy beside a different label you already had; nothing was overwritten."
-          : `${plan.copied} came in as “(imported)” copies beside different labels you already had; nothing was overwritten.`,
-      );
-    }
+    if (plan.copied > 0) parts.push(t("library.backup.result.copied", { count: plan.copied }));
     if (plan.unchanged > 0) {
-      parts.push(`${plural(plan.unchanged, "label was", "labels were")} already here.`);
+      parts.push(t("library.backup.result.unchanged", { count: plan.unchanged }));
     }
   }
-  if (skipped > 0) {
-    parts.push(
-      `${plural(skipped, "item in the file could not be read and was", "items in the file could not be read and were")} left out.`,
-    );
-  }
+  if (skipped > 0) parts.push(t("library.backup.result.skipped", { count: skipped }));
   return parts.join(" ");
 }

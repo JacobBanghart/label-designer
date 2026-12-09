@@ -19,6 +19,7 @@ import {
   type Orientation,
 } from "../core/label.ts";
 import type { LabelDocument } from "../core/document.ts";
+import { useT } from "../i18n/react.ts";
 
 type Shape = "wide" | "tall";
 
@@ -40,9 +41,14 @@ export function OrientationToggle({ doc, onChange }: Props) {
   const enabled = supportsOrientation(documentStock(doc));
   const current = shapeOf(doc, doc.orientation);
   const other: Orientation = doc.orientation === "portrait" ? "landscape" : "portrait";
+  const t = useT();
 
   return (
-    <div className="segmented orientation-toggle" role="group" aria-label="Orientation">
+    <div
+      className="segmented orientation-toggle"
+      role="group"
+      aria-label={t("inspector.orientation")}
+    >
       {(["wide", "tall"] as const).map((shape) => {
         const pressed = enabled && current === shape;
         return (
@@ -58,14 +64,14 @@ export function OrientationToggle({ doc, onChange }: Props) {
             title={
               !enabled
                 ? documentStock(doc).shape === "round"
-                  ? "Round labels have no orientation"
-                  : "Square labels have no orientation"
+                  ? t("inspector.orientation.round")
+                  : t("inspector.orientation.square")
                 : pressed
-                  ? `The label is ${shape} now`
-                  : `Turn the label ${shape}, taking its contents with it`
+                  ? t("inspector.orientation.now", { shape })
+                  : t("inspector.orientation.turn", { shape })
             }
           >
-            {shape === "wide" ? "Wide" : "Tall"}
+            {shape === "wide" ? t("inspector.orientation.wide") : t("inspector.orientation.tall")}
           </button>
         );
       })}

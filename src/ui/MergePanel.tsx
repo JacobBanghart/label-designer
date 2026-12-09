@@ -29,6 +29,7 @@ import {
   replacedMessage,
   type PickSheet,
 } from "../editor/mergeData.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { NumberInput } from "./NumberInput.tsx";
 import { RunProblemsList, useRunProblems } from "./RunProblemsList.tsx";
 import type { ReplaceDataset } from "./useDatasetUndo.ts";
@@ -66,6 +67,7 @@ export function MergePanel({
   onShowDesign,
   onInsertVariable,
 }: Props) {
+  const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [newName, setNewName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -106,10 +108,14 @@ export function MergePanel({
     const record = dataset.records[index];
     if (!record) return;
     // Undo puts the one record back, keeping edits made to others since.
-    onDatasetReplace(removeRecord(dataset, index), `Deleted record ${index + 1}.`, {
-      restore: (current) => insertRecord(current, index, record),
-      index,
-    });
+    onDatasetReplace(
+      removeRecord(dataset, index),
+      t("data.panel.deletedRecord", { row: index + 1 }),
+      {
+        restore: (current) => insertRecord(current, index, record),
+        index,
+      },
+    );
     onRecordIndexChange(Math.max(0, Math.min(index, dataset.records.length - 2)));
   }
 
@@ -137,7 +143,7 @@ export function MergePanel({
           return next;
         }),
       },
-      `Removed variable “${name}” and its values.`,
+      t("data.panel.removedVariable", { name }),
     );
   }
 
@@ -158,15 +164,15 @@ export function MergePanel({
 
   return (
     <div className="merge-panel">
-      <h2>Variables</h2>
+      <h2>{t("data.panel.variables")}</h2>
 
       <div className="field-row">
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          title="Load rows from a CSV, Excel (.xlsx) or OpenDocument (.ods) file. The first row names the variables."
+          title={t("data.panel.importTitle")}
         >
-          Import data
+          {t("data.panel.import")}
         </button>
         {dataset.names.length > 0 && (
           <button
@@ -174,12 +180,15 @@ export function MergePanel({
             onClick={() => {
               onDatasetReplace(
                 { names: [], records: [] },
-                `Cleared ${plural(dataset.names.length, "variable")} and ${plural(dataset.records.length, "row")}.`,
+                t("data.panel.cleared", {
+                  variables: dataset.names.length,
+                  rows: dataset.records.length,
+                }),
               );
               onRecordIndexChange(0);
             }}
           >
-            Clear
+            {t("data.panel.clear")}
           </button>
         )}
         <input
@@ -200,8 +209,8 @@ export function MergePanel({
       <div className="field-row">
         <input
           type="text"
-          placeholder="New variable name"
-          aria-label="New variable name"
+          placeholder={t("data.panel.newVariable")}
+          aria-label={t("data.panel.newVariable")}
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           onKeyDown={(event) => {
@@ -212,37 +221,34 @@ export function MergePanel({
           }}
         />
         <button type="button" onClick={addVariable} disabled={newName.trim() === ""}>
-          Add
+          {t("data.panel.add")}
         </button>
       </div>
 
       {dataset.names.length === 0 ? (
-        <p className="hint">
-          Add a variable, or import a CSV or spreadsheet (or drop one on the label) to use its
-          column headings. Then set any text or barcode to read from it.
-        </p>
+        <p className="hint">{t("data.panel.emptyHint")}</p>
       ) : (
         <ul className="variable-list">
           {dataset.names.map((name) => (
             <li key={name}>
               <code>{name}</code>
               {bound.includes(name) ? (
-                <span className="badge">in use</span>
+                <span className="badge">{t("data.panel.inUse")}</span>
               ) : (
-                <span className="badge muted">unused</span>
+                <span className="badge muted">{t("data.panel.unused")}</span>
               )}
               <button
                 type="button"
                 className="variable-insert"
-                aria-label={`Insert ${name} on the label`}
-                title={`Add a text box that reads ${name}, in free space on the label`}
+                aria-label={t("data.panel.insertLabel", { name })}
+                title={t("data.panel.insertTitle", { name })}
                 onClick={() => onInsertVariable(name)}
               >
-                Insert
+                {t("data.panel.insert")}
               </button>
               <button
                 type="button"
-                aria-label={`Remove ${name}`}
+                aria-label={t("data.panel.removeLabel", { name })}
                 onClick={() => removeVariable(name)}
               >
                 ×
@@ -253,47 +259,47 @@ export function MergePanel({
       )}
 
       {missing.length > 0 && (
-        <p className="warning">
-          Bound but not in the data: {missing.join(", ")}. Those elements keep their own value.
-        </p>
+        <p className="warning">{t("data.panel.missing", { names: missing.join(", ") })}</p>
       )}
 
       {dataset.names.length > 0 && (
         <p className="hint bind-hint">
-          Insert puts a variable on the label. To bind something already there, select it and pick a
-          column under Source in Design.{" "}
-          <button type="button" className="link" onClick={onShowDesign}>
-            Go to Design
-          </button>
+          {rich(t("data.panel.bindHint"), {
+            link: (text) => (
+              <button type="button" className="link" onClick={onShowDesign}>
+                {text}
+              </button>
+            ),
+          })}
         </p>
       )}
 
       {/* Variables with no rows used to leave no way to add one. */}
       {dataset.names.length > 0 && dataset.records.length === 0 && (
         <div className="record-empty">
-          <p className="hint">No rows yet. Add one, or import a CSV or spreadsheet.</p>
+          <p className="hint">{t("data.panel.noRows")}</p>
           <button type="button" onClick={addRecord}>
-            Add row
+            {t("data.panel.addRow")}
           </button>
         </div>
       )}
 
       {dataset.records.length > 0 && (
         <>
-          <h2>Mail merge</h2>
+          <h2>{t("data.panel.mailMerge")}</h2>
 
           <div className="record-stepper">
             <button
               type="button"
               onClick={() => onRecordIndexChange(Math.max(0, recordIndex - 1))}
               disabled={recordIndex === 0}
-              aria-label="Previous record"
+              aria-label={t("data.panel.previous")}
             >
               ‹
             </button>
             <span>
               <NumberInput
-                aria-label="Go to record number"
+                aria-label={t("data.panel.goTo")}
                 min={1}
                 max={dataset.records.length}
                 step={1}
@@ -307,7 +313,7 @@ export function MergePanel({
                   if (event.key === "Enter") event.currentTarget.blur();
                 }}
               />{" "}
-              of {dataset.records.length}
+              {t("data.panel.ofTotal", { total: dataset.records.length })}
             </span>
             <button
               type="button"
@@ -315,7 +321,7 @@ export function MergePanel({
                 onRecordIndexChange(Math.min(dataset.records.length - 1, recordIndex + 1))
               }
               disabled={recordIndex >= dataset.records.length - 1}
-              aria-label="Next record"
+              aria-label={t("data.panel.next")}
             >
               ›
             </button>
@@ -335,27 +341,27 @@ export function MergePanel({
               ))}
               <div className="record-actions">
                 <button type="button" onClick={addRecord}>
-                  Add row
+                  {t("data.panel.addRow")}
                 </button>
                 <button
                   type="button"
                   className="record-delete"
                   onClick={() => deleteRecord(recordIndex)}
                 >
-                  Delete record {recordIndex + 1}
+                  {t("data.panel.deleteRecord", { row: recordIndex + 1 })}
                 </button>
               </div>
             </div>
           )}
 
           {listed && (
-            <section className="record-list" aria-label="All records">
-              <h2>All records</h2>
+            <section className="record-list" aria-label={t("data.panel.allRecords")}>
+              <h2>{t("data.panel.allRecords")}</h2>
               <div className="record-list-tools">
                 <input
                   type="search"
-                  placeholder="Filter rows"
-                  aria-label="Filter records"
+                  placeholder={t("data.panel.filterRows")}
+                  aria-label={t("data.panel.filterRecords")}
                   value={rowQuery}
                   onChange={(event) => setRowQuery(event.target.value)}
                   onKeyDown={(event) => {
@@ -373,12 +379,12 @@ export function MergePanel({
                     className={problemsOnly ? "active" : ""}
                     onClick={() => setProblemsOnly((on) => !on)}
                   >
-                    Problems ({problemCount})
+                    {t("data.panel.problems", { count: problemCount })}
                   </button>
                 )}
               </div>
               {shownRows.length === 0 ? (
-                <p className="hint">No records match.</p>
+                <p className="hint">{t("data.panel.noMatch")}</p>
               ) : (
                 <ul className="record-rows">
                   {shownRows.slice(0, ROW_LIST_LIMIT).map((row) => (
@@ -391,9 +397,9 @@ export function MergePanel({
                         <span className="record-row-number">{row.index + 1}</span>
                         <span className="record-row-summary">{row.summary}</span>
                         {row.errors > 0 ? (
-                          <span className="badge danger">won&rsquo;t print</span>
+                          <span className="badge danger">{t("data.panel.wontPrint")}</span>
                         ) : row.warnings > 0 ? (
-                          <span className="badge caution">check</span>
+                          <span className="badge caution">{t("data.panel.check")}</span>
                         ) : null}
                       </button>
                     </li>
@@ -402,7 +408,7 @@ export function MergePanel({
               )}
               {shownRows.length > ROW_LIST_LIMIT && (
                 <p className="hint">
-                  Showing {ROW_LIST_LIMIT} of {shownRows.length}. Filter to find the rest.
+                  {t("data.panel.showing", { shown: ROW_LIST_LIMIT, total: shownRows.length })}
                 </p>
               )}
             </section>
@@ -413,8 +419,4 @@ export function MergePanel({
       )}
     </div>
   );
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

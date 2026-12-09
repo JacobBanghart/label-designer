@@ -18,6 +18,8 @@ import {
 } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import { t, type MessageId } from "../i18n/index.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { placeMenu } from "./menuPlacement.ts";
 
 export type SaveState = "saved" | "saving" | "error";
@@ -84,10 +86,10 @@ export function useSaveShortcut(flush: () => boolean, onSaved: () => void): void
   }, [flush, onSaved]);
 }
 
-const TEXT: Record<SaveState, string> = {
-  saved: "Saved locally",
-  saving: "Saving…",
-  error: "Not saved",
+const TEXT: Record<SaveState, MessageId> = {
+  saved: "canvas.save.saved",
+  saving: "canvas.save.saving",
+  error: "canvas.save.error",
 };
 
 /**
@@ -97,15 +99,9 @@ const TEXT: Record<SaveState, string> = {
  */
 export function saveHelp(state: SaveState): { title: string; body: string } {
   if (state === "error") {
-    return {
-      title: "Not saved",
-      body: "This label could not be saved in this browser. See the message below the label. Export JSON to keep a copy now.",
-    };
+    return { title: t("canvas.save.errorTitle"), body: t("canvas.save.errorBody") };
   }
-  return {
-    title: "Saved in this browser only",
-    body: "Labels save automatically, in this browser on this device. Export JSON to back up this label or move it to another device; Import opens it again.",
-  };
+  return { title: t("canvas.save.savedTitle"), body: t("canvas.save.savedBody") };
 }
 
 interface Props extends Pick<SaveStatus, "state" | "flashing"> {
@@ -113,7 +109,15 @@ interface Props extends Pick<SaveStatus, "state" | "flashing"> {
   onExportJson: () => void;
 }
 
+const SIZERS: readonly MessageId[] = [
+  "canvas.save.saved",
+  "canvas.save.saving",
+  "canvas.save.error",
+  "canvas.save.flash",
+];
+
 export function SaveIndicator({ state, flashing, onExportJson }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -178,17 +182,27 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
         className="save-indicator-button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={`${help.title}. Export JSON to back up or move to another device.`}
+        title={t("canvas.save.buttonTitle", { title: help.title })}
         onClick={() => setOpen((value) => !value)}
       >
-        {flashing ? "Saved" : TEXT[state]}
+        <span>{flashing ? t("canvas.save.flash") : t(TEXT[state])}</span>
+        {/*
+          Every state's text, invisible in the same grid cell, so the button
+          is as wide as the longest in any language and the header never
+          shifts when "Saving…" replaces "Saved locally".
+        */}
+        {SIZERS.map((id) => (
+          <span key={id} className="save-indicator-sizer" aria-hidden="true">
+            {t(id)}
+          </span>
+        ))}
       </button>
       {/*
         Only the moments worth hearing are announced: a Ctrl+S confirmation and
         a failure. "Saving..." on every keystroke would drown everything else.
       */}
       <span className="visually-hidden" role="status">
-        {flashing ? "Saved" : state === "error" ? "Not saved" : ""}
+        {flashing ? t("canvas.save.flash") : state === "error" ? t("canvas.save.error") : ""}
       </span>
       {open && (
         <div
@@ -200,7 +214,7 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
         >
           <div className="print-tips-head">
             <h2 id={titleId}>{help.title}</h2>
-            <button type="button" aria-label="Close" onClick={close}>
+            <button type="button" aria-label={t("canvas.save.close")} onClick={close}>
               ×
             </button>
           </div>
@@ -213,10 +227,10 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
                 close();
               }}
             >
-              Export JSON
+              {t("canvas.save.exportJson")}
             </button>
             <span className="hint">
-              <kbd>Ctrl</kbd>+<kbd>S</kbd> saves now.
+              {rich(t("canvas.save.shortcut"), { key: (text) => <kbd>{text}</kbd> })}
             </span>
           </div>
         </div>

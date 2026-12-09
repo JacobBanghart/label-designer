@@ -8,6 +8,7 @@
  * that opens with an error or a clipping warning would teach the wrong lesson.
  */
 
+import { t } from "../i18n/index.ts";
 import {
   SCHEMA_VERSION,
   isBarcodeElement,
@@ -78,7 +79,7 @@ const rule = (x: number, y: number, widthPx: number, strokeWidthPx: number): Dra
 
 /** 4x6 portrait: 812 x 1218 px. */
 function shippingLabel(): LabelDocument {
-  return doc("Shipping label", "4x6", "portrait", [
+  return doc(t("library.template.shipping.name"), "4x6", "portrait", [
     {
       ...text,
       x: 40,
@@ -160,7 +161,7 @@ function shippingLabel(): LabelDocument {
 
 /** 2x1: 406 x 203 px. */
 function productLabel(): LabelDocument {
-  return doc("Product label", "2x1", "portrait", [
+  return doc(t("library.template.product.name"), "2x1", "portrait", [
     {
       ...text,
       x: 12,
@@ -199,7 +200,7 @@ function productLabel(): LabelDocument {
 
 /** 6x4 (4x6 landscape): 1218 x 812 px. Name and company come from variables. */
 function nameBadge(): LabelDocument {
-  return doc("Name badge", "4x6", "landscape", [
+  return doc(t("library.template.badge.name"), "4x6", "landscape", [
     {
       kind: "rect",
       x: 24,
@@ -254,28 +255,32 @@ function nameBadge(): LabelDocument {
   ]);
 }
 
+/**
+ * A template's name and description in the current language: getters, so a
+ * picker reading `template.name` gets the word for the language it is in.
+ * The sample text on the labels themselves stays English: it is placeholder
+ * content to type over, not interface.
+ */
+function named(
+  id: "shipping" | "product" | "badge",
+  rest: Omit<LabelTemplate, "id" | "name" | "description">,
+): LabelTemplate {
+  return {
+    id,
+    get name() {
+      return t(`library.template.${id}.name` as const);
+    },
+    get description() {
+      return t(`library.template.${id}.description` as const);
+    },
+    ...rest,
+  };
+}
+
 export const TEMPLATES: readonly LabelTemplate[] = [
-  {
-    id: "shipping",
-    name: "Shipping label",
-    description: '4" x 6" with addresses, a barcode and a "Thank you" note',
-    variables: [],
-    build: shippingLabel,
-  },
-  {
-    id: "product",
-    name: "Product label",
-    description: '2" x 1" with name, price and a retail barcode',
-    variables: [],
-    build: productLabel,
-  },
-  {
-    id: "badge",
-    name: "Name badge",
-    description: '6" x 4" with name and company variables, for printing a list',
-    variables: ["name", "company"],
-    build: nameBadge,
-  },
+  named("shipping", { variables: [], build: shippingLabel }),
+  named("product", { variables: [], build: productLabel }),
+  named("badge", { variables: ["name", "company"], build: nameBadge }),
 ];
 
 /**
@@ -288,6 +293,8 @@ export function applyTemplate(current: LabelDocument, template: LabelTemplate): 
   // Templates are drawn at 203 DPI; on a 300 DPI label, convert rather than
   // silently switching the label back to 203.
   const built = setDocumentDpi(template.build(), current.dpi);
-  const untitled = current.name.trim().startsWith("Untitled") || current.name.trim() === "";
+  const name = current.name.trim();
+  const untitled =
+    name === "" || name.startsWith("Untitled") || name.startsWith(t("library.untitled"));
   return { ...built, id: current.id, name: untitled ? built.name : current.name };
 }

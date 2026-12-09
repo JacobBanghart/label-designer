@@ -24,6 +24,7 @@ import type { LabelDocument } from "../core/document.ts";
 import { serializeClip, setClipboard } from "../editor/clipboard.ts";
 import { boundingBox } from "../editor/snapping.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { useT } from "../i18n/react.ts";
 import {
   contextMenuItems,
   pointAnchor,
@@ -176,6 +177,7 @@ function ContextMenu({ at, items, onRun, onClose }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [position, setPosition] = useState<CSSProperties | null>(null);
+  const t = useT();
 
   // Placed at the pointer, clamped to the screen, before paint (menuPlacement.ts).
   useLayoutEffect(() => {
@@ -242,7 +244,7 @@ function ContextMenu({ at, items, onRun, onClose }: MenuProps) {
       ref={ref}
       className="menu-items context-menu"
       role="menu"
-      aria-label="Selection"
+      aria-label={t("inspector.menu.name")}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       // Hidden for the one layout pass before it has been measured.

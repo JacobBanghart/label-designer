@@ -25,6 +25,7 @@ import {
   type TransportCaps,
 } from "../../core/transport.ts";
 import { DPI } from "../../core/units.ts";
+import { t } from "../../i18n/index.ts";
 import { encodeLabels, profileKey, type DeviceIdentity } from "../webusb/profile.ts";
 
 export interface SerialPortInfoLike {
@@ -92,10 +93,12 @@ const hex4 = (value: number) => value.toString(16).padStart(4, "0");
 export function portName(port: SerialPortLike): string {
   const info = port.getInfo();
   if (info.usbVendorId !== undefined && info.usbProductId !== undefined) {
-    return `USB serial ${hex4(info.usbVendorId)}:${hex4(info.usbProductId)}`;
+    return t("print.transport.usbSerial", {
+      id: `${hex4(info.usbVendorId)}:${hex4(info.usbProductId)}`,
+    });
   }
-  if (info.bluetoothServiceClassId !== undefined) return "Bluetooth serial port";
-  return "Serial port";
+  if (info.bluetoothServiceClassId !== undefined) return t("print.transport.bluetoothSerial");
+  return t("print.serial.heading");
 }
 
 /* ------------------------------------------------------------------------- */
@@ -205,9 +208,9 @@ export function requestPortError(err: unknown): string | null {
   const message = err instanceof Error ? err.message : String(err);
   if (name === "NotFoundError") return null;
   if (name === "SecurityError" || name === "NotAllowedError") {
-    return "The browser blocked serial ports for this page. Allow them in the browser's site settings, then try again.";
+    return t("print.transport.serialBlocked");
   }
-  return `Could not pick a serial port: ${message}`;
+  return t("print.transport.serialPickFailed", { message });
 }
 
 /**
@@ -244,9 +247,9 @@ export function openPortError(err: unknown): string {
   const name = err instanceof DOMException || err instanceof Error ? err.name : "";
   const message = err instanceof Error ? err.message : String(err);
   if (name === "NetworkError" || /failed to open/i.test(message)) {
-    return "The serial port is in use by another program. Close it (on Windows, also any printer set up on this COM port), then try again.";
+    return t("print.transport.serialInUse");
   }
-  return `Could not open the serial port: ${message}`;
+  return t("print.transport.serialOpenFailed", { message });
 }
 
 /** Written in pieces so a slow port's buffer is never handed a whole label at once. */
@@ -270,7 +273,7 @@ export async function sendToPort(
   }
   if (!port.writable) {
     await port.close().catch(() => {});
-    return { ok: false, message: "The serial port cannot be written to." };
+    return { ok: false, message: t("print.transport.serialNotWritable") };
   }
   const writer = port.writable.getWriter();
   try {
@@ -284,7 +287,7 @@ export async function sendToPort(
   } catch (err) {
     await writer.abort().catch(() => {});
     const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, message: `The serial port stopped mid-label: ${message}` };
+    return { ok: false, message: t("print.transport.serialStopped", { message }) };
   } finally {
     writer.releaseLock();
     await port.close().catch(() => {});
@@ -293,7 +296,7 @@ export async function sendToPort(
 
 async function printTo(rasters: readonly MonoRaster[], copies: number): Promise<PrintResult> {
   const port = await getGrantedPort();
-  if (!port) return { ok: false, message: "No serial printer connected. Connect one first." };
+  if (!port) return { ok: false, message: t("print.transport.noSerial") };
   const bytes = encodeLabels(portIdentity(port), rasters, copies);
   return sendToPort(port, bytes, loadSerialOptions(port));
 }

@@ -7,6 +7,7 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
+import { t } from "../i18n/index.ts";
 import type { Rect } from "./menuPlacement.ts";
 
 export type ContextCommand =
@@ -44,15 +45,25 @@ export function contextMenuItems(
   const atBottom = indices.every((index, i) => index === i);
 
   const items: ContextItem[] = [
-    { id: "duplicate", label: "Duplicate", shortcut: "Ctrl+D", disabled: false },
-    { id: "copy", label: "Copy", shortcut: "Ctrl+C", disabled: false },
-    { id: "forward", label: "Bring forward", shortcut: "Ctrl+]", disabled: atTop },
-    { id: "backward", label: "Send back", shortcut: "Ctrl+[", disabled: atBottom },
+    {
+      id: "duplicate",
+      label: t("inspector.menu.duplicate"),
+      shortcut: "Ctrl+D",
+      disabled: false,
+    },
+    { id: "copy", label: t("inspector.menu.copy"), shortcut: "Ctrl+C", disabled: false },
+    { id: "forward", label: t("inspector.bringForward"), shortcut: "Ctrl+]", disabled: atTop },
+    { id: "backward", label: t("inspector.sendBack"), shortcut: "Ctrl+[", disabled: atBottom },
   ];
   if (selectedIds.some((id) => clippedIds.includes(id))) {
-    items.push({ id: "onto-label", label: "Move onto label", shortcut: "", disabled: false });
+    items.push({
+      id: "onto-label",
+      label: t("inspector.moveOntoLabel"),
+      shortcut: "",
+      disabled: false,
+    });
   }
-  items.push({ id: "delete", label: "Delete", shortcut: "Del", disabled: false });
+  items.push({ id: "delete", label: t("inspector.menu.delete"), shortcut: "Del", disabled: false });
   return items;
 }
 

@@ -14,6 +14,8 @@ import { DEFAULT_ESCPOS_SETTINGS, type EscPosSettings } from "../core/escpos.ts"
 import { RECEIPT_ROLLS } from "../core/label.ts";
 import { DEFAULT_TSPL_SETTINGS, type TsplSettings } from "../core/tspl.ts";
 import { DEFAULT_ZPL_SETTINGS, type ZplSettings } from "../core/zpl.ts";
+import type { MessageId } from "../i18n/index.ts";
+import { rich, useT } from "../i18n/react.ts";
 import {
   effectiveLanguage,
   loadProfile,
@@ -57,6 +59,7 @@ export function PrinterPanel({
   receiptStock,
   printableWidthMm,
 }: Props) {
+  const t = useT();
   const { device } = usb;
   // A failed test print; a failed connect is the hook's (usb.error).
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function PrinterPanel({
   if (usb.notice) {
     return (
       <div className="printer-panel">
-        <h2>Direct USB</h2>
+        <h2>{t("print.usb.heading")}</h2>
         <p className="hint">{usb.notice}</p>
       </div>
     );
@@ -72,29 +75,33 @@ export function PrinterPanel({
 
   return (
     <div className="printer-panel" id="direct-usb">
-      <h2>Direct USB</h2>
+      <h2>{t("print.usb.heading")}</h2>
 
       {device ? (
         <p className="hint">
-          Connected: <strong>{device.productName ?? "printer"}</strong>
-          {device.manufacturerName ? ` (${device.manufacturerName})` : ""}
+          {rich(
+            device.manufacturerName
+              ? t("print.usb.connectedMaker", {
+                  name: device.productName ?? t("print.usb.printer"),
+                  maker: device.manufacturerName,
+                })
+              : t("print.usb.connected", { name: device.productName ?? t("print.usb.printer") }),
+            { b: (text) => <strong>{text}</strong> },
+          )}
         </p>
       ) : (
-        <p className="hint">
-          Print without the system dialog. Most computers need a one-time step first: the setup
-          shows it for yours.
-        </p>
+        <p className="hint">{t("print.usb.intro")}</p>
       )}
 
       {device ? (
         <button type="button" onClick={() => void usb.connect()}>
-          Change printer
+          {t("print.usb.change")}
         </button>
       ) : (
         // Through the setup steps, not straight to the chooser: on Linux the
         // connect fails until the driver lets go of the printer.
         <button type="button" onClick={onShowSetup}>
-          Set up and connect…
+          {t("print.usb.setUp")}
         </button>
       )}
       {device && typeof device.forget === "function" && (
@@ -105,11 +112,11 @@ export function PrinterPanel({
             if (name === null) return;
             setError(null);
             notify({
-              message: `Forgot ${name}. Print uses the system dialog until you connect it again.`,
+              message: t("print.usb.forgot", { name }),
             });
           }}
         >
-          Forget printer
+          {t("print.usb.forget")}
         </button>
       )}
 
@@ -123,10 +130,7 @@ export function PrinterPanel({
         <>
           {/* For one print through the system dialog instead, the arrow
               beside Print offers it. */}
-          <p className="hint">
-            Print sends labels straight to this printer. To use the system dialog for a print, use
-            the arrow beside Print.
-          </p>
+          <p className="hint">{t("print.usb.connectedHint")}</p>
           {/* Keyed by printer: each keeps its own language and calibration. */}
           <DeviceSettings
             key={profileKey(device)}
@@ -170,6 +174,7 @@ export function DeviceSettings({
   onTestPrint,
   only,
 }: DeviceSettingsProps) {
+  const t = useT();
   const [profile, setProfile] = useState<PrinterProfile>(() => loadProfile(device));
   const [testing, setTesting] = useState(false);
   // Unique per instance: USB, serial and the text queue can all be on screen.
@@ -194,7 +199,7 @@ export function DeviceSettings({
     <>
       {!only && (
         <div className="field">
-          <span id={`${uid}-printer-language-label`}>Printer language</span>
+          <span id={`${uid}-printer-language-label`}>{t("print.device.language")}</span>
           <div className="segmented" role="group" aria-labelledby={`${uid}-printer-language-label`}>
             {PRINTER_LANGUAGES.map(({ id, label }) => (
               <button
@@ -209,9 +214,9 @@ export function DeviceSettings({
             ))}
           </div>
           <p className="hint">
-            {LANGUAGE_HINTS[language]}
+            {t(LANGUAGE_HINTS[language])}
             {profile.language === undefined &&
-              ` Suggested: ${suggestionReason(device, receiptStock)}`}
+              ` ${t("print.device.suggested", { reason: suggestionReason(device, receiptStock) })}`}
           </p>
         </div>
       )}
@@ -224,14 +229,14 @@ export function DeviceSettings({
           />
           <div className="field-row">
             <NumberField
-              label="Darkness (0–15)"
+              label={t("print.device.darkness", { max: 15 })}
               min={0}
               max={15}
               value={profile.tspl.density}
               onChange={(v) => tspl({ density: v })}
             />
             <NumberField
-              label="Speed (1–8)"
+              label={t("print.device.speedTspl")}
               min={1}
               max={8}
               value={profile.tspl.speed}
@@ -244,7 +249,7 @@ export function DeviceSettings({
             onChange={(x, y) => tspl({ offsetXDots: x, offsetYDots: y })}
           />
           <NumberField
-            label="Label gap (mm)"
+            label={t("print.device.gap")}
             min={0}
             max={20}
             value={profile.tspl.gapMm}
@@ -258,14 +263,14 @@ export function DeviceSettings({
           <Direction flipped={profile.zpl.inverted} onChange={(f) => zpl({ inverted: f })} />
           <div className="field-row">
             <NumberField
-              label="Darkness (0–30)"
+              label={t("print.device.darkness", { max: 30 })}
               min={0}
               max={30}
               value={profile.zpl.darkness}
               onChange={(v) => zpl({ darkness: v })}
             />
             <NumberField
-              label="Speed (in/s)"
+              label={t("print.device.speedZpl")}
               min={1}
               max={14}
               value={profile.zpl.speedIps}
@@ -277,16 +282,14 @@ export function DeviceSettings({
             y={profile.zpl.offsetYDots}
             onChange={(x, y) => zpl({ offsetXDots: x, offsetYDots: y })}
           />
-          <p className="hint">
-            The label gap comes from the printer&rsquo;s own media calibration.
-          </p>
+          <p className="hint">{t("print.device.zplGap")}</p>
         </>
       )}
 
       {language === "escpos" && (
         <>
           <div className="field">
-            <span id={`${uid}-receipt-paper-label`}>Paper width</span>
+            <span id={`${uid}-receipt-paper-label`}>{t("print.device.paperWidth")}</span>
             <div className="segmented" role="group" aria-labelledby={`${uid}-receipt-paper-label`}>
               {([80, 58] as const).map((mm) => (
                 <button
@@ -296,24 +299,25 @@ export function DeviceSettings({
                   className={profile.escpos.paperMm === mm ? "active" : ""}
                   onClick={() => escpos({ paperMm: mm })}
                 >
-                  {mm} mm
+                  {t("print.device.mm", { mm })}
                 </button>
               ))}
             </div>
             <p className="hint">
-              Prints the middle {RECEIPT_PRINTABLE_MM[profile.escpos.paperMm]} mm: the printhead is
-              narrower than the paper.
+              {t("print.device.printsMiddle", { mm: RECEIPT_PRINTABLE_MM[profile.escpos.paperMm] })}
             </p>
             {/* Clipping is silent on the printer, so say it here. */}
             {printableWidthMm > RECEIPT_PRINTABLE_MM[profile.escpos.paperMm] + 0.5 && (
               <p className="error">
-                This label is {Math.round(printableWidthMm)} mm wide: anything outside the middle{" "}
-                {RECEIPT_PRINTABLE_MM[profile.escpos.paperMm]} mm will not print.
+                {t("print.device.tooWide", {
+                  width: Math.round(printableWidthMm),
+                  mm: RECEIPT_PRINTABLE_MM[profile.escpos.paperMm],
+                })}
               </p>
             )}
           </div>
           <div className="field">
-            <span id={`${uid}-receipt-end-label`}>After each receipt</span>
+            <span id={`${uid}-receipt-end-label`}>{t("print.device.afterReceipt")}</span>
             <div className="segmented" role="group" aria-labelledby={`${uid}-receipt-end-label`}>
               {([true, false] as const).map((cut) => (
                 <button
@@ -323,21 +327,21 @@ export function DeviceSettings({
                   className={profile.escpos.cut === cut ? "active" : ""}
                   onClick={() => escpos({ cut })}
                 >
-                  {cut ? "Cut" : "Feed"}
+                  {cut ? t("print.device.cut") : t("print.device.feed")}
                 </button>
               ))}
             </div>
           </div>
           {!profile.escpos.cut && (
             <NumberField
-              label="Feed (lines)"
+              label={t("print.device.feedLines")}
               min={0}
               max={20}
               value={profile.escpos.feedLines}
               onChange={(v) => escpos({ feedLines: v })}
             />
           )}
-          <p className="hint">Receipt paper is continuous: each receipt is as long as the label.</p>
+          <p className="hint">{t("print.device.continuous")}</p>
         </>
       )}
 
@@ -356,12 +360,10 @@ export function DeviceSettings({
           setTesting(false);
         }}
       >
-        {testing ? "Printing..." : "Print test label"}
+        {testing ? t("print.device.printing") : t("print.device.testPrint")}
       </button>
       <p className="hint">
-        {language === "escpos"
-          ? "Prints a label with TOP at the top and an arrow pointing right, to check the receipt is centred and complete."
-          : "Prints a label with TOP at the top and an arrow pointing right. If TOP is at the bottom, switch Direction. If the corner ticks sit unevenly, adjust the offsets."}
+        {language === "escpos" ? t("print.device.testHintReceipt") : t("print.device.testHint")}
       </p>
 
       <button
@@ -372,12 +374,12 @@ export function DeviceSettings({
           save({ ...profile, [language]: { ...defaults } });
           // Calibrated offsets and darkness are fiddly to find again.
           notify({
-            message: `${LANGUAGE_NAMES[language]} settings reset to defaults.`,
-            action: { label: "Undo", run: () => save(previous) },
+            message: t("print.device.resetDone", { language: LANGUAGE_NAMES[language] }),
+            action: { label: t("print.device.undo"), run: () => save(previous) },
           });
         }}
       >
-        Reset to defaults
+        {t("print.device.reset")}
       </button>
     </>
   );
@@ -395,10 +397,10 @@ const RECEIPT_PRINTABLE_MM: Record<80 | 58, number> = {
   58: RECEIPT_ROLLS.find((r) => r.widthMm === 58)!.printableMm,
 };
 
-const LANGUAGE_HINTS: Record<PrinterLanguage, string> = {
-  tspl: "TSPL: Rollo, TSC and most of their rebadges.",
-  zpl: "ZPL: Zebra and printers that emulate it. Verified in software, not yet on a printer.",
-  escpos: "ESC/POS: 80 mm and 58 mm receipt printers. Verified in software, not yet on a printer.",
+const LANGUAGE_HINTS: Record<PrinterLanguage, MessageId> = {
+  tspl: "print.device.hintTspl",
+  zpl: "print.device.hintZpl",
+  escpos: "print.device.hintEscpos",
 };
 
 const DEFAULTS = {
@@ -415,9 +417,10 @@ function Direction({
   flipped: boolean;
   onChange: (flipped: boolean) => void;
 }) {
+  const t = useT();
   return (
     <div className="field">
-      <span>Direction</span>
+      <span>{t("print.device.direction")}</span>
       <div className="segmented">
         {([false, true] as const).map((value) => (
           <button
@@ -427,13 +430,13 @@ function Direction({
             className={flipped === value ? "active" : ""}
             onClick={() => onChange(value)}
           >
-            {value ? "Flipped" : "Normal"}
+            {value ? t("print.device.flipped") : t("print.device.normal")}
           </button>
         ))}
       </div>
       {/* This is the setting that was unreachable through the print
           dialog and made 2x1 stock print upside down. */}
-      <p className="hint">Use Flipped if labels come out upside down.</p>
+      <p className="hint">{t("print.device.flippedHint")}</p>
     </div>
   );
 }
@@ -447,27 +450,26 @@ function Offsets({
   y: number;
   onChange: (x: number, y: number) => void;
 }) {
+  const t = useT();
   return (
     <>
       <div className="field-row">
         <NumberField
-          label="Offset X (dots)"
+          label={t("print.device.offsetX")}
           min={-200}
           max={200}
           value={x}
           onChange={(v) => onChange(v, y)}
         />
         <NumberField
-          label="Offset Y (dots)"
+          label={t("print.device.offsetY")}
           min={-200}
           max={200}
           value={y}
           onChange={(v) => onChange(x, v)}
         />
       </div>
-      <p className="hint">
-        Offsets nudge the whole label; 13 dots is about 1/16&Prime; at 203 DPI.
-      </p>
+      <p className="hint">{t("print.device.offsetHint")}</p>
     </>
   );
 }

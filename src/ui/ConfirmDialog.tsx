@@ -14,6 +14,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 
+import { useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 
 export interface ConfirmOptions {
@@ -61,6 +62,7 @@ export function useConfirm(): ConfirmController {
 }
 
 export function ConfirmDialog({ pending, answer }: Pick<ConfirmController, "pending" | "answer">) {
+  const t = useT();
   if (!pending) return null;
   return (
     <Modal
@@ -76,7 +78,7 @@ export function ConfirmDialog({ pending, answer }: Pick<ConfirmController, "pend
         {pending.body}
         <div className="confirm-dialog-actions">
           <button type="button" onClick={() => answer(false)}>
-            {pending.cancelLabel ?? "Cancel"}
+            {pending.cancelLabel ?? t("app.cancel")}
           </button>
           <button type="button" className="primary" onClick={() => answer(true)}>
             {pending.confirmLabel}

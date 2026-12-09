@@ -7,6 +7,8 @@
  * can move. Pure, so the rules are tested without React.
  */
 
+import { t } from "../i18n/index.ts";
+
 export interface Moves {
   up: boolean;
   down: boolean;
@@ -23,10 +25,10 @@ export function rowMoves(order: readonly string[], id: string, locked = false): 
 export function reorderHint(coarse: boolean, what: "layers" | "labels"): string {
   if (coarse) {
     return what === "layers"
-      ? "Tap a row to select it. ↑ and ↓ move it up or down the stack."
-      : "Use ↑ and ↓ beside a label to reorder.";
+      ? t("inspector.reorder.layersTouch")
+      : t("inspector.reorder.labelsTouch");
   }
   return what === "layers"
-    ? "Shift-click to add to the selection. Drag or Alt+↑/↓ to reorder."
-    : "Drag, or press Alt+↑ / Alt+↓, to reorder.";
+    ? t("inspector.reorder.layersMouse")
+    : t("inspector.reorder.labelsMouse");
 }

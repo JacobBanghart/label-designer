@@ -4,6 +4,7 @@
  * before a dialog print.
  */
 
+import { useT } from "../i18n/react.ts";
 import { PrintChecklist } from "./PrintChecklist.tsx";
 import type { PrintChecklistInput } from "./printChecklist.ts";
 
@@ -16,9 +17,10 @@ interface Props {
 }
 
 export function PrintGuide({ checklist, reminder, onReminderChange, onExportPdf }: Props) {
+  const t = useT();
   return (
     <section className="printer-panel print-guide" aria-labelledby="print-guide-title">
-      <h2 id="print-guide-title">Print checklist</h2>
+      <h2 id="print-guide-title">{t("print.guide.title")}</h2>
       <PrintChecklist {...checklist} inPrinterTab onExportPdf={onExportPdf} />
       {checklist.route === "dialog" && (
         <label className="check">
@@ -27,7 +29,7 @@ export function PrintGuide({ checklist, reminder, onReminderChange, onExportPdf 
             checked={reminder}
             onChange={(event) => onReminderChange(event.target.checked)}
           />
-          Show this before printing
+          {t("print.guide.showBefore")}
         </label>
       )}
     </section>

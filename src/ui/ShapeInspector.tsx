@@ -11,6 +11,8 @@ import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { LengthField } from "./LengthField.tsx";
+import type { MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   element: ShapeElement;
@@ -19,27 +21,28 @@ interface Props {
   dispatch: (action: EditorAction) => void;
 }
 
-const LABELS: Record<ShapeElement["kind"], string> = {
-  rect: "Rectangle",
-  ellipse: "Ellipse",
-  line: "Line",
-  arrow: "Arrow",
-  freehand: "Freehand",
+const LABELS: Record<ShapeElement["kind"], MessageId> = {
+  rect: "inspector.shape.rect",
+  ellipse: "inspector.shape.ellipse",
+  line: "inspector.shape.line",
+  arrow: "inspector.shape.arrow",
+  freehand: "inspector.shape.freehand",
 };
 
 export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
   const update = (patch: Partial<ShapeElement>) =>
     dispatch({ type: "update", id: element.id, patch });
+  const t = useT();
 
   return (
     <div className="inspector">
-      <h2>{LABELS[element.kind]}</h2>
+      <h2>{t(LABELS[element.kind])}</h2>
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 
       <div className="field-row">
         <LengthField
-          label="Stroke"
+          label={t("inspector.stroke")}
           valuePx={element.strokeWidthPx}
           unit={unit}
           dpi={dpi}
@@ -48,7 +51,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
         />
 
         <label className="field">
-          <span>Rotation</span>
+          <span>{t("inspector.rotation")}</span>
           <input
             type="number"
             step={15}
@@ -60,7 +63,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
 
       {isFilledShape(element) && (
         <div className="field">
-          <span>Fill</span>
+          <span>{t("inspector.fill")}</span>
           <div className="segmented">
             <button
               type="button"
@@ -68,7 +71,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
               className={!element.filled ? "active" : ""}
               onClick={() => update({ filled: false })}
             >
-              Outline
+              {t("inspector.outline")}
             </button>
             <button
               type="button"
@@ -76,7 +79,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
               className={element.filled ? "active" : ""}
               onClick={() => update({ filled: true })}
             >
-              Solid
+              {t("inspector.solid")}
             </button>
           </div>
         </div>
@@ -84,7 +87,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
 
       {element.kind === "rect" && (
         <LengthField
-          label="Corner radius"
+          label={t("inspector.shape.cornerRadius")}
           valuePx={element.cornerRadiusPx}
           unit={unit}
           dpi={dpi}
@@ -95,7 +98,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
 
       {element.kind === "arrow" && (
         <LengthField
-          label="Arrowhead"
+          label={t("inspector.shape.arrowhead")}
           valuePx={element.arrowHeadPx}
           unit={unit}
           dpi={dpi}
@@ -105,10 +108,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
       )}
 
       {isPolylineElement(element) && (
-        <p className="hint">
-          {element.points.length / 2} points. Resize the box to scale the path &mdash; the points
-          are stored relative to it.
-        </p>
+        <p className="hint">{t("inspector.shape.points", { count: element.points.length / 2 })}</p>
       )}
 
       <div className="field-row">
@@ -116,13 +116,13 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "backward" })}
         >
-          Send back
+          {t("inspector.sendBack")}
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "forward" })}
         >
-          Bring forward
+          {t("inspector.bringForward")}
         </button>
       </div>
 
@@ -131,7 +131,7 @@ export function ShapeInspector({ element, unit, dpi, dispatch }: Props) {
         className="danger"
         onClick={() => dispatch({ type: "remove", ids: [element.id] })}
       >
-        Delete element
+        {t("inspector.deleteElement")}
       </button>
     </div>
   );

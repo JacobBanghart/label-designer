@@ -11,6 +11,8 @@
 import { useCallback, useState } from "react";
 
 import type { PickSheet, SheetChoice } from "../editor/mergeData.ts";
+import { t } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 
 interface Pending {
@@ -48,7 +50,7 @@ export function useSheetPicker(): { pick: PickSheet; dialog: React.ReactNode } {
 export function sheetSummary(sheet: SheetChoice): string {
   const rows = Math.max(0, sheet.rows.length - 1);
   const columns = Math.max(0, ...sheet.rows.map((row) => row.length));
-  return `${rows} ${rows === 1 ? "row" : "rows"}, ${columns} ${columns === 1 ? "column" : "columns"}`;
+  return t("print.sheetPicker.summary", { rows, columns });
 }
 
 function SheetDialog({
@@ -60,6 +62,7 @@ function SheetDialog({
   fileName: string;
   onAnswer: (index: number | null) => void;
 }) {
+  const t = useT();
   const [chosen, setChosen] = useState(0);
   return (
     <Modal
@@ -75,12 +78,12 @@ function SheetDialog({
           onAnswer(chosen);
         }}
       >
-        <h2 id="sheet-picker-title">Which sheet?</h2>
+        <h2 id="sheet-picker-title">{t("print.sheetPicker.title")}</h2>
         <p id="sheet-picker-detail">
-          {fileName} has {sheets.length} sheets with data. Its first row becomes the variable names.
+          {t("print.sheetPicker.detail", { file: fileName, count: sheets.length })}
         </p>
         <fieldset className="sheet-choices">
-          <legend className="visually-hidden">Sheet</legend>
+          <legend className="visually-hidden">{t("print.sheetPicker.legend")}</legend>
           {sheets.map((sheet, index) => (
             <label
               key={index}
@@ -106,10 +109,12 @@ function SheetDialog({
         </fieldset>
         <div className="confirm-dialog-actions">
           <button type="button" onClick={() => onAnswer(null)}>
-            Cancel
+            {t("print.flow.cancel")}
           </button>
           <button type="submit" className="primary">
-            Import {sheets[chosen]?.name ?? "sheet"}
+            {sheets[chosen]
+              ? t("print.sheetPicker.import", { name: sheets[chosen].name })
+              : t("print.sheetPicker.importSheet")}
           </button>
         </div>
       </form>

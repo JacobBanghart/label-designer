@@ -24,6 +24,8 @@ import { getTransport, printAll } from "../core/transport.ts";
 import { labelProblems, type LabelFix, type LabelProblem } from "../editor/labelProblems.ts";
 import { onlyRows, runProblems, skippedReport, type RunProblems } from "../editor/runProblems.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { t } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { getGrantedDevice } from "../transports/webusb/index.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
@@ -90,6 +92,11 @@ interface Options {
 
 export type PrintTarget = "usb" | "serial" | "text" | "dialog";
 
+/** "Print failed: <why>", for the status line. */
+function printFailed(message: string | undefined): string {
+  return t("print.flow.failed", { message: message ?? t("print.flow.unknownError") });
+}
+
 const TRANSPORT_FOR: Record<PrintTarget, string> = {
   usb: "webusb",
   serial: "webserial",
@@ -128,8 +135,7 @@ export function usePrintFlow(options: Options): {
           heightIn: stock.heightIn,
           cornerRadiusIn: stock.cornerRadiusIn ?? 0,
         }).then((result) => {
-          if (!result.ok)
-            options.showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+          if (!result.ok) options.showStatus("error", printFailed(result.message));
         });
       },
       [options.showStatus],
@@ -174,7 +180,7 @@ export function usePrintFlow(options: Options): {
     const direct = target === "usb" || target === "serial";
     const transport = getTransport(TRANSPORT_FOR[target]);
     if (!transport) {
-      showStatus("error", "No print transport registered.");
+      showStatus("error", t("print.flow.noTransport"));
       return;
     }
 
@@ -255,13 +261,13 @@ export function usePrintFlow(options: Options): {
           ) + (run ? skippedReport(run) : ""),
         );
       } else {
-        showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+        showStatus("error", printFailed(result.message));
         if (target === "usb" && result.reason === "access-denied" && isWindows()) {
           now.onUsbBlocked?.();
         }
       }
     } catch (err) {
-      showStatus("error", `Print failed: ${err instanceof Error ? err.message : String(err)}`);
+      showStatus("error", printFailed(err instanceof Error ? err.message : String(err)));
     }
   }, []);
 
@@ -358,11 +364,12 @@ function PrintCheckBody({
   onJumpToRow: (row: number) => void;
   onExportPdf?: () => void;
 }) {
+  const t = useT();
   const firstBlocked = run?.blockedRows[0];
   // The checklist alone, for a print nothing is wrong with (any more).
   const checklistOnly = !plan.ask && checklist !== null;
-  const title = checklistOnly ? "Before the print dialog opens" : plan.title;
-  const go = checklistOnly ? "Open print dialog" : plan.go;
+  const title = checklistOnly ? t("print.flow.checklistTitle") : plan.title;
+  const go = checklistOnly ? t("print.flow.openDialog") : plan.go;
   return (
     <div className="confirm-dialog-inner">
       <h2 id="print-check-title">{title}</h2>
@@ -379,17 +386,17 @@ function PrintCheckBody({
               checked={dontShow}
               onChange={(event) => onDontShowChange(event.target.checked)}
             />
-            Don&rsquo;t show this again
+            {t("print.flow.dontShow")}
           </label>
         </>
       )}
       <div className="confirm-dialog-actions">
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t("print.flow.cancel")}
         </button>
         {firstBlocked !== undefined && (
           <button type="button" onClick={() => onJumpToRow(firstBlocked)}>
-            Go to row {firstBlocked + 1}
+            {t("print.flow.goToRow", { row: firstBlocked + 1 })}
           </button>
         )}
         {go && (

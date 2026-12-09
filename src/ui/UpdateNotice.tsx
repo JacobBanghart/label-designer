@@ -5,9 +5,11 @@
  * never acts by itself: Reload is the user's call.
  */
 
+import { useT } from "../i18n/react.ts";
 import type { AppUpdate } from "./appUpdate.ts";
 
 export function UpdateNotice({ update }: { update: AppUpdate }) {
+  const t = useT();
   return (
     // Always mounted, so the live region announces the notice when it appears.
     <div className="toast-region" role="status" aria-live="polite">
@@ -16,15 +18,15 @@ export function UpdateNotice({ update }: { update: AppUpdate }) {
           <span className="status-icon" aria-hidden="true">
             ↻
           </span>
-          <span className="toast-message">A new version of No BS Labels is ready.</span>
+          <span className="toast-message">{t("canvas.update.ready")}</span>
           <button type="button" className="toast-action" onClick={update.apply}>
-            Reload
+            {t("canvas.update.reload")}
           </button>
           <button
             type="button"
             className="toast-close"
-            aria-label="Not now"
-            title="Not now: the new version opens next time"
+            aria-label={t("canvas.update.notNow")}
+            title={t("canvas.update.notNowTitle")}
             onClick={update.dismiss}
           >
             ×

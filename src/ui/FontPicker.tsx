@@ -14,21 +14,29 @@ import { BUNDLED_FONTS, GENERIC_FAMILIES, cssFontFamily } from "../core/fonts.ts
 import { placeMenu } from "./menuPlacement.ts";
 import { rovingIndex } from "./rovingIndex.ts";
 import { useAllFonts } from "./useFonts.ts";
+import type { MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Choice {
   family: string;
-  hint: string;
+  /** What the face is like; core/fonts.ts has the bundled faces' English descriptions. */
+  hint: MessageId;
 }
 
-const GENERIC_HINT: Record<string, string> = {
-  "sans-serif": "This computer's sans-serif",
-  serif: "This computer's serif",
-  monospace: "This computer's monospace",
+const HINTS: Record<string, MessageId> = {
+  Inter: "inspector.font.inter",
+  "Roboto Condensed": "inspector.font.robotoCondensed",
+  "Roboto Slab": "inspector.font.robotoSlab",
+  Nunito: "inspector.font.nunito",
+  "JetBrains Mono": "inspector.font.jetbrainsMono",
+  "sans-serif": "inspector.font.sansSerif",
+  serif: "inspector.font.serif",
+  monospace: "inspector.font.monospace",
 };
 
 export const FONT_CHOICES: readonly Choice[] = [
-  ...BUNDLED_FONTS.map((font) => ({ family: font.family, hint: font.description })),
-  ...GENERIC_FAMILIES.map((family) => ({ family, hint: GENERIC_HINT[family]! })),
+  ...BUNDLED_FONTS.map((font) => ({ family: font.family, hint: HINTS[font.family]! })),
+  ...GENERIC_FAMILIES.map((family) => ({ family, hint: HINTS[family]! })),
 ];
 
 interface Props {
@@ -39,6 +47,7 @@ interface Props {
 
 export function FontPicker({ value, onChange }: Props) {
   useAllFonts();
+  const t = useT();
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const open = focusIndex !== null;
   const ref = useRef<HTMLDivElement>(null);
@@ -138,14 +147,14 @@ export function FontPicker({ value, onChange }: Props) {
         className="font-picker-button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Font: ${value ?? "Mixed"}`}
+        aria-label={t("inspector.font.button", { name: value ?? t("common.mixed") })}
         onClick={() => (open ? setFocusIndex(null) : setFocusIndex(current))}
       >
         <span
           className="font-picker-name"
           style={value ? { fontFamily: cssFontFamily(value) } : undefined}
         >
-          {value ?? "Mixed"}
+          {value ?? t("common.mixed")}
         </span>
         <span aria-hidden="true">▾</span>
       </button>
@@ -154,7 +163,7 @@ export function FontPicker({ value, onChange }: Props) {
         <div
           className="menu-items font-picker-items"
           role="menu"
-          aria-label="Font"
+          aria-label={t("inspector.font")}
           ref={itemsRef}
           style={position ?? { visibility: "hidden" }}
         >
@@ -176,7 +185,7 @@ export function FontPicker({ value, onChange }: Props) {
               <span className="menu-label" style={{ fontFamily: cssFontFamily(choice.family) }}>
                 {choice.family}
               </span>
-              <span className="menu-hint">{choice.hint}</span>
+              <span className="menu-hint">{t(choice.hint)}</span>
             </button>
           ))}
         </div>

@@ -8,6 +8,7 @@
  */
 
 import type { Element, LabelDocument } from "../core/document.ts";
+import { t } from "../i18n/index.ts";
 import { symbologyName } from "./barcodeName.ts";
 
 /**
@@ -45,27 +46,36 @@ function quote(text: string): string {
 export function describeElement(element: Element): string {
   switch (element.kind) {
     case "text": {
-      const base = element.text.trim() ? `Text ${quote(element.text)}` : "Empty text";
-      return element.binding ? `${base}, variable ${element.binding}` : base;
+      const base = element.text.trim()
+        ? t("canvas.describe.text", { text: quote(element.text) })
+        : t("canvas.describe.emptyText");
+      return element.binding
+        ? t("canvas.describe.bound", { element: base, name: element.binding })
+        : base;
     }
     case "barcode": {
-      const name = element.symbology === "qr" ? "QR code" : `${symbologyName(element)} barcode`;
+      const name =
+        element.symbology === "qr"
+          ? t("canvas.describe.qr")
+          : t("canvas.describe.barcode", { symbology: symbologyName(element) });
       return element.binding
-        ? `${name}, variable ${element.binding}`
-        : `${name} ${quote(element.value)}`;
+        ? t("canvas.describe.bound", { element: name, name: element.binding })
+        : t("canvas.describe.barcodeValue", { barcode: name, value: quote(element.value) });
     }
     case "image":
-      return element.name?.trim() ? `Image ${quote(element.name.trim())}` : "Image";
+      return element.name?.trim()
+        ? t("canvas.describe.imageNamed", { name: quote(element.name.trim()) })
+        : t("canvas.describe.image");
     case "rect":
-      return element.filled ? "Filled rectangle" : "Rectangle";
+      return t(element.filled ? "canvas.describe.filledRect" : "canvas.describe.rect");
     case "ellipse":
-      return element.filled ? "Filled ellipse" : "Ellipse";
+      return t(element.filled ? "canvas.describe.filledEllipse" : "canvas.describe.ellipse");
     case "line":
-      return "Line";
+      return t("canvas.describe.line");
     case "arrow":
-      return "Arrow";
+      return t("canvas.describe.arrow");
     case "freehand":
-      return "Pen stroke";
+      return t("canvas.describe.pen");
   }
 }
 
@@ -90,11 +100,14 @@ export function elementIdentity(element: Element): string {
  */
 export function describeSelection(doc: LabelDocument, selectedIds: readonly string[]): string {
   const selected = doc.elements.filter((el) => selectedIds.includes(el.id));
-  if (selected.length === 0) return "Nothing selected";
+  if (selected.length === 0) return t("canvas.selection.none");
   if (selected.length > 1) {
-    return `${selected.length} of ${doc.elements.length} elements selected`;
+    return t("canvas.selection.many", { count: selected.length, total: doc.elements.length });
   }
   const element = selected[0]!;
-  const position = doc.elements.indexOf(element) + 1;
-  return `${describeElement(element)}, ${position} of ${doc.elements.length}`;
+  return t("canvas.selection.one", {
+    element: describeElement(element),
+    position: doc.elements.indexOf(element) + 1,
+    total: doc.elements.length,
+  });
 }

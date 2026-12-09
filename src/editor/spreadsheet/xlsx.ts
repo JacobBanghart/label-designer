@@ -11,6 +11,7 @@
  * strings), 18.8 (styles).
  */
 
+import { t } from "../../i18n/index.ts";
 import { formatCell, formatGeneral, type FormatOptions } from "./numberFormat.ts";
 import { SpreadsheetError, LIMITS, type RawSheet, type SheetCollector } from "./limits.ts";
 import type { ZipReader } from "./unzip.ts";
@@ -67,7 +68,7 @@ function sharedStrings(xml: string): string[] {
         strings.push(current.join(""));
         current = null;
         if (strings.length > LIMITS.cells)
-          throw new SpreadsheetError("The file has too many cells.");
+          throw new SpreadsheetError(t("data.import.fileTooManyCells"));
       } else if (name === "rPh") phonetic--;
       else if (name === "t") inText = false;
     } else if (inText && current) current.push(event.text);
@@ -214,7 +215,7 @@ export async function readXlsx(
   const workbookPath =
     [...root.values()].find((target) => /workbook\.xml$/i.test(target)) ?? "xl/workbook.xml";
   const workbook = await text(zip, workbookPath, LIMITS.metaBytes);
-  if (!workbook) throw new SpreadsheetError("This is not an Excel workbook.");
+  if (!workbook) throw new SpreadsheetError(t("data.import.notXlsx"));
 
   const sheets: { name: string; rid: string }[] = [];
   let date1904 = false;

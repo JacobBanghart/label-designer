@@ -15,6 +15,8 @@
  * heights mirror the phone sheet rules in app.css; keep the two in step.
  */
 
+import { t } from "../i18n/index.ts";
+
 export type SheetSnap = "peek" | "half" | "full";
 
 export const SNAPS: readonly SheetSnap[] = ["peek", "half", "full"];
@@ -109,5 +111,5 @@ export function sheetReducer(state: SheetState, event: SheetEvent): SheetState {
 
 /** The handle's accessible name: what pressing it does. */
 export function handleLabel(snap: SheetSnap): string {
-  return snap === "full" ? "Lower the panel" : "Raise the panel";
+  return t(snap === "full" ? "canvas.sheet.lower" : "canvas.sheet.raise");
 }

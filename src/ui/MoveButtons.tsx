@@ -11,6 +11,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Moves } from "./reorderMoves.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   /** The row's name, for the buttons' accessible names. */
@@ -24,6 +25,7 @@ export function MoveButtons({ name, moves, onMove }: Props) {
   const down = useRef<HTMLButtonElement>(null);
   /** The button just pressed, which should still have focus after the move. */
   const pressed = useRef<"up" | "down" | null>(null);
+  const t = useT();
 
   useEffect(() => {
     const which = pressed.current;
@@ -50,7 +52,7 @@ export function MoveButtons({ name, moves, onMove }: Props) {
         ref={up}
         type="button"
         tabIndex={-1}
-        aria-label={`Move ${name} up`}
+        aria-label={t("inspector.move.up", { name })}
         disabled={!moves.up}
         onClick={() => press("up")}
       >
@@ -60,7 +62,7 @@ export function MoveButtons({ name, moves, onMove }: Props) {
         ref={down}
         type="button"
         tabIndex={-1}
-        aria-label={`Move ${name} down`}
+        aria-label={t("inspector.move.down", { name })}
         disabled={!moves.down}
         onClick={() => press("down")}
       >

@@ -33,6 +33,7 @@ import {
   type TransportCaps,
 } from "../../core/transport.ts";
 import { DPI } from "../../core/units.ts";
+import { t } from "../../i18n/index.ts";
 import { zplTextBlocks, type ZplSettings, type ZplTextOptions } from "../../core/zpl.ts";
 import { printInFrame } from "../printFrame.ts";
 import { loadProfile, type DeviceIdentity } from "../webusb/profile.ts";
@@ -107,7 +108,7 @@ export function textQueuePageHtml(blocks: readonly string[]): string {
 }
 
 async function printText(rasters: readonly MonoRaster[], copies: number): Promise<PrintResult> {
-  if (rasters.length === 0) return { ok: false, message: "Nothing to print" };
+  if (rasters.length === 0) return { ok: false, message: t("print.plan.nothing") };
   const { zpl } = loadProfile(TEXT_QUEUE_PRINTER);
   const html = textQueuePageHtml(textQueueBlocks(rasters, zpl, copies));
   return printInFrame(html, { isReady: (doc) => doc.querySelector("pre") !== null });

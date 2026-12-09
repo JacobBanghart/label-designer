@@ -21,6 +21,7 @@ import {
   type LabelDocument,
   type TextElement,
 } from "./document.ts";
+import { t } from "../i18n/index.ts";
 import { layoutBarcode } from "./barcode/index.ts";
 import { documentGeometry } from "./label.ts";
 import { layoutText, type TextMeasureContext } from "./textLayout.ts";
@@ -170,14 +171,18 @@ export function datasetWarnings(
       const value = lookup(record, el.binding!);
       if (value === undefined) continue;
       if (value.trim() === "") {
-        problems.push({ row, elementId: el.id, message: `“${el.binding}” is empty` });
+        problems.push({
+          row,
+          elementId: el.id,
+          message: t("inspector.merge.empty", { column: el.binding! }),
+        });
       } else if (measure) {
         const layout = layoutText(measure, { ...el, text: value });
         if (layout.overflow) {
           problems.push({
             row,
             elementId: el.id,
-            message: `“${el.binding}” doesn’t fit its box and will be cut off`,
+            message: t("inspector.merge.overflow", { column: el.binding! }),
           });
         } else if (
           layout.heightPx > el.heightPx &&
@@ -187,7 +192,7 @@ export function datasetWarnings(
           problems.push({
             row,
             elementId: el.id,
-            message: `“${el.binding}” grows past the edge of the label and will be cut off`,
+            message: t("inspector.merge.offLabel", { column: el.binding! }),
           });
         }
       }

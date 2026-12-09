@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 
+import { rich, useT } from "../i18n/react.ts";
 import {
   BAUD_RATES,
   loadSerialOptions,
@@ -34,25 +35,25 @@ export function SerialPanel({
   notify,
   onTestPrint,
 }: Props) {
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   if (!serial.supported) return null;
   const { port } = serial;
 
   return (
     <section className="printer-panel" id="serial-printer" aria-labelledby="serial-printer-title">
-      <h2 id="serial-printer-title">Serial port</h2>
+      <h2 id="serial-printer-title">{t("print.serial.heading")}</h2>
       {port ? (
         <p className="hint">
-          Connected: <strong>{serial.name}</strong>. Print sends labels straight to it.
+          {rich(t("print.setup.serialConnected", { name: serial.name ?? "" }), {
+            b: (text) => <strong>{text}</strong>,
+          })}
         </p>
       ) : (
-        <p className="hint">
-          For printers that show up as a serial (COM) port: USB serial, Bluetooth, or a
-          vendor&rsquo;s virtual COM port. Works on Windows too, with no dialog.
-        </p>
+        <p className="hint">{t("print.serial.intro")}</p>
       )}
       <button type="button" onClick={() => void serial.connect()}>
-        {port ? "Change port" : "Connect serial port…"}
+        {port ? t("print.serial.change") : t("print.serial.connect")}
       </button>
       {port && (
         <button
@@ -61,10 +62,10 @@ export function SerialPanel({
             const name = serial.name;
             await serial.disconnect();
             setError(null);
-            notify({ message: `Disconnected ${name}. Print uses the system dialog again.` });
+            notify({ message: t("print.serial.disconnected", { name: name ?? "" }) });
           }}
         >
-          Disconnect
+          {t("print.serial.disconnect")}
         </button>
       )}
       {(error ?? serial.error) && (
@@ -91,6 +92,7 @@ export function SerialPanel({
 
 /** Baud rate and flow control, saved per port. */
 function LineSettings({ port }: { port: SerialPortLike }) {
+  const t = useT();
   const [options, setOptions] = useState<SerialOptions>(() => loadSerialOptions(port));
   const save = (next: SerialOptions) => {
     setOptions(next);
@@ -103,7 +105,7 @@ function LineSettings({ port }: { port: SerialPortLike }) {
     <>
       <div className="field-row">
         <label className="field">
-          <span>Baud rate</span>
+          <span>{t("print.serial.baud")}</span>
           <select
             value={options.baudRate}
             onChange={(event) => save({ ...options, baudRate: Number(event.target.value) })}
@@ -116,7 +118,7 @@ function LineSettings({ port }: { port: SerialPortLike }) {
           </select>
         </label>
         <label className="field">
-          <span>Flow control</span>
+          <span>{t("print.serial.flow")}</span>
           <select
             value={options.flowControl}
             onChange={(event) =>
@@ -126,15 +128,12 @@ function LineSettings({ port }: { port: SerialPortLike }) {
               })
             }
           >
-            <option value="none">None</option>
-            <option value="hardware">Hardware (RTS/CTS)</option>
+            <option value="none">{t("print.serial.flowNone")}</option>
+            <option value="hardware">{t("print.serial.flowHardware")}</option>
           </select>
         </label>
       </div>
-      <p className="hint">
-        Match the printer&rsquo;s own serial settings; 9600 is the usual default. USB and Bluetooth
-        ports ignore both.
-      </p>
+      <p className="hint">{t("print.serial.lineHint")}</p>
     </>
   );
 }

@@ -10,7 +10,9 @@
 
 import { useId, useMemo, useState } from "react";
 
-import type { LabelSize, LabelSizeId } from "../core/label.ts";
+import { sizeExamples, sizeUse, type LabelSize, type LabelSizeId } from "../core/label.ts";
+import { t } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 import { FAMILIES, searchStock, stockSizeText, type FamilyFilter } from "./stockSearch.ts";
 
@@ -22,10 +24,11 @@ interface Props {
 
 function sheetNote(size: LabelSize): string | null {
   if (!size.sheet) return null;
-  return `${size.sheet.paper === "a4" ? "A4" : "US Letter"} sheet`;
+  return size.sheet.paper === "a4" ? t("library.stock.sheetA4") : t("library.stock.sheetLetter");
 }
 
 export function StockLibraryDialog({ current, onPick, onClose }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState<FamilyFilter>("all");
   const results = useMemo(() => searchStock(query, family), [query, family]);
@@ -34,12 +37,12 @@ export function StockLibraryDialog({ current, onPick, onClose }: Props) {
   return (
     <Modal className="stock-library" labelledBy={`${id}-title`} onClose={onClose}>
       <div className="stock-library-inner">
-        <h2 id={`${id}-title`}>Label stock</h2>
+        <h2 id={`${id}-title`}>{t("library.stock.title")}</h2>
         <input
           type="search"
           className="stock-search"
-          placeholder="Search: 5160, DK-1201, 30252, address, 4x6…"
-          aria-label="Search label stock"
+          placeholder={t("library.stock.searchPlaceholder")}
+          aria-label={t("library.stock.searchLabel")}
           aria-controls={`${id}-results`}
           value={query}
           autoFocus
@@ -51,26 +54,22 @@ export function StockLibraryDialog({ current, onPick, onClose }: Props) {
             }
           }}
         />
-        <div className="stock-families" role="group" aria-label="Kind of stock">
+        <div className="stock-families" role="group" aria-label={t("library.stock.families")}>
           {FAMILIES.map((f) => (
             <button
               key={f.id}
               type="button"
               className={family === f.id ? "active" : ""}
               aria-pressed={family === f.id}
-              title={f.hint}
+              title={f.hint && t(f.hint)}
               onClick={() => setFamily(f.id)}
             >
-              {f.label}
+              {t(f.label)}
             </button>
           ))}
         </div>
         <ul className="stock-results" id={`${id}-results`} aria-live="polite">
-          {results.length === 0 && (
-            <li className="hint">
-              Nothing matches. Measure your labels and use Custom size… instead.
-            </li>
-          )}
+          {results.length === 0 && <li className="hint">{t("library.stock.noMatch")}</li>}
           {results.map((size) => (
             <li key={size.id}>
               <button
@@ -79,25 +78,26 @@ export function StockLibraryDialog({ current, onPick, onClose }: Props) {
                 onClick={() => onPick(size.id)}
               >
                 <span className="stock-name">
-                  {size.brand && size.brand !== "Zebra" ? size.label : size.use}
+                  {size.brand && size.brand !== "Zebra" ? size.label : sizeUse(size)}
                 </span>
                 <span className="stock-size">{stockSizeText(size)}</span>
                 <span className="stock-use">
-                  {size.brand && size.brand !== "Zebra" ? size.use : (size.examples ?? "")}
+                  {size.brand && size.brand !== "Zebra"
+                    ? sizeUse(size)
+                    : (sizeExamples(size) ?? "")}
                   {sheetNote(size) && <span className="badge">{sheetNote(size)}</span>}
-                  {size.continuous && <span className="badge muted">continuous</span>}
+                  {size.continuous && (
+                    <span className="badge muted">{t("library.stock.continuous")}</span>
+                  )}
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <p className="hint">
-          Sheets print through the print dialog onto US Letter or A4 label sheets. Sizes are the
-          makers&rsquo; published ones; check a new stock with a test print first.
-        </p>
+        <p className="hint">{t("library.stock.hint")}</p>
         <div className="size-dialog-actions">
           <button type="button" onClick={onClose}>
-            Cancel
+            {t("library.cancel")}
           </button>
         </div>
       </div>

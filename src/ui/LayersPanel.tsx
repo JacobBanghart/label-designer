@@ -22,6 +22,7 @@ import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { MoveButtons } from "./MoveButtons.tsx";
 import { reorderHint, rowMoves } from "./reorderMoves.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -41,9 +42,11 @@ function openByDefault(): boolean {
 
 export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
   const [open, setOpen] = usePersistentFlag("label-designer:layers-open", openByDefault());
+  const t = useT();
+  // `t` is a dependency so the rows' names follow a change of language.
   const rows = useMemo(
     () => layerRows(doc, selectedIds, clippedIds, unprintableBandIds(doc)),
-    [doc, selectedIds, clippedIds],
+    [doc, selectedIds, clippedIds, t],
   );
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -97,11 +100,20 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
     const index = before.findIndex((el) => el.id === id);
     const step = direction === "forward" ? 1 : -1;
     const blocked = direction === "forward" ? index === before.length - 1 : index === 0;
-    const label = rows.find((row) => row.id === id)?.label ?? "Element";
+    const label = rows.find((row) => row.id === id)?.label ?? t("inspector.layers.element");
     setAnnouncement(
       blocked
-        ? `${label} is already at the ${direction === "forward" ? "top" : "bottom"}`
-        : `${label} moved to position ${before.length - (index + step)} of ${before.length}`,
+        ? t(
+            direction === "forward"
+              ? "inspector.layers.alreadyTop"
+              : "inspector.layers.alreadyBottom",
+            { label },
+          )
+        : t("inspector.layers.moved", {
+            label,
+            position: before.length - (index + step),
+            count: before.length,
+          }),
     );
   }
 
@@ -130,7 +142,7 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
   }
 
   return (
-    <section className="layers" aria-label="Layers">
+    <section className="layers" aria-label={t("inspector.layers.title")}>
       <h2>
         <button
           type="button"
@@ -142,15 +154,17 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
           <span aria-hidden="true" className="disclosure-arrow">
             {open ? "▾" : "▸"}
           </span>{" "}
-          Layers{rows.length > 0 ? ` (${rows.length})` : ""}
+          {rows.length > 0
+            ? t("inspector.layers.titleCount", { count: rows.length })
+            : t("inspector.layers.title")}
         </button>
       </h2>
       {open && (
         <div id="layers-body">
           {rows.length === 0 ? (
-            <p className="hint">Nothing on the label yet.</p>
+            <p className="hint">{t("inspector.layers.empty")}</p>
           ) : (
-            <ul className="layer-list" ref={listRef} aria-label="Elements, top of the stack first">
+            <ul className="layer-list" ref={listRef} aria-label={t("inspector.layers.listName")}>
               {rows.map((row) => (
                 <li
                   key={row.id}
@@ -202,7 +216,9 @@ export function LayersPanel({ doc, selectedIds, clippedIds, dispatch }: Props) {
                     <span className="layer-label">{row.label}</span>
                     {row.clipped && (
                       <span className="layer-flag">
-                        {row.unprintable ? "can’t print" : "off label"}
+                        {row.unprintable
+                          ? t("inspector.layers.cantPrint")
+                          : t("inspector.layers.offLabel")}
                       </span>
                     )}
                   </button>

@@ -12,6 +12,7 @@ import { useCallback, useId, useState } from "react";
 
 import type { LabelSize, SheetLayout } from "../core/label.ts";
 import { sheetCount, sheetSlots, slotsPerSheet } from "../editor/sheetLayout.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 
 export interface SheetPrintRequest {
@@ -84,10 +85,6 @@ export function useSheetPrintDialog(
   return { ask, dialog };
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
 function SheetPrintDialog({
   request,
   onAnswer,
@@ -97,6 +94,7 @@ function SheetPrintDialog({
   onAnswer: (answer: SheetPrintAnswer | null) => void;
   onAlignmentTest: () => void;
 }) {
+  const t = useT();
   const { stock } = request;
   const layout = stock.sheet;
   const perSheet = slotsPerSheet(layout);
@@ -105,7 +103,7 @@ function SheetPrintDialog({
   const id = useId();
   const labels = fill ? perSheet - start : request.labels;
   const sheets = sheetCount(labels, layout, start);
-  const paper = layout.paper === "a4" ? "A4" : "Letter";
+  const paper = layout.paper === "a4" ? "A4" : t("print.sheet.letter");
   const slots = sheetSlots(layout);
   const row = Math.floor(start / layout.columns) + 1;
   const column = (start % layout.columns) + 1;
@@ -124,12 +122,12 @@ function SheetPrintDialog({
           onAnswer({ start, fill });
         }}
       >
-        <h2 id={`${id}-title`}>Print on {stock.label} sheets</h2>
+        <h2 id={`${id}-title`}>{t("print.sheet.title", { name: stock.label })}</h2>
         <div className="sheet-print-body">
           <div
             className="sheet-map"
             role="radiogroup"
-            aria-label="Start at position"
+            aria-label={t("print.sheet.start")}
             style={{ aspectRatio: `${layout.pageWidthIn} / ${layout.pageHeightIn}` }}
           >
             {slots.map((slot) => {
@@ -141,8 +139,8 @@ function SheetPrintDialog({
                   type="button"
                   role="radio"
                   aria-checked={slot.index === start}
-                  aria-label={`Position ${slot.index + 1}`}
-                  title={`Start at position ${slot.index + 1}`}
+                  aria-label={t("print.sheet.position", { n: slot.index + 1 })}
+                  title={t("print.sheet.startAt", { n: slot.index + 1 })}
                   className={`sheet-slot ${state}${slot.index === start ? " start" : ""}`}
                   tabIndex={slot.index === start ? 0 : -1}
                   style={{
@@ -176,7 +174,7 @@ function SheetPrintDialog({
           </div>
           <div className="sheet-print-side">
             <label className="field">
-              <span>Start at position</span>
+              <span>{t("print.sheet.start")}</span>
               <input
                 type="number"
                 min={1}
@@ -191,9 +189,7 @@ function SheetPrintDialog({
                 }}
               />
             </label>
-            <p className="hint">
-              Row {row}, column {column}. Pick a later position to use up a partly used sheet.
-            </p>
+            <p className="hint">{t("print.sheet.rowColumn", { row, column })}</p>
             {request.canFill && (
               <label className="check">
                 <input
@@ -201,34 +197,31 @@ function SheetPrintDialog({
                   checked={fill}
                   onChange={(event) => setFill(event.target.checked)}
                 />
-                Fill the rest of the sheet
+                {t("print.sheet.fill")}
               </label>
             )}
             <p id={`${id}-summary`} className="sheet-print-summary">
-              {plural(labels, "label")} on {plural(sheets, "sheet")} of {perSheet}.
+              {t("print.sheet.summary", { labels, sheets, perSheet })}
             </p>
           </div>
         </div>
         <div className="sheet-print-setup">
           <p>
-            <strong>In the print dialog:</strong> paper <strong>{paper}</strong>, scale{" "}
-            <strong>100%</strong> (&ldquo;Actual size&rdquo;), never &ldquo;Fit to page&rdquo;.
-            Margins: <strong>None</strong> or Default.
+            {rich(t("print.sheet.dialogSetup", { paper }), {
+              b: (text) => <strong>{text}</strong>,
+            })}
           </p>
-          <p className="hint">
-            New to this stock or printer? Print the alignment test on plain paper first and hold it
-            over a sheet against a light.
-          </p>
+          <p className="hint">{t("print.sheet.alignmentHint")}</p>
         </div>
         <div className="confirm-dialog-actions">
           <button type="button" onClick={() => onAnswer(null)}>
-            Cancel
+            {t("print.flow.cancel")}
           </button>
           <button type="button" onClick={onAlignmentTest}>
-            Print alignment test
+            {t("print.sheet.alignmentTest")}
           </button>
           <button type="submit" className="primary" disabled={labels <= 0}>
-            Print {plural(labels, "label")}
+            {t("print.sheet.go", { count: labels })}
           </button>
         </div>
       </form>

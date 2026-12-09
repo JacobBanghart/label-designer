@@ -7,6 +7,7 @@ import {
   setOrientation,
 } from "../editor/operations.ts";
 import {
+  compactSizeName,
   CUSTOM_OPTION,
   LIBRARY_OPTION,
   RECENT_SIZES_LIMIT,
@@ -69,6 +70,14 @@ describe("the Custom size dialog", () => {
     });
   });
 
+  // Most of the world writes 50,8 for fifty point eight.
+  it("takes a decimal comma", () => {
+    const result = readSizeForm(form({ width: "50,8", height: "25,4" }), "mm");
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.size.widthIn).toBeCloseTo(2, 9);
+    expect(result.size.heightIn).toBeCloseTo(1, 9);
+  });
+
   it("accepts the limits exactly, in either unit", () => {
     expect(readSizeForm(form({ width: "0.5", height: "12" }), "in").ok).toBe(true);
     expect(readSizeForm(form({ width: "12.7", height: "304.8" }), "mm").ok).toBe(true);
@@ -120,6 +129,11 @@ describe("recently used custom sizes", () => {
 });
 
 describe("the Size menu", () => {
+  it("tightens sizes written with a decimal comma too", () => {
+    expect(compactSizeName('2,25" x 1,25"')).toBe('2¼x1¼"');
+    expect(compactSizeName("62,5 x 29 mm")).toBe("62,5x29mm");
+  });
+
   it("names presets by what they are for, then as they would be on screen", () => {
     const wide = setOrientation(createDocument("4x6"), "landscape");
     const menu = sizeMenu(wide, []);

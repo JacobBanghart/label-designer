@@ -9,6 +9,7 @@
  * elements can carry embedded images.
  */
 
+import { t } from "../i18n/index.ts";
 import type { LabelDocument } from "../core/document.ts";
 import type { Dataset } from "../core/merge.ts";
 import { loadDataset, removeDataset, saveDataset } from "./dataset.ts";
@@ -73,7 +74,7 @@ function write(key: string, value: unknown): boolean {
 
 export class StorageFullError extends Error {
   constructor() {
-    super("Browser storage is full. Delete a label or remove an image, then try again.");
+    super(t("library.storage.full"));
     this.name = "StorageFullError";
   }
 }
@@ -247,7 +248,10 @@ export function snapshotFromTrash(library: Library, { entry, dataset }: TrashIte
   const doc = {
     ...entry.doc,
     id: nextId("doc"),
-    name: uniqueName(library, `${entry.doc.name || "Untitled label"} (restored)`),
+    name: uniqueName(
+      library,
+      t("library.name.restored", { name: entry.doc.name || t("library.untitled") }),
+    ),
   };
   return { entry: { ...entry, doc, order: nextOrder(library) }, dataset };
 }
@@ -324,7 +328,7 @@ export function reorderLibrary(ids: readonly string[]): Library {
 export function nextUntitledName(library: Library): string {
   const used = new Set(Object.values(library).map((e) => e.doc.name));
   for (let n = 1; ; n++) {
-    const candidate = `Untitled label ${n}`;
+    const candidate = t("library.untitledNumbered", { n: String(n) });
     if (!used.has(candidate)) return candidate;
   }
 }
@@ -372,7 +376,10 @@ export function planImport(library: Library, incoming: LabelDocument): ImportPla
     doc: {
       ...incoming,
       id: nextId("doc"),
-      name: uniqueName(library, `${incoming.name || "Untitled label"} (imported)`),
+      name: uniqueName(
+        library,
+        t("library.name.imported", { name: incoming.name || t("library.untitled") }),
+      ),
     },
     clashesWith: existing.doc.name,
   };

@@ -4,6 +4,7 @@
  * silently; deleting offers Undo, like deleting a label.
  */
 
+import { t } from "../i18n/index.ts";
 import { useCallback, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
@@ -27,8 +28,8 @@ export interface UserTemplates {
 /** The notice for a save, so its wording is testable. */
 export function savedTemplateMessage(name: string, replaced: boolean): string {
   return replaced
-    ? `Updated the template “${name}”.`
-    : `Saved “${name}” as a template. It is offered on every new, empty label.`;
+    ? t("library.templates.updated", { name })
+    : t("library.templates.saved", { name });
 }
 
 export function useUserTemplates(notify: (options: ToastOptions) => void): UserTemplates {
@@ -37,7 +38,7 @@ export function useUserTemplates(notify: (options: ToastOptions) => void): UserT
   const save = useCallback(
     (doc: LabelDocument) => {
       if (doc.elements.length === 0) {
-        notify({ message: "This label is empty. Add something to it first, then save it." });
+        notify({ message: t("library.templates.empty") });
         return;
       }
       try {
@@ -45,7 +46,7 @@ export function useUserTemplates(notify: (options: ToastOptions) => void): UserT
         setTemplates(result.templates);
         notify({ message: savedTemplateMessage(result.saved.doc.name, result.replaced) });
       } catch (err) {
-        notify({ message: err instanceof Error ? err.message : "Could not save the template." });
+        notify({ message: err instanceof Error ? err.message : t("library.templates.saveFailed") });
       }
     },
     [notify],
@@ -57,15 +58,15 @@ export function useUserTemplates(notify: (options: ToastOptions) => void): UserT
       setTemplates(rest);
       if (!removed) return;
       notify({
-        message: `Deleted the template “${removed.template.doc.name}”.`,
+        message: t("library.templates.deleted", { name: removed.template.doc.name }),
         action: {
-          label: "Undo",
+          label: t("library.undo"),
           run: () => {
             try {
               setTemplates(restoreUserTemplate(removed.template, removed.index));
             } catch (err) {
               notify({
-                message: err instanceof Error ? err.message : "Could not restore the template.",
+                message: err instanceof Error ? err.message : t("library.templates.restoreFailed"),
               });
             }
           },

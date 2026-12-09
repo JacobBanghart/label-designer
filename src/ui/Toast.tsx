@@ -20,6 +20,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useT } from "../i18n/react.ts";
+
 export interface ToastAction {
   label: string;
   run: () => void;
@@ -112,6 +114,7 @@ export function useToast(): ToastController {
 }
 
 export function Toast({ toast, dismiss }: Pick<ToastController, "toast" | "dismiss">) {
+  const t = useT();
   const actionRef = useRef<HTMLButtonElement>(null);
   const timerRef = useRef<PausableTimer | null>(null);
 
@@ -192,7 +195,7 @@ export function Toast({ toast, dismiss }: Pick<ToastController, "toast" | "dismi
           <button
             type="button"
             className="toast-close"
-            aria-label="Dismiss notification"
+            aria-label={t("canvas.toast.dismiss")}
             onClick={dismiss}
           >
             ×

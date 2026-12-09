@@ -9,6 +9,7 @@
  */
 
 import type { Dataset, RecordProblem } from "../core/merge.ts";
+import { t } from "../i18n/index.ts";
 
 /** More records than this get the list. A handful are quicker to step through. */
 export const ROW_LIST_THRESHOLD = 10;
@@ -45,7 +46,7 @@ export function recordRows(
       .slice(0, 3);
     return {
       index,
-      summary: values.length ? values.join(" · ") : "(blank)",
+      summary: values.length ? values.join(" · ") : t("data.rows.blank"),
       errors: errorRows.get(index) ?? 0,
       warnings: warningRows.get(index) ?? 0,
     };

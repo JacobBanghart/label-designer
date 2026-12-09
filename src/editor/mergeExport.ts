@@ -27,6 +27,7 @@ import { buildZip, type ZipEntry } from "../core/zip.ts";
 import { DEFAULT_ZPL_SETTINGS, encodeZpl, type ZplSettings } from "../core/zpl.ts";
 import { rasterizeDocument, type RasterizeOptions } from "../raster/index.ts";
 import { documentSheet } from "../core/label.ts";
+import { t } from "../i18n/index.ts";
 import type { MonoRaster } from "../core/raster.ts";
 import { createPdfPages } from "../transports/pdf/index.ts";
 import { buildSheetPdf } from "../transports/pdf/sheets.ts";
@@ -74,7 +75,7 @@ const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** "all 20 records", or "1 record" -- for menu labels and messages. */
 export function recordCountLabel(count: number): string {
-  return count === 1 ? "1 record" : `all ${count} records`;
+  return t("data.export.recordCount", { count });
 }
 
 /**
@@ -154,7 +155,7 @@ export async function renderMergeRun(
   if (problems.length > 0) return { ok: false, problems };
 
   const total = records.length;
-  if (total === 0) throw new Error("There are no records to export.");
+  if (total === 0) throw new Error(t("data.export.noRecords"));
 
   const pause = options.yieldToBrowser ?? nextTask;
   const signal = options.signal;

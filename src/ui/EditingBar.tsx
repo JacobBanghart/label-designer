@@ -8,6 +8,7 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
+import { useT } from "../i18n/react.ts";
 import { editingContext } from "./editingContext.ts";
 
 interface Props {
@@ -17,10 +18,11 @@ interface Props {
 }
 
 export function EditingBar({ doc, selectedIds, tab }: Props) {
+  const t = useT();
   return (
     <div className="editing-bar">
       <span className="editing-bar-text">
-        <span className="editing-bar-kicker">Editing</span>{" "}
+        <span className="editing-bar-kicker">{t("app.editing")}</span>{" "}
         <span className="editing-bar-what">{editingContext(doc, selectedIds, tab)}</span>
       </span>
       <button
@@ -31,7 +33,7 @@ export function EditingBar({ doc, selectedIds, tab }: Props) {
           if (active instanceof HTMLElement) active.blur();
         }}
       >
-        Done
+        {t("app.done")}
       </button>
     </div>
   );

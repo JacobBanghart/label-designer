@@ -12,6 +12,8 @@ import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { useAspectLock } from "./aspectLock.ts";
 import { useInkLossIds } from "./useImageInk.ts";
+import type { MessageId } from "../i18n/index.ts";
+import { rich, useT } from "../i18n/react.ts";
 
 interface Props {
   element: ImageElement;
@@ -24,9 +26,13 @@ interface Props {
   onShowMonoView?: () => void;
 }
 
-const MODES: { mode: HalftoneMode; label: string; hint: string }[] = [
-  { mode: "threshold", label: "Line art", hint: "Hard black and white. Best for logos and text." },
-  { mode: "dither", label: "Photo", hint: "Dithered gray simulation. Best for photographs." },
+const MODES: { mode: HalftoneMode; label: MessageId; hint: MessageId }[] = [
+  {
+    mode: "threshold",
+    label: "inspector.image.lineArt",
+    hint: "inspector.image.lineArtHint",
+  },
+  { mode: "dither", label: "inspector.image.photo", hint: "inspector.image.photoHint" },
 ];
 
 export function ImageInspector({
@@ -43,26 +49,24 @@ export function ImageInspector({
   const active = MODES.find((m) => m.mode === element.halftone);
   const [locked, setLocked] = useAspectLock();
   const inkLost = useInkLossIds([element]).has(element.id);
+  const t = useT();
 
   return (
     <div className="inspector">
-      <h2>Image</h2>
+      <h2>{t("inspector.image.title")}</h2>
 
       {inkLost && (
         <div className="fit-warning" role="status">
-          <p>
-            <strong>Most of this image won&rsquo;t print.</strong> Its grays and colors are lighter
-            than the cut-off, so the printer leaves them blank.
-          </p>
+          <p>{rich(t("inspector.image.inkLost"), { b: (text) => <strong>{text}</strong> })}</p>
           <div className="fit-warning-actions">
             {element.halftone !== "dither" && (
               <button type="button" onClick={() => update({ halftone: "dither" })}>
-                Use Photo
+                {t("inspector.image.usePhoto")}
               </button>
             )}
             {onShowMonoView && !monoView && (
               <button type="button" onClick={onShowMonoView}>
-                Show 1-bit view
+                {t("inspector.image.showMono")}
               </button>
             )}
           </div>
@@ -78,7 +82,7 @@ export function ImageInspector({
       />
 
       <div className="field">
-        <span>Rendering</span>
+        <span>{t("inspector.image.rendering")}</span>
         <div className="segmented">
           {MODES.map(({ mode, label }) => (
             <button
@@ -88,16 +92,16 @@ export function ImageInspector({
               className={element.halftone === mode ? "active" : ""}
               onClick={() => update({ halftone: mode })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
-        {active && <p className="hint">{active.hint}</p>}
+        {active && <p className="hint">{t(active.hint)}</p>}
       </div>
 
       {element.halftone === "threshold" && (
         <label className="field">
-          <span>Threshold ({element.threshold})</span>
+          <span>{t("inspector.image.threshold", { value: element.threshold })}</span>
           <input
             type="range"
             min={1}
@@ -109,7 +113,7 @@ export function ImageInspector({
       )}
 
       <div className="field">
-        <span>Invert</span>
+        <span>{t("inspector.image.invert")}</span>
         <div className="segmented">
           <button
             type="button"
@@ -117,7 +121,7 @@ export function ImageInspector({
             className={!element.invert ? "active" : ""}
             onClick={() => update({ invert: false })}
           >
-            Normal
+            {t("inspector.image.normal")}
           </button>
           <button
             type="button"
@@ -125,13 +129,13 @@ export function ImageInspector({
             className={element.invert ? "active" : ""}
             onClick={() => update({ invert: true })}
           >
-            Inverted
+            {t("inspector.image.inverted")}
           </button>
         </div>
       </div>
 
       <label className="field">
-        <span>Rotation</span>
+        <span>{t("inspector.rotation")}</span>
         <input
           type="number"
           step={15}
@@ -144,15 +148,15 @@ export function ImageInspector({
           already offers the same button: one way to the 1-bit view, not two. */}
       {!monoView && !inkLost && (
         <p className="hint">
-          The canvas shows the original image, not the halftoned result.{" "}
-          {onShowMonoView ? (
-            <button type="button" className="link" onClick={onShowMonoView}>
-              Show 1-bit view
-            </button>
-          ) : (
-            "Show the 1-bit view"
-          )}{" "}
-          to see what actually prints.
+          {onShowMonoView
+            ? rich(t("inspector.image.originalHint"), {
+                link: (text) => (
+                  <button type="button" className="link" onClick={onShowMonoView}>
+                    {text}
+                  </button>
+                ),
+              })
+            : t("inspector.image.originalHintPlain")}
         </p>
       )}
 
@@ -161,13 +165,13 @@ export function ImageInspector({
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "backward" })}
         >
-          Send back
+          {t("inspector.sendBack")}
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "forward" })}
         >
-          Bring forward
+          {t("inspector.bringForward")}
         </button>
       </div>
 
@@ -176,7 +180,7 @@ export function ImageInspector({
         className="danger"
         onClick={() => dispatch({ type: "remove", ids: [element.id] })}
       >
-        Delete element
+        {t("inspector.deleteElement")}
       </button>
     </div>
   );

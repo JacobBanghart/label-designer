@@ -24,14 +24,16 @@ import {
 import { layoutText, type TextMeasureContext } from "../core/textLayout.ts";
 import { outOfBoundsIds, unprintableBandIds } from "./bounds.ts";
 import { barcodeProblems } from "./preflight.ts";
+import { t } from "../i18n/index.ts";
 
+/** A fix, and its button's text in the current language. */
 export type LabelFix =
-  /** Move the elements back onto the label (store action clampIntoBounds). */
-  | { kind: "clamp"; label: "Move onto label" }
-  /** Turn shrink-to-fit on. */
-  | { kind: "shrink"; label: "Shrink to fit" }
-  /** Switch the image to the dithered Photo mode. */
-  | { kind: "dither"; label: "Use Photo" };
+  /** Move the elements back onto the label (store action clampIntoBounds): "Move onto label". */
+  | { kind: "clamp"; label: string }
+  /** Turn shrink-to-fit on: "Shrink to fit". */
+  | { kind: "shrink"; label: string }
+  /** Switch the image to the dithered Photo mode: "Use Photo". */
+  | { kind: "dither"; label: string };
 
 export interface LabelProblem {
   kind: "barcode" | "off-label" | "unprintable" | "overflow" | "ink";
@@ -62,11 +64,20 @@ function quoted(text: string): string {
   return `“${flat.length > QUOTE_MAX ? `${flat.slice(0, QUOTE_MAX - 1)}…` : flat}”`;
 }
 
+/** The element as the subject of a sentence: "Text “Ship to”", "An image". */
 function describe(el: Element): string {
-  if (isTextElement(el)) return el.text.trim() ? `Text ${quoted(el.text)}` : "Empty text";
-  if (isBarcodeElement(el)) return el.value ? `Barcode ${quoted(el.value)}` : "An empty barcode";
-  if (isImageElement(el)) return "An image";
-  return "A shape";
+  if (isTextElement(el)) {
+    return el.text.trim()
+      ? t("inspector.problems.subject.text", { text: quoted(el.text) })
+      : t("inspector.problems.subject.emptyText");
+  }
+  if (isBarcodeElement(el)) {
+    return el.value
+      ? t("inspector.problems.subject.barcode", { value: quoted(el.value) })
+      : t("inspector.problems.subject.emptyBarcode");
+  }
+  if (isImageElement(el)) return t("inspector.problems.subject.image");
+  return t("inspector.problems.subject.shape");
 }
 
 /** The problems with `doc` as it will print, blocking ones first. */
@@ -85,7 +96,10 @@ export function labelProblems(
       blocking.push({
         kind: "barcode",
         ids: [problem.elementId],
-        message: `${describe(el)} won’t print: ${problem.message}.`,
+        message: t("inspector.problems.barcode", {
+          subject: describe(el),
+          reason: problem.message,
+        }),
         blocking: true,
         fix: null,
       });
@@ -100,10 +114,10 @@ export function labelProblems(
       ids: clipped,
       message:
         clipped.length === 1
-          ? `${describe(byId.get(clipped[0]!)!)} extends past the label and will be cut off.`
-          : `${clipped.length} elements extend past the label and will be cut off.`,
+          ? t("inspector.problems.offLabelOne", { subject: describe(byId.get(clipped[0]!)!) })
+          : t("inspector.problems.offLabel", { count: clipped.length }),
       blocking: false,
-      fix: { kind: "clamp", label: "Move onto label" },
+      fix: { kind: "clamp", label: t("inspector.moveOntoLabel") },
     });
   }
   if (inBand.size > 0) {
@@ -113,10 +127,10 @@ export function labelProblems(
       ids,
       message:
         ids.length === 1
-          ? `${describe(byId.get(ids[0]!)!)} sits where the printer can’t print and will be cut off.`
-          : `${ids.length} elements sit where the printer can’t print and will be cut off.`,
+          ? t("inspector.problems.inBandOne", { subject: describe(byId.get(ids[0]!)!) })
+          : t("inspector.problems.inBand", { count: ids.length }),
       blocking: false,
-      fix: { kind: "clamp", label: "Move onto label" },
+      fix: { kind: "clamp", label: t("inspector.moveOntoLabel") },
     });
   }
 
@@ -127,17 +141,20 @@ export function labelProblems(
       soft.push({
         kind: "overflow",
         ids: [el.id],
-        message: `${describe(el)} doesn’t fit its box and will be cut off.`,
+        message: t("inspector.problems.overflowOne", { subject: describe(el) }),
         blocking: false,
-        fix: el.shrinkToFit ? null : { kind: "shrink", label: "Shrink to fit" },
+        fix: el.shrinkToFit ? null : { kind: "shrink", label: t("inspector.fit.shrinkToFit") },
       });
     } else if (isImageElement(el) && inkLossIds?.has(el.id)) {
       soft.push({
         kind: "ink",
         ids: [el.id],
-        message: "Most of an image won’t print: its grays are lighter than the 1-bit cut-off.",
+        message: t("inspector.problems.inkOne"),
         blocking: false,
-        fix: el.halftone === "dither" ? null : { kind: "dither", label: "Use Photo" },
+        fix:
+          el.halftone === "dither"
+            ? null
+            : { kind: "dither", label: t("inspector.image.usePhoto") },
       });
     }
   }
@@ -173,8 +190,8 @@ function grouped(problems: LabelProblem[]): LabelProblem[] {
       ids: members.flatMap((p) => p.ids),
       message:
         first.kind === "overflow"
-          ? `${n} texts don’t fit their boxes and will be cut off.`
-          : `Most of ${n} images won’t print: their grays are lighter than the 1-bit cut-off.`,
+          ? t("inspector.problems.overflowMany", { count: n })
+          : t("inspector.problems.inkMany", { count: n }),
     });
   }
   return out;

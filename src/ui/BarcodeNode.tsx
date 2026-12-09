@@ -18,6 +18,7 @@ import type Konva from "konva";
 import { isTwoDimensional } from "../core/barcode/index.ts";
 import { placeBarcode } from "../core/barcode/placement.ts";
 import type { BarcodeElement } from "../core/document.ts";
+import { useT } from "../i18n/react.ts";
 import { hatchSegments } from "./hatch.ts";
 
 const INK = "#000000";
@@ -107,6 +108,7 @@ export function InvalidBarcode({
   heightPx: number;
   reason: string;
 }) {
+  const t = useT();
   const spacing = Math.max(8, Math.round(Math.min(widthPx, heightPx) / 6));
   // Cut to the box in the geometry itself: Konva's bounds ignore a clip, so
   // overhanging lines stretched the selection box well past the element.
@@ -140,7 +142,7 @@ export function InvalidBarcode({
         />
         <Text
           ref={textRef}
-          text={`Will not print: ${reason}`}
+          text={t("canvas.barcode.willNotPrint", { reason })}
           fontSize={fontSize}
           fontStyle="bold"
           fill={WARN}

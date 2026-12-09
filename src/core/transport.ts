@@ -9,6 +9,7 @@
  * MonoRaster and this interface -- never about PDFs, ZPL, or USB.
  */
 
+import { t } from "../i18n/index.ts";
 import type { MonoRaster } from "./raster.ts";
 
 export interface TransportCaps {
@@ -98,7 +99,7 @@ export async function printAll(
   rasters: readonly MonoRaster[],
   options: PrintOptions,
 ): Promise<PrintResult> {
-  if (rasters.length === 0) return { ok: false, message: "Nothing to print" };
+  if (rasters.length === 0) return { ok: false, message: t("print.plan.nothing") };
   if (rasters.length === 1) return transport.print(rasters[0]!, options);
   if (transport.printBatch) return transport.printBatch(rasters, options);
 
@@ -107,7 +108,10 @@ export async function printAll(
     if (!result.ok) {
       return {
         ok: false,
-        message: `Stopped at label ${index + 1}: ${result.message ?? "unknown"}`,
+        message: t("print.transport.stoppedAt", {
+          label: index + 1,
+          message: result.message ?? t("print.flow.unknownError"),
+        }),
       };
     }
   }

@@ -6,6 +6,8 @@
  * region together with its text is announced inconsistently or not at all.
  */
 
+import type { MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { liveness, type StatusMessage, type StatusSeverity } from "./status.ts";
 
 interface Props {
@@ -13,11 +15,11 @@ interface Props {
   onDismiss: () => void;
 }
 
-const LABELS: Record<StatusSeverity, string> = {
-  info: "Info",
-  success: "Done",
-  warning: "Warning",
-  error: "Error",
+const LABELS: Record<StatusSeverity, MessageId> = {
+  info: "app.status.info",
+  success: "app.status.success",
+  warning: "app.status.warning",
+  error: "app.status.error",
 };
 
 export function StatusBar({ message, onDismiss }: Props) {
@@ -36,19 +38,20 @@ export function StatusBar({ message, onDismiss }: Props) {
 }
 
 function Pill({ message, onDismiss }: { message: StatusMessage; onDismiss: () => void }) {
+  const t = useT();
   return (
     <div className={`status-pill status-${message.severity}`}>
       <span className="status-icon" aria-hidden="true">
         {ICONS[message.severity]}
       </span>
-      <span className="visually-hidden">{LABELS[message.severity]}: </span>
+      <span className="visually-hidden">{t(LABELS[message.severity])}: </span>
       <span className="status-text">{message.text}</span>
       <button
         type="button"
         className="status-dismiss"
         onClick={onDismiss}
-        aria-label="Dismiss message"
-        title="Dismiss"
+        aria-label={t("app.status.dismiss")}
+        title={t("app.status.dismissTitle")}
       >
         &times;
       </button>

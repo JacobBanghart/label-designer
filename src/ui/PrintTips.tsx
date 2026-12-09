@@ -18,6 +18,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
+import { useT } from "../i18n/react.ts";
 import { placeMenu } from "./menuPlacement.ts";
 import { PrintChecklist } from "./PrintChecklist.tsx";
 import type { PrintChecklistInput } from "./printChecklist.ts";
@@ -26,6 +27,7 @@ export function PrintTips({
   onExportPdf,
   ...props
 }: PrintChecklistInput & { onExportPdf?: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -103,8 +105,8 @@ export function PrintTips({
         className="print-tips-button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label="Print tips"
-        title="Print tips"
+        aria-label={t("print.tips.title")}
+        title={t("print.tips.title")}
         onClick={() => setOpen((value) => !value)}
       >
         <span aria-hidden="true">ⓘ</span>
@@ -119,8 +121,8 @@ export function PrintTips({
           style={position ?? { position: "fixed", left: 0, top: 0, visibility: "hidden" }}
         >
           <div className="print-tips-head">
-            <h2 id={titleId}>Print tips</h2>
-            <button type="button" aria-label="Close print tips" onClick={close}>
+            <h2 id={titleId}>{t("print.tips.title")}</h2>
+            <button type="button" aria-label={t("print.tips.close")} onClick={close}>
               ×
             </button>
           </div>

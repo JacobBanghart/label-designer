@@ -7,62 +7,67 @@
 
 import { useEffect } from "react";
 
+import { type MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { AboutLinks } from "./AboutLinks.tsx";
+import { LanguagePicker } from "./LanguagePicker.tsx";
 import { Modal } from "./Modal.tsx";
 import { keyParts, SHORTCUTS, type ShortcutSection } from "./shortcuts.ts";
 import { TOUCH_GESTURES } from "./touchHelp.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 
-const SECTIONS: readonly ShortcutSection[] = [
-  "Edit",
-  "Select",
-  "Move & arrange",
-  "Tools",
-  "View & help",
+const SECTIONS: readonly [ShortcutSection, MessageId][] = [
+  ["Edit", "canvas.help.section.edit"],
+  ["Select", "canvas.help.section.select"],
+  ["Move & arrange", "canvas.help.section.move"],
+  ["Tools", "canvas.help.section.tools"],
+  ["View & help", "canvas.help.section.view"],
 ];
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   // On a touch screen the gestures come first; the keys still apply to a
   // tablet with a keyboard.
   const coarse = useCoarsePointer();
+  const t = useT();
   return (
     <Modal
-      title={coarse ? "Gestures and shortcuts" : "Keyboard shortcuts"}
+      title={t(coarse ? "canvas.help.titleTouch" : "canvas.help.titleKeys")}
       onClose={onClose}
       className="preview-modal-inner shortcuts-dialog"
     >
       <div className="shortcuts-grid">
         {coarse && (
           <table className="shortcuts-table">
-            <caption>Touch</caption>
+            <caption>{t("canvas.help.touch")}</caption>
             <tbody>
-              {TOUCH_GESTURES.map(({ gesture, action }) => (
-                <tr key={gesture}>
-                  <th scope="row">{gesture}</th>
-                  <td>{action}</td>
+              {TOUCH_GESTURES.map(({ id }) => (
+                <tr key={id}>
+                  <th scope="row">{t(`canvas.gesture.${id}.gesture` as const)}</th>
+                  <td>{t(`canvas.gesture.${id}.action` as const)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-        {SECTIONS.map((section) => (
+        {SECTIONS.map(([section, name]) => (
           <table key={section} className="shortcuts-table">
-            <caption>{section}</caption>
+            <caption>{t(name)}</caption>
             <tbody>
               {SHORTCUTS.filter((s) => s.section === section).map((shortcut) => (
-                <tr key={shortcut.keys}>
+                <tr key={shortcut.id}>
                   <th scope="row">
-                    {keyParts(shortcut.keys).map((part, index) =>
-                      part.key ? <kbd key={index}>{part.text}</kbd> : part.text,
+                    {keyParts(t(`canvas.shortcut.${shortcut.id}.keys` as const)).map(
+                      (part, index) => (part.key ? <kbd key={index}>{part.text}</kbd> : part.text),
                     )}
                   </th>
-                  <td>{shortcut.action}</td>
+                  <td>{t(`canvas.shortcut.${shortcut.id}.action` as const)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ))}
       </div>
+      <LanguagePicker />
       <AboutLinks />
     </Modal>
   );

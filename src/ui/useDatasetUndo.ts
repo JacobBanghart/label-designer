@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
 import type { Dataset } from "../core/merge.ts";
+import { t } from "../i18n/index.ts";
 import type { ToastAction, ToastController } from "./Toast.tsx";
 
 /** A precise undo, for a change later edits should survive (a deleted record). */
@@ -61,7 +62,7 @@ export function useDatasetUndo({
       const previousIndex = recordIndex;
       setDataset(next);
       const action: ToastAction = {
-        label: "Undo",
+        label: t("data.undo"),
         run: () => {
           // The notice is dismissed on a label switch; this is belt and braces.
           if (openDoc.current !== forDoc) return;

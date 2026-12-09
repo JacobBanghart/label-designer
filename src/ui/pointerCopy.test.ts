@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { enlargeHint, nothingSelectedHint, pressWord, textGestureTip } from "./pointerCopy.ts";
+import { enlargeHint, nothingSelectedHint, textGestureTip } from "./pointerCopy.ts";
 
 describe("pointer copy", () => {
-  it("says tap to a finger and click to a mouse", () => {
-    expect(pressWord(true)).toBe("tap");
-    expect(pressWord(false)).toBe("click");
-    expect(pressWord(true, true)).toBe("Tap");
-    expect(pressWord(false, true)).toBe("Click");
-  });
-
   it("never says click on a touch screen", () => {
     for (const hint of [nothingSelectedHint(true), enlargeHint(true), textGestureTip(true)]) {
       expect(hint).not.toMatch(/click/i);

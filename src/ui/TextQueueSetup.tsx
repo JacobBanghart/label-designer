@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 
+import { rich, useT } from "../i18n/react.ts";
 import {
   isTextQueueEnabled,
   setTextQueueEnabled,
@@ -15,33 +16,23 @@ import {
 import { DeviceSettings } from "./PrinterPanel.tsx";
 import type { ToastOptions } from "./Toast.tsx";
 
-export const TEXT_QUEUE_UNTESTED = "Not yet tested on a printer.";
-
 /** The example queue name used throughout. */
 export const TEXT_QUEUE_NAME = "Zebra RAW";
 
 /** The one-time Windows setup, in the order Windows asks. */
 export function TextQueueSteps() {
+  const t = useT();
+  const tags = {
+    b: (text: string) => <b>{text}</b>,
+    i: (text: string) => <i>{text}</i>,
+    code: (text: string) => <code>{text}</code>,
+  };
   return (
     <ol className="text-queue-steps">
-      <li>
-        <b>Add a printer by hand.</b> Settings &rsaquo; Bluetooth &amp; devices &rsaquo; Printers
-        &amp; scanners &rsaquo; Add device &rsaquo; <i>Add manually</i>, then{" "}
-        <i>Add a local printer or network printer with manual settings</i>.
-      </li>
-      <li>
-        <b>Use the printer&rsquo;s existing USB port.</b> Choose <i>Use an existing port</i> and
-        pick the one your Zebra&rsquo;s normal queue uses, like <code>USB001</code> (it is listed
-        under that printer&rsquo;s Printer properties &rsaquo; Ports).
-      </li>
-      <li>
-        <b>Pick the Generic / Text Only driver.</b> Manufacturer <i>Generic</i>, printer{" "}
-        <i>Generic / Text Only</i>. If asked, use the driver that is already installed.
-      </li>
-      <li>
-        <b>Name it</b> something like <i>{TEXT_QUEUE_NAME}</i>. Don&rsquo;t share it or make it the
-        default. Your normal Zebra queue keeps working beside it.
-      </li>
+      <li>{rich(t("print.textQueue.step1"), tags)}</li>
+      <li>{rich(t("print.textQueue.step2"), tags)}</li>
+      <li>{rich(t("print.textQueue.step3"), tags)}</li>
+      <li>{rich(t("print.textQueue.step4", { name: TEXT_QUEUE_NAME }), tags)}</li>
     </ol>
   );
 }
@@ -64,6 +55,7 @@ export function TextQueuePanel({
   onTestPrint,
   onChange,
 }: PanelProps) {
+  const t = useT();
   const [on, setOn] = useState(isTextQueueEnabled);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,15 +66,12 @@ export function TextQueuePanel({
       aria-labelledby="text-queue-title"
     >
       <h2 id="text-queue-title">
-        Zebra on Windows: text queue <span className="badge caution">Untested</span>
+        {t("print.textQueue.heading")}{" "}
+        <span className="badge caution">{t("print.textQueue.untestedBadge")}</span>
       </h2>
-      <p className="hint">
-        For ZPL printers. Print sends the label as ZPL text through a &ldquo;Generic / Text
-        Only&rdquo; print queue, which passes it to the printer unchanged. {TEXT_QUEUE_UNTESTED}{" "}
-        Labelary, a ZPL renderer, draws the output exactly as previewed.
-      </p>
+      <p className="hint">{t("print.textQueue.intro")}</p>
       <details className="text-queue-setup" open={!on}>
-        <summary>Set up the queue (once, about two minutes)</summary>
+        <summary>{t("print.textQueue.setUp")}</summary>
         <TextQueueSteps />
       </details>
       <label className="check">
@@ -96,14 +85,14 @@ export function TextQueuePanel({
             onChange(next);
           }}
         />
-        Print ZPL through the text queue
+        {t("print.textQueue.enable")}
       </label>
       {on && (
         <>
           <p className="hint">
-            Print opens the dialog with the label as ZPL text: pick <b>{TEXT_QUEUE_NAME}</b> (your
-            Generic / Text Only queue). Any other printer prints pages of code. For an ordinary
-            print, use the arrow beside Print.
+            {rich(t("print.textQueue.onHint", { name: TEXT_QUEUE_NAME }), {
+              b: (text: string) => <b>{text}</b>,
+            })}
           </p>
           {error && (
             <p className="error" role="alert">

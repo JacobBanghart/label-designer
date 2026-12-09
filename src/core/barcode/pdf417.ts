@@ -15,6 +15,7 @@
  * it is drawn in, only its module size does.
  */
 
+import { t } from "../../i18n/index.ts";
 import { pdf417Pattern } from "./pdf417Table.ts";
 
 const TEXT_LATCH = 900;
@@ -257,12 +258,18 @@ function chooseShape(count: number): Shape | null {
 /** Why `value` cannot be a PDF417, or null. */
 export function checkPdf417(value: string): string | null {
   for (const ch of value) {
-    if (ch.codePointAt(0)! > 255) return `PDF417 takes Latin-1 text only, not “${ch}”`;
+    if (ch.codePointAt(0)! > 255) {
+      return t("inspector.barcode.error.latin1", { name: "PDF417", char: ch });
+    }
   }
   const n = dataCodewords(value).length + 1;
   const total = n + 2 ** (eccLevel(n) + 1);
   return total > MAX_CODEWORDS || chooseShape(total) === null
-    ? `Too long for PDF417 (${total} codewords; at most ${MAX_CODEWORDS})`
+    ? t("inspector.barcode.error.codewords", {
+        name: "PDF417",
+        count: String(total),
+        max: String(MAX_CODEWORDS),
+      })
     : null;
 }
 

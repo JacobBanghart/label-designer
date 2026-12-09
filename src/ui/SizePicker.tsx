@@ -18,7 +18,10 @@ import {
   type LabelSizeId,
 } from "../core/label.ts";
 import type { DisplayUnit } from "../core/units.ts";
+import { formatNumber } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
+import { NumberInput, parseNumberDraft } from "./NumberInput.tsx";
 import { useMediaQuery } from "./useMediaQuery.ts";
 import { StockLibraryDialog } from "./StockLibrary.tsx";
 import {
@@ -75,6 +78,7 @@ interface Props {
 }
 
 export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props) {
+  const t = useT();
   const [recent, remember] = useRecentSizes();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -83,11 +87,11 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
 
   return (
     <>
-      <label htmlFor={id}>Size</label>
+      <label htmlFor={id}>{t("library.sizePicker.label")}</label>
       <select
         id={id}
         value={menu.value}
-        title="Label stock. Browse label stock finds DYMO, Brother and Avery sheets by part number; Custom size sets any other size."
+        title={t("library.sizePicker.title")}
         onChange={(event) => {
           const choice = readSizeMenu(event.target.value, recent);
           if (choice.kind === "preset") onPreset(choice.sizeId);
@@ -107,7 +111,7 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
           </option>
         ))}
         {menu.library.length > 0 && (
-          <optgroup label="Label stock">
+          <optgroup label={t("library.sizePicker.stockGroup")}>
             {menu.library.map((option) => (
               <option key={option.value} value={option.value} title={option.title}>
                 {option.value === menu.value && !roomy && option.short
@@ -118,7 +122,7 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
           </optgroup>
         )}
         {menu.custom.length > 0 && (
-          <optgroup label="Custom">
+          <optgroup label={t("library.sizePicker.customGroup")}>
             {menu.custom.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -126,8 +130,8 @@ export function SizePicker({ doc, unit, onPreset, onStock, id = "size" }: Props)
             ))}
           </optgroup>
         )}
-        <option value={LIBRARY_OPTION}>Browse label stock…</option>
-        <option value={CUSTOM_OPTION}>Custom size…</option>
+        <option value={LIBRARY_OPTION}>{t("library.sizePicker.browse")}</option>
+        <option value={CUSTOM_OPTION}>{t("library.sizePicker.custom")}</option>
       </select>
       {libraryOpen && (
         <StockLibraryDialog
@@ -164,11 +168,15 @@ interface DialogProps {
 }
 
 function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
+  const t = useT();
   const sizeUnit = sizeUnitFor(unit);
   const [form, setForm] = useState<SizeForm>(() => formFromDocument(doc, sizeUnit));
   const [error, setError] = useState<string | null>(null);
   const id = useId();
-  const step = sizeUnit === "mm" ? "0.1" : "0.01";
+  const step = sizeUnit === "mm" ? 0.1 : 0.01;
+  // The form keeps what was typed; NumberInput shows it in the language's
+  // notation and takes a decimal comma or a dot.
+  const value = (text: string) => parseNumberDraft(text);
   const round = form.shape === "round";
 
   const set = (patch: Partial<SizeForm>) => {
@@ -188,9 +196,13 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
           else setError(result.reason);
         }}
       >
-        <h2 id={`${id}-title`}>Label size</h2>
+        <h2 id={`${id}-title`}>{t("library.customSize.title")}</h2>
 
-        <div className="segmented size-dialog-shape" role="group" aria-label="Shape">
+        <div
+          className="segmented size-dialog-shape"
+          role="group"
+          aria-label={t("library.customSize.shape")}
+        >
           {(["rect", "round"] as const).map((shape) => (
             <button
               key={shape}
@@ -199,7 +211,7 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
               aria-pressed={form.shape === shape}
               onClick={() => set({ shape })}
             >
-              {shape === "rect" ? "Rectangle" : "Round"}
+              {shape === "rect" ? t("library.customSize.rect") : t("library.customSize.round")}
             </button>
           ))}
         </div>
@@ -207,49 +219,54 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
         <div className="field-row">
           <label className="field">
             <span>
-              {round ? "Diameter" : "Width"} ({sizeUnit})
+              {round
+                ? t("library.customSize.diameter", { unit: sizeUnit })
+                : t("library.customSize.width", { unit: sizeUnit })}
             </span>
-            <input
-              type="number"
-              inputMode="decimal"
+            <NumberInput
               step={step}
-              value={form.width}
+              value={value(form.width)}
               aria-invalid={error !== null}
               aria-describedby={error ? `${id}-error` : `${id}-limits`}
-              onChange={(event) => set({ width: event.target.value })}
+              onValueChange={(next) => set({ width: String(next) })}
             />
           </label>
           {!round && (
             <label className="field">
-              <span>Height ({sizeUnit})</span>
-              <input
-                type="number"
-                inputMode="decimal"
+              <span>{t("library.customSize.height", { unit: sizeUnit })}</span>
+              <NumberInput
                 step={step}
-                value={form.height}
+                value={value(form.height)}
                 aria-invalid={error !== null}
                 aria-describedby={error ? `${id}-error` : `${id}-limits`}
-                onChange={(event) => set({ height: event.target.value })}
+                onValueChange={(next) => set({ height: String(next) })}
               />
             </label>
           )}
         </div>
         {!round && (
           <label className="field">
-            <span>Corner radius ({sizeUnit}, optional)</span>
-            <input
-              type="number"
-              inputMode="decimal"
+            <span>{t("library.customSize.radius", { unit: sizeUnit })}</span>
+            <NumberInput
               step={step}
-              min="0"
-              value={form.radius}
-              onChange={(event) => set({ radius: event.target.value })}
+              min={0}
+              value={value(form.radius)}
+              onValueChange={(next) => set({ radius: String(next) })}
             />
           </label>
         )}
         <p className="hint" id={`${id}-limits`}>
-          As on screen, {sizeUnit === "mm" ? "12.7 to 304.8 mm" : "0.5 to 12 in"} a side.
-          {round ? "" : " Nothing prints in rounded corners."}
+          {round
+            ? t("library.customSize.limitsRound", {
+                min: formatNumber(sizeUnit === "mm" ? 12.7 : 0.5),
+                max: formatNumber(sizeUnit === "mm" ? 304.8 : 12),
+                unit: sizeUnit,
+              })
+            : t("library.customSize.limits", {
+                min: formatNumber(sizeUnit === "mm" ? 12.7 : 0.5),
+                max: formatNumber(sizeUnit === "mm" ? 304.8 : 12),
+                unit: sizeUnit,
+              })}
         </p>
 
         {error && (
@@ -260,10 +277,10 @@ function CustomSizeDialog({ doc, unit, onClose, onApply }: DialogProps) {
 
         <div className="size-dialog-actions">
           <button type="button" onClick={onClose}>
-            Cancel
+            {t("library.cancel")}
           </button>
           <button type="submit" className="primary">
-            Apply
+            {t("library.customSize.apply")}
           </button>
         </div>
       </form>

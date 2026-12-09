@@ -17,6 +17,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { useT } from "../i18n/react.ts";
 import { chevronScrollLeft, edgeCuts, overflowEdges } from "./toolRowScroll.ts";
 import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
 
@@ -33,6 +34,7 @@ export function ToolRow({ slot, children }: Props) {
 }
 
 function ScrollingToolRow({ children }: { children: ReactNode }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: false, end: false });
 
@@ -82,7 +84,7 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
           className="tool-row-more start"
           tabIndex={-1}
           aria-hidden="true"
-          title="Earlier tools"
+          title={t("app.tools.earlier")}
           onClick={() => scroll(-1)}
         >
           <span>‹</span>
@@ -94,7 +96,7 @@ function ScrollingToolRow({ children }: { children: ReactNode }) {
           className="tool-row-more end"
           tabIndex={-1}
           aria-hidden="true"
-          title="More tools"
+          title={t("app.tools.more")}
           onClick={() => scroll(1)}
         >
           <span>›</span>

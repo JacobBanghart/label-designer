@@ -12,6 +12,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import { barcodeProblems, type BarcodeProblem } from "../editor/preflight.ts";
+import { useT } from "../i18n/react.ts";
 
 export interface Preflight {
   /**
@@ -67,23 +68,29 @@ export function PreflightWarning({
   onSelect: (ids: string[]) => void;
   onDismiss: () => void;
 }) {
+  const t = useT();
   const first = problems[0]!;
   const many = problems.length > 1;
   const empty = first.value === "";
-  const quoted = `“${shorten(first.value)}”`;
+  const value = shorten(first.value);
+  const message = first.message;
 
   return (
     <div className="warning" role="alert">
       <span>
         <strong>{verb}:</strong>{" "}
         {many
-          ? `${problems.length} barcodes would come out blank. The first${empty ? " is empty" : `, ${quoted}`}: ${first.message}.`
-          : `${empty ? "an empty barcode" : `the barcode ${quoted}`} would come out blank. ${first.message}.`}
+          ? empty
+            ? t("print.preflight.manyEmpty", { count: problems.length, message })
+            : t("print.preflight.many", { count: problems.length, value, message })
+          : empty
+            ? t("print.preflight.oneEmpty", { message })
+            : t("print.preflight.one", { value, message })}
       </span>
       <button type="button" onClick={() => onSelect(problems.map((p) => p.elementId))}>
-        {many ? "Select them" : "Select it"}
+        {many ? t("print.preflight.selectThem") : t("print.preflight.selectIt")}
       </button>
-      <button type="button" aria-label="Dismiss barcode warning" onClick={onDismiss}>
+      <button type="button" aria-label={t("print.preflight.dismiss")} onClick={onDismiss}>
         ×
       </button>
     </div>

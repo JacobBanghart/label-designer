@@ -33,3 +33,26 @@ describe("shortcuts", () => {
     ]);
   });
 });
+
+/*
+ * A translation rewords the words around the keys, never the keys: a
+ * translated "Ctrl/Cmd+Z" would name a key that is not on the keyboard, and a
+ * lost backtick would show key names as plain text.
+ */
+describe("translated shortcuts", () => {
+  const catalogs = import.meta.glob<Record<string, string>>("../i18n/locales/*.json", {
+    eager: true,
+    import: "default",
+  });
+  const keyCaps = (keys: string) => keyParts(keys).filter((part) => part.key);
+
+  it("keeps every key cap in every catalog", () => {
+    for (const [path, catalog] of Object.entries(catalogs)) {
+      for (const shortcut of SHORTCUTS) {
+        const translated = catalog[`canvas.shortcut.${shortcut.id}.keys`];
+        if (translated === undefined) continue;
+        expect(keyCaps(translated), `${path} ${shortcut.id}`).toEqual(keyCaps(shortcut.keys));
+      }
+    }
+  });
+});

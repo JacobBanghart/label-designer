@@ -10,6 +10,7 @@
  */
 
 import type { PrintResult } from "../core/transport.ts";
+import { t } from "../i18n/index.ts";
 
 export interface FrameOptions {
   /** Whether the frame holds the real document yet (not the initial about:blank). */
@@ -21,7 +22,7 @@ export interface FrameOptions {
 export function printInFrame(html: string, options: FrameOptions): Promise<PrintResult> {
   return new Promise((resolve) => {
     if (typeof document === "undefined" || typeof window === "undefined") {
-      resolve({ ok: false, message: "No browser environment available to print in." });
+      resolve({ ok: false, message: t("print.transport.noBrowser") });
       return;
     }
 
@@ -51,7 +52,7 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
     iframe.onload = () => {
       const contentWindow = iframe.contentWindow;
       if (!contentWindow) {
-        finish({ ok: false, message: "Print frame has no content window." });
+        finish({ ok: false, message: t("print.transport.noFrameWindow") });
         return;
       }
       /*
@@ -70,7 +71,7 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
         } catch (err) {
           finish({
             ok: false,
-            message: err instanceof Error ? err.message : "Could not open the print dialog.",
+            message: err instanceof Error ? err.message : t("print.transport.dialogFailed"),
           });
         }
       });
@@ -81,10 +82,7 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
     document.body.appendChild(iframe);
 
     // If onload never fires, say so rather than appearing to succeed.
-    setTimeout(
-      () => finish({ ok: false, message: "The print frame did not load. Try exporting a PDF." }),
-      15_000,
-    );
+    setTimeout(() => finish({ ok: false, message: t("print.transport.frameNotLoaded") }), 15_000);
   });
 }
 

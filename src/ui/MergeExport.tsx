@@ -33,6 +33,7 @@ import {
   type RunProblems,
 } from "../editor/runProblems.ts";
 import { measuredRunProblems, RunProblemsList } from "./RunProblemsList.tsx";
+import { useT } from "../i18n/react.ts";
 
 type DialogState =
   | { kind: "closed" }
@@ -46,7 +47,8 @@ const BY_NUMBER = "";
 interface Options {
   doc: LabelDocument;
   dataset: Dataset;
-  onStatus: (message: string | null) => void;
+  /** A message for the status line, and how it went; null clears it. */
+  onStatus: (message: string | null, tone: "success" | "error" | "info") => void;
   /** Show a record in the Data tab, for fixing a row that blocked the run. */
   onJumpToRow: (row: number) => void;
   /** The ZPL printer settings, read when a ZPL export starts. */
@@ -64,6 +66,7 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
   actions: ExportAction[];
   dialog: ReactNode;
 } {
+  const t = useT();
   const [state, setState] = useState<DialogState>({ kind: "closed" });
   const [nameColumn, setNameColumn] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -83,7 +86,7 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
     const controller = new AbortController();
     abort.current = controller;
     setState({ kind: "running", format, progress: { phase: "rendering", done: 0, total } });
-    onStatus(null);
+    onStatus(null, "info");
     try {
       const result = await renderMergeRun(doc, dataset, {
         format,
@@ -102,14 +105,19 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
       }
       download(result.bytes, result.filename, result.mimeType);
       setState({ kind: "closed" });
-      onStatus(`Exported ${result.count} labels to ${result.filename}.${skippedReport(problems)}`);
+      onStatus(
+        t("data.export.done", { count: result.count, file: result.filename }) +
+          skippedReport(problems),
+        "success",
+      );
     } catch (err) {
       setState({ kind: "closed" });
-      onStatus(
-        err instanceof DOMException && err.name === "AbortError"
-          ? "Export canceled."
-          : `Export failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      if (err instanceof DOMException && err.name === "AbortError") {
+        onStatus(t("data.export.canceled"), "info");
+      } else {
+        const error = err instanceof Error ? err.message : String(err);
+        onStatus(t("data.export.failed", { error }), "error");
+      }
     } finally {
       if (abort.current === controller) abort.current = null;
     }
@@ -134,8 +142,8 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
             label: `PDF (${recordCountLabel(count)})`,
             hint:
               boundNames(doc).length > 0
-                ? "One page per record"
-                : "Nothing is bound to data yet, so every page is the same",
+                ? t("data.export.pdfHint")
+                : t("data.export.pdfHintUnbound"),
             run: () => {
               // Any problem -- a row that cannot print, or one that may not
               // print as meant -- is listed and asked about first.
@@ -147,7 +155,7 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
           {
             id: "zpl-run",
             label: `ZPL (${recordCountLabel(count)}, .zpl)`,
-            hint: "Every label in one file, for Zebra printers",
+            hint: t("data.export.zplHint"),
             run: () => {
               const problems = measuredRunProblems(doc, dataset);
               if (hasProblems(problems)) setState({ kind: "ask", format: "zpl", problems });
@@ -156,8 +164,8 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
           },
           {
             id: "png-run",
-            label: `PNGs (${recordCountLabel(count)}, .zip)`,
-            hint: "1-bit, one file per record",
+            label: `${t("data.export.pngs")} (${recordCountLabel(count)}, .zip)`,
+            hint: t("data.export.pngHint"),
             run: () =>
               setState({
                 kind: "ask",
@@ -182,9 +190,9 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
             {state.format === "png-zip" && (
               <>
                 <label className="field">
-                  <span>Name files by</span>
+                  <span>{t("data.export.nameBy")}</span>
                   <select value={column} onChange={(event) => setNameColumn(event.target.value)}>
-                    <option value={BY_NUMBER}>Record number</option>
+                    <option value={BY_NUMBER}>{t("data.export.byNumber")}</option>
                     {dataset.names.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -193,12 +201,13 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
                   </select>
                 </label>
                 <p className="hint">
-                  For example{" "}
-                  {recordFileNames(
-                    dataset.records.slice(0, 2),
-                    column === BY_NUMBER ? null : column,
-                    fileStem(doc),
-                  ).join(", ")}
+                  {t("data.export.example", {
+                    names: recordFileNames(
+                      dataset.records.slice(0, 2),
+                      column === BY_NUMBER ? null : column,
+                      fileStem(doc),
+                    ).join(", "),
+                  })}
                 </p>
               </>
             )}
@@ -208,25 +217,30 @@ export function useMergeExport({ doc, dataset, onStatus, onJumpToRow, zplSetting
         {state.kind === "running" && (
           <>
             <h2 id="merge-export-title">
-              Exporting {state.format === "png-zip" ? "PNGs" : FORMAT_NAMES[state.format]}
+              {t("data.export.running", {
+                format: state.format === "png-zip" ? "png" : FORMAT_NAMES[state.format],
+              })}
             </h2>
             <progress
-              aria-label="Export progress"
+              aria-label={t("data.export.progress")}
               max={state.progress.total}
               value={state.progress.phase === "saving" ? state.progress.total : state.progress.done}
             />
             <p role="status" className="run-dialog-progress">
               {state.progress.phase === "rendering"
-                ? `Rendering ${state.progress.done + 1} of ${state.progress.total}…`
+                ? t("data.export.rendering", {
+                    done: state.progress.done + 1,
+                    total: state.progress.total,
+                  })
                 : state.format === "pdf"
-                  ? "Saving the PDF…"
+                  ? t("data.export.savingPdf")
                   : state.format === "zpl"
-                    ? "Saving the ZPL file…"
-                    : "Building the zip…"}
+                    ? t("data.export.savingZpl")
+                    : t("data.export.buildingZip")}
             </p>
             <div className="run-dialog-actions">
               <button type="button" onClick={close}>
-                Cancel
+                {t("data.cancel")}
               </button>
             </div>
           </>
@@ -259,8 +273,9 @@ function AskBody({
   onJump: (row: number) => void;
   onGo: () => void;
 }) {
+  const t = useT();
   const what = FORMAT_NAMES[format];
-  const go = runGoLabel(problems, "Export", `Export ${what}`);
+  const go = runGoLabel(problems, "Export", t("data.export.plain", { format: what }));
   const note = skippedNote(problems);
   const firstBlocked = problems.blockedRows[0];
   return (
@@ -273,21 +288,21 @@ function AskBody({
     >
       <h2 id="merge-export-title">
         {!go
-          ? "Nothing to export"
+          ? t("data.export.nothing")
           : format === "png-zip"
-            ? `Export ${count} PNGs`
-            : `Export ${count} labels as ${what}?`}
+            ? t("data.export.askPng", { count })
+            : t("data.export.ask", { count, format: what })}
       </h2>
       {children}
       <RunProblemsList problems={problems} onJumpToRow={onJump} />
       {note && <p className="hint">{note}</p>}
       <div className="run-dialog-actions">
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t("data.cancel")}
         </button>
         {firstBlocked !== undefined && (
           <button type="button" onClick={() => onJump(firstBlocked)}>
-            Go to row {firstBlocked + 1}
+            {t("data.export.goToRow", { row: firstBlocked + 1 })}
           </button>
         )}
         {go && (

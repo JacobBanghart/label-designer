@@ -31,6 +31,8 @@ import { GeometryFields } from "./GeometryFields.tsx";
 import { BindingField, boundValue, type PreviewRecord } from "./BindingField.tsx";
 import { EMPTY_WIFI, encodeWifi, parseWifi } from "../editor/qrContent.ts";
 import { WifiQrFields } from "./WifiQrFields.tsx";
+import { t as translate, type MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   /** The label, for placing a Wi-Fi code's caption beside it. */
@@ -45,16 +47,18 @@ interface Props {
   dispatch: (action: EditorAction) => void;
 }
 
-const ECC_LEVELS: { value: QrEcc; label: string }[] = [
-  { value: "L", label: "L - 7%" },
-  { value: "M", label: "M - 15%" },
-  { value: "Q", label: "Q - 25%" },
-  { value: "H", label: "H - 30%" },
+/** QR error correction levels and how much damage each survives. */
+const ECC_LEVELS: { value: QrEcc; percent: number }[] = [
+  { value: "L", percent: 7 },
+  { value: "M", percent: 15 },
+  { value: "Q", percent: 25 },
+  { value: "H", percent: 30 },
 ];
 
 export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<BarcodeElement>) =>
     dispatch({ type: "update", id: element.id, patch });
+  const t = useT();
 
   // Checked against what will print: the previewed record's value when bound.
   const value = element.binding
@@ -71,10 +75,16 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
 
   return (
     <div className="inspector">
-      <h2>{wifi ? "Wi-Fi QR code" : qr ? "QR code" : `${symbologyName(element)} barcode`}</h2>
+      <h2>
+        {wifi
+          ? t("inspector.barcode.wifiTitle")
+          : qr
+            ? t("inspector.barcode.qrTitle")
+            : t("inspector.barcode.title", { name: symbologyName(element) })}
+      </h2>
 
       <label className="field">
-        <span>Symbology</span>
+        <span>{t("inspector.barcode.symbology")}</span>
         <select
           value={element.symbology}
           onChange={(event) => update({ symbology: event.target.value as Symbology })}
@@ -89,15 +99,15 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
 
       {qr && !element.binding && (
         <label className="field">
-          <span>Content</span>
+          <span>{t("inspector.barcode.content")}</span>
           <select
             value={wifi ? "wifi" : "text"}
             onChange={(event) =>
               update({ value: event.target.value === "wifi" ? encodeWifi(EMPTY_WIFI) : "" })
             }
           >
-            <option value="text">Text or link</option>
-            <option value="wifi">Wi-Fi network</option>
+            <option value="text">{t("inspector.barcode.contentText")}</option>
+            <option value="wifi">{t("inspector.barcode.contentWifi")}</option>
           </select>
         </label>
       )}
@@ -110,29 +120,31 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
         preview={preview}
         binding={element.binding}
         onChange={(binding) => update({ binding })}
-        valueLabel="Value"
+        valueLabel={t("inspector.barcode.value")}
         value={element.value}
         onValueChange={(value) => update({ value })}
       />
 
       {element.symbology === "qr" && (
         <label className="field">
-          <span>Error correction</span>
+          <span>{t("inspector.barcode.ecc")}</span>
           <select
             value={element.ecc}
             onChange={(event) => update({ ecc: event.target.value as QrEcc })}
           >
             {ECC_LEVELS.map((level) => (
               <option key={level.value} value={level.value}>
-                {level.label}
+                {t("inspector.barcode.eccLevel", { level: level.value, percent: level.percent })}
               </option>
             ))}
           </select>
-          <small>Higher survives more scuffing, but holds less data.</small>
+          <small>{t("inspector.barcode.eccHint")}</small>
         </label>
       )}
 
-      {VALUE_HINTS[element.symbology] && <p className="hint">{VALUE_HINTS[element.symbology]}</p>}
+      {VALUE_HINTS[element.symbology] && (
+        <p className="hint">{t(VALUE_HINTS[element.symbology]!)}</p>
+      )}
 
       {!isTwoDimensional(element.symbology) && (
         <label className="field-check">
@@ -141,7 +153,7 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
             checked={element.showText}
             onChange={(event) => update({ showText: event.target.checked })}
           />
-          <span>Print the value underneath</span>
+          <span>{t("inspector.barcode.showText")}</span>
         </label>
       )}
 
@@ -166,13 +178,13 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
           )}
         </p>
       ) : (
-        <p className="warning">Will not print: {result.error}</p>
+        <p className="warning">{t("inspector.barcode.willNotPrint", { reason: result.error })}</p>
       )}
 
       <GeometryFields element={element} unit={unit} dpi={dpi} dispatch={dispatch} />
 
       <label className="field">
-        <span>Rotation</span>
+        <span>{t("inspector.rotation")}</span>
         <input
           type="number"
           step={15}
@@ -186,13 +198,13 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "backward" })}
         >
-          Send back
+          {t("inspector.sendBack")}
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "forward" })}
         >
-          Bring forward
+          {t("inspector.bringForward")}
         </button>
       </div>
 
@@ -201,20 +213,20 @@ export function BarcodeInspector({ doc, element, unit, dpi, variables, preview, 
         className="danger"
         onClick={() => dispatch({ type: "remove", ids: [element.id] })}
       >
-        Delete element
+        {t("inspector.deleteElement")}
       </button>
     </div>
   );
 }
 
 /** What the value must look like, for the symbologies with a format to follow. */
-const VALUE_HINTS: Partial<Record<Symbology, string>> = {
-  ean13: "12 digits for a UPC-A, 13 for an EAN-13, check digit last.",
-  itf14: "14 digits, check digit last.",
-  code39: "Capitals, digits, spaces and - . $ / + %.",
-  gs1_128: "Each Application Identifier in brackets, then its data: (01)09506000134352(10)ABC123.",
-  datamatrix: "Any text, including accented Latin letters.",
-  pdf417: "Any text, including accented Latin letters; holds hundreds of characters.",
+const VALUE_HINTS: Partial<Record<Symbology, MessageId>> = {
+  ean13: "inspector.barcode.hint.ean13",
+  itf14: "inspector.barcode.hint.itf14",
+  code39: "inspector.barcode.hint.code39",
+  gs1_128: "inspector.barcode.hint.gs1_128",
+  datamatrix: "inspector.barcode.hint.datamatrix",
+  pdf417: "inspector.barcode.hint.pdf417",
 };
 
 /**
@@ -230,28 +242,28 @@ export function densityHint(
   gs1MinDots: number | null = null,
   code128MinDots: number | null = null,
 ): string {
-  const unit = square ? "square" : "bar";
+  const shape = square ? "square" : "bar";
   // Dots alone mean different widths at 203 and 300 DPI; the millimetres are
   // what a scanner sees.
   const mm = Number(((moduleSizePx / dpi) * 25.4).toFixed(2));
-  const dots = `${moduleSizePx} dot${moduleSizePx === 1 ? "" : "s"} (${mm} mm)`;
-  if (moduleSizePx < 2) {
-    return `Too dense to scan reliably: the thinnest ${unit} is ${dots} wide. Make it wider.`;
-  }
+  const dots = translate("inspector.barcode.dots", { count: moduleSizePx, mm });
+  if (moduleSizePx < 2) return translate("inspector.barcode.tooDense", { shape, dots });
   if (gs1MinDots !== null && moduleSizePx < gs1MinDots) {
-    return (
-      `Below GS1's minimum for logistics labels: the thinnest bar is ${dots} wide; ` +
-      `GS1 asks for at least ${GS1_LOGISTICS_MIN_X_MM} mm (${gs1MinDots} dots at ${dpi} DPI). Make it wider.`
-    );
+    return translate("inspector.barcode.belowGs1", {
+      dots,
+      minMm: GS1_LOGISTICS_MIN_X_MM,
+      minDots: gs1MinDots,
+      dpi: String(dpi),
+    });
   }
   if (code128MinDots !== null && moduleSizePx < code128MinDots) {
-    return (
-      `Bars too thin to scan reliably: the thinnest bar is ${dots} wide; ` +
-      `Code 128 needs at least ${code128MinDots} dots at ${dpi} DPI. ` +
-      `Make the box wider or the value shorter.`
-    );
+    return translate("inspector.barcode.belowCode128", {
+      dots,
+      minDots: code128MinDots,
+      dpi: String(dpi),
+    });
   }
-  return `Scannable at ${dpi} DPI: the thinnest ${unit} is ${dots} wide.`;
+  return translate("inspector.barcode.scannable", { dpi: String(dpi), shape, dots });
 }
 
 /** Whether densityHint's message is a warning rather than a plain hint. */

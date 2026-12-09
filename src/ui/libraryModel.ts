@@ -8,6 +8,7 @@ import { documentStock, sizeName, supportsOrientation } from "../core/label.ts";
 import { DPI } from "../core/units.ts";
 import { sortedEntries, type Library, type LibraryEntry } from "../storage/library.ts";
 import type { TrashItem } from "../storage/trash.ts";
+import { t } from "../i18n/index.ts";
 import { shapeOf } from "./OrientationToggle.tsx";
 
 /** Above this many labels the list gets a filter box. */
@@ -15,7 +16,10 @@ export const FILTER_THRESHOLD = 6;
 /** How many labels the header switcher lists before "All labels...". */
 export const SWITCHER_LIMIT = 8;
 
-export const UNTITLED = "Untitled label";
+/** The name shown for a label that has none, in the current language. */
+export function untitledName(): string {
+  return t("library.untitled");
+}
 
 /**
  * The stock as a person names it, width first, as it sits on screen: a 4x6
@@ -30,14 +34,13 @@ export function sizeDescription(
   const { cornerRadiusIn, ...stock } = documentStock(doc);
   const name = sizeName(stock, doc.orientation);
   const parts = [supportsOrientation(stock) ? `${name} ${shapeOf(doc, doc.orientation)}` : name];
-  if (cornerRadiusIn) parts.push("rounded corners");
+  if (cornerRadiusIn) parts.push(t("library.meta.roundedCorners"));
   if (doc.dpi !== DPI) parts.push(`${doc.dpi} DPI`);
-  return parts.join(", ");
+  return parts.join(t("library.meta.listSeparator"));
 }
 
 export function elementCount(doc: Pick<LabelDocument, "elements">): string {
-  const n = doc.elements.length;
-  return `${n} ${n === 1 ? "element" : "elements"}`;
+  return t("library.meta.elements", { count: doc.elements.length });
 }
 
 /**
@@ -57,7 +60,7 @@ export function filterEntries(entries: readonly LibraryEntry[], query: string): 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...entries];
   return entries.filter((entry) => {
-    const name = (entry.doc.name || UNTITLED).toLowerCase();
+    const name = (entry.doc.name || untitledName()).toLowerCase();
     return words.every((word) => name.includes(word));
   });
 }
@@ -90,21 +93,21 @@ export function switcherEntries(
 /** Coarse relative time. Precision beyond "which one did I just touch" is noise. */
 export function relativeTime(epochMillis: number, now = Date.now()): string {
   const seconds = Math.round((now - epochMillis) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("library.time.justNow");
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return t("library.time.minutes", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return t("library.time.hours", { count: hours });
+  return t("library.time.days", { count: Math.round(hours / 24) });
 }
 
 /** One line under a trashed label's name: when it went, and what it held. */
 export function trashMeta({ entry, dataset, deletedAt }: TrashItem, now = Date.now()): string {
   const records = dataset.records.length;
   return [
-    `deleted ${relativeTime(deletedAt, now)}`,
+    t("library.meta.deleted", { time: relativeTime(deletedAt, now) }),
     elementCount(entry.doc),
-    records > 0 ? `${records} ${records === 1 ? "record" : "records"}` : null,
+    records > 0 ? t("library.meta.records", { count: records }) : null,
   ]
     .filter(Boolean)
     .join(" · ");

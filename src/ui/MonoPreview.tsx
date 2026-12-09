@@ -9,6 +9,7 @@
 import { useEffect, useRef } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import { useT } from "../i18n/react.ts";
 import { paintMono } from "./monoImage.ts";
 import { useMonoRaster } from "./useMonoRaster.ts";
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function MonoPreview({ doc, displayWidth, onExpand }: Props) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { raster, error } = useMonoRaster(doc);
 
@@ -51,8 +53,8 @@ export function MonoPreview({ doc, displayWidth, onExpand }: Props) {
       type="button"
       className="mono-preview-button"
       onClick={onExpand}
-      title="Enlarge"
-      aria-label="Enlarge the 1-bit view"
+      title={t("canvas.mono.enlarge")}
+      aria-label={t("canvas.mono.enlargeLabel")}
     >
       {canvas}
     </button>

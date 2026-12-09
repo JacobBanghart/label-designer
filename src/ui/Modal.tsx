@@ -23,6 +23,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { useT } from "../i18n/react.ts";
 import { FOCUSABLE_SELECTOR, trapTarget } from "./focusTrap.ts";
 import { scrollCue } from "./modalScroll.ts";
 
@@ -53,6 +54,7 @@ function focusables(root: HTMLElement | null): HTMLElement[] {
 }
 
 export function Modal({ title, labelledBy, describedBy, onClose, children, className }: Props) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -155,7 +157,7 @@ export function Modal({ title, labelledBy, describedBy, onClose, children, class
         <div className="modal-head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" onClick={onClose}>
-            Close
+            {t("app.close")}
           </button>
         </div>
       )}

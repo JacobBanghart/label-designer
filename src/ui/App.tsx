@@ -28,7 +28,7 @@ import {
   isBackupText,
   parseBackup,
 } from "../storage/backup.ts";
-import { IMPORT_ACCEPT, IMPORT_TYPES_TEXT, importKind } from "../editor/importKind.ts";
+import { IMPORT_ACCEPT, importTypesText, importKind } from "../editor/importKind.ts";
 import { exportJson, exportPdf, exportPng, exportZpl } from "../editor/exporters.ts";
 import { createImageElement, readImageFile } from "../editor/importImage.ts";
 import { isPdfFile } from "../editor/importPdf.ts";
@@ -95,7 +95,7 @@ import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
 import { OrientationToggle } from "./OrientationToggle.tsx";
 import { SizePicker } from "./SizePicker.tsx";
-import { printButtonLabel } from "./printMessages.ts";
+import { printButtonLabel, printButtonShort } from "./printMessages.ts";
 import { placeAt, placeNew } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
@@ -143,45 +143,31 @@ import { usePrinterDpi } from "./printerDpi.ts";
 import { PrinterResolution } from "./PrinterResolution.tsx";
 import { SidebarResizer, useSidebarWidth } from "./SidebarResizer.tsx";
 import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
+import type { MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
 /** Drawing tools, in toolbar order. Each is drag-to-draw on the canvas. */
 const TOOLS = [
-  {
-    kind: "rect",
-    label: "Rect",
-    hint: "Rectangle (R) -- drag on the label, or click or press Enter to place one",
-  },
-  {
-    kind: "ellipse",
-    label: "Ellipse",
-    hint: "Ellipse (O) -- drag on the label, or click or press Enter to place one",
-  },
-  {
-    kind: "line",
-    label: "Line",
-    hint: "Line (L) -- drag on the label, or click or press Enter to place one",
-  },
-  {
-    kind: "arrow",
-    label: "Arrow",
-    hint: "Arrow (A) -- drag on the label, or click or press Enter to place one",
-  },
-  { kind: "freehand", label: "Pen", hint: "Freehand pen (P) -- drag on the label" },
-] as const;
+  { kind: "rect", label: "app.tool.rect", hint: "app.tool.rectTitle" },
+  { kind: "ellipse", label: "app.tool.ellipse", hint: "app.tool.ellipseTitle" },
+  { kind: "line", label: "app.tool.line", hint: "app.tool.lineTitle" },
+  { kind: "arrow", label: "app.tool.arrow", hint: "app.tool.arrowTitle" },
+  { kind: "freehand", label: "app.tool.pen", hint: "app.tool.penTitle" },
+] as const satisfies readonly { kind: string; label: MessageId; hint: MessageId }[];
 
 /** Single-key tool shortcuts. `null` is the select/move tool. */
 /** What each symbology is actually for, since the names alone do not say. */
-const BARCODE_HINTS: Record<Symbology, string> = {
-  code128: "Any text or number. The general-purpose choice.",
-  ean13: "Retail product codes: UPC-A (12 digits) or EAN-13 (13 digits).",
-  qr: "Square 2D code. Scannable by any phone camera.",
-  code39: "Older warehouse and industry systems: capitals, digits, - . $ / + %.",
-  itf14: "Shipping cartons: a 14-digit GTIN.",
-  gs1_128: "Supply-chain data with GS1 identifiers, like (01)GTIN(10)lot.",
-  datamatrix: "Small square 2D code for parts, healthcare and compact labels.",
-  pdf417: "Stacked 2D code for IDs, tickets and freight with lots of data.",
+const BARCODE_HINTS: Record<Symbology, MessageId> = {
+  code128: "app.barcode.code128",
+  ean13: "app.barcode.ean13",
+  qr: "app.barcode.qr",
+  code39: "app.barcode.code39",
+  itf14: "app.barcode.itf14",
+  gs1_128: "app.barcode.gs1_128",
+  datamatrix: "app.barcode.datamatrix",
+  pdf417: "app.barcode.pdf417",
 };
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -197,6 +183,7 @@ const TOOL_KEYS: Record<string, Tool> = {
 const FALLBACK_SCALE = 0.4;
 
 export function App() {
+  const t = useT();
   /*
    * Seed the editor from storage at initialisation rather than restoring in an
    * effect.
@@ -266,20 +253,20 @@ export function App() {
   /** The connected printer's name, for the toolbar and the menu beside Print. */
   const directName =
     printTarget === "usb"
-      ? (usb.device?.productName ?? "the USB printer")
+      ? (usb.device?.productName ?? t("app.print.theUsbPrinter"))
       : printTarget === "serial"
-        ? (serial.name ?? "the serial port")
+        ? (serial.name ?? t("app.print.theSerialPort"))
         : null;
   /** What the Print button says it goes through. Sheet stock always uses the dialog. */
   const routeTag =
     documentSheet(doc) !== null
       ? ""
       : printTarget === "usb"
-        ? " (USB)"
+        ? ` ${t("app.print.route.usb")}`
         : printTarget === "serial"
-          ? " (Serial)"
+          ? ` ${t("app.print.route.serial")}`
           : printTarget === "text"
-            ? " (ZPL)"
+            ? ` ${t("app.print.route.zpl")}`
             : "";
   const printReminder = usePrintReminder();
   const pdfPicker = usePdfPagePicker();
@@ -317,10 +304,7 @@ export function App() {
   });
   const toast = useToast();
   const appUpdate = useAppUpdate(
-    useCallback(
-      () => toast.show({ message: "No BS Labels is saved on this device and now works offline." }),
-      [toast.show],
-    ),
+    useCallback(() => toast.show({ message: t("app.offlineReady") }), [toast.show, t]),
   );
   const userTemplates = useUserTemplates(toast.show);
   const confirm = useConfirm();
@@ -412,11 +396,9 @@ export function App() {
   const mergeExport = useMergeExport({
     doc,
     dataset,
-    onStatus: (message) => {
+    onStatus: (message, tone) => {
       if (message === null) clearStatus();
-      else if (message.startsWith("Export failed")) showStatus("error", message);
-      else if (message === "Export canceled.") showStatus("info", message);
-      else showStatus("success", message);
+      else showStatus(tone, message);
     },
     onJumpToRow: (row) => {
       setRecordIndex(row);
@@ -516,7 +498,7 @@ export function App() {
       });
       if (!result.ok) {
         if ("cancelled" in result) return;
-        showStatus("error", `Could not import ${file.name}: ${result.error}`);
+        showStatus("error", t("app.import.failed", { file: file.name, error: result.error }));
         return;
       }
       const summary = describeImport(file.name, result.dataset);
@@ -525,17 +507,17 @@ export function App() {
         replaceDataset(
           result.dataset,
           dataset.records.length > 0
-            ? `${summary} It replaced ${dataset.records.length === 1 ? "the record that was there" : `the ${dataset.records.length} records that were there`}.`
+            ? t("app.import.dataReplaced", { summary, count: dataset.records.length })
             : summary,
         );
       } else {
         setDataset(result.dataset);
-        showStatus("success", `${summary} Bind text or barcodes to them.`);
+        showStatus("success", t("app.import.dataLoaded", { summary }));
       }
       setRecordIndex(0);
       setSidebarTab("data");
     },
-    [dataset, replaceDataset, showStatus, clearStatus, sheetPicker.pick],
+    [dataset, replaceDataset, showStatus, clearStatus, sheetPicker.pick, t],
   );
 
   /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
@@ -566,7 +548,7 @@ export function App() {
               try {
                 for (const each of docs) saveToLibrary(each);
               } catch (err) {
-                setSaveError(err instanceof Error ? err.message : "Could not save.");
+                setSaveError(err instanceof Error ? err.message : t("app.saveFailed"));
                 return false;
               }
               setLibrary(blankId ? takePlaceOf(docs[0]!.id, blankId) : loadLibrary());
@@ -582,12 +564,12 @@ export function App() {
           continue;
         }
         if (!file.type.startsWith("image/")) {
-          showStatus("error", `${file.name} is not an image or PDF.`);
+          showStatus("error", t("app.import.notImage", { file: file.name }));
           continue;
         }
         const imported = await readImageFile(file);
         if (!imported) {
-          showStatus("error", `Could not read ${file.name}.`);
+          showStatus("error", t("app.import.unreadable", { file: file.name }));
           continue;
         }
         const element = createImageElement(doc, imported);
@@ -610,6 +592,7 @@ export function App() {
       flushAutosave,
       pdfPicker.pick,
       toast.show,
+      t,
     ],
   );
 
@@ -778,7 +761,7 @@ export function App() {
       try {
         saveToLibrary(next);
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Could not save.");
+        setSaveError(err instanceof Error ? err.message : t("app.saveFailed"));
         return;
       }
       if (data) saveDataset(next.id, data);
@@ -786,7 +769,7 @@ export function App() {
       setLibrary(blank ? takePlaceOf(next.id, blank) : loadLibrary());
       dispatch({ type: "load", doc: next });
     },
-    [dispatch, blankId],
+    [dispatch, blankId, t],
   );
 
   const handleNew = useCallback(() => {
@@ -802,7 +785,11 @@ export function App() {
     // New id and a distinct name, otherwise the copy overwrites the original
     // on the next autosave. The data goes too: a copy that has lost its
     // variables' values prints its placeholders instead.
-    const copy = { ...doc, id: nextId("doc"), name: uniqueName(loadLibrary(), `${doc.name} copy`) };
+    const copy = {
+      ...doc,
+      id: nextId("doc"),
+      name: uniqueName(loadLibrary(), t("app.duplicate.name", { name: doc.name })),
+    };
     createAndOpen(copy, dataset);
     // Next to its original, not at the far end of the list.
     setLibrary(placeAfter(copy.id, doc.id));
@@ -813,7 +800,7 @@ export function App() {
       message: notice.message,
       action: barcodes.length
         ? {
-            label: barcodes.length === 1 ? "Select barcode" : "Select barcodes",
+            label: t("app.duplicate.selectBarcodes", { count: barcodes.length }),
             run: () => {
               setSidebarTab("design");
               dispatch({ type: "selectMany", ids: barcodes });
@@ -822,24 +809,22 @@ export function App() {
         : undefined,
     });
     setNameRequest((n) => n + 1);
-  }, [createAndOpen, dataset, dispatch, doc, flushAutosave, toast.show]);
+  }, [createAndOpen, dataset, dispatch, doc, flushAutosave, toast.show, t]);
 
   /** Download every label, its data and the templates as one file. */
   const exportAllLabels = useCallback(() => {
     // The open label's newest edits can still be inside the autosave debounce.
     if (!flushAutosave()) return;
     const count = downloadBackup();
-    toast.show({
-      message: `Downloaded a backup of ${count} ${count === 1 ? "label" : "labels"}. Import it with Import backup… wherever you want them.`,
-    });
-  }, [flushAutosave, toast.show]);
+    toast.show({ message: t("app.backup.downloaded", { count }) });
+  }, [flushAutosave, toast.show, t]);
 
   /** Merge a backup file into the library, never overwriting a saved label. */
   const importBackupText = useCallback(
     (fileName: string, text: string) => {
       const parsed = parseBackup(text);
       if (!parsed.ok) {
-        showStatus("error", `Could not import ${fileName}: ${parsed.reason}`);
+        showStatus("error", t("app.import.failed", { file: fileName, error: parsed.reason }));
         return;
       }
       if (!flushAutosave()) return;
@@ -847,7 +832,7 @@ export function App() {
       try {
         plan = importBackup(parsed.backup);
       } catch (err) {
-        showStatus("error", err instanceof Error ? err.message : "Could not import the backup.");
+        showStatus("error", err instanceof Error ? err.message : t("app.import.backupFailed"));
         return;
       }
       userTemplates.reload();
@@ -866,7 +851,16 @@ export function App() {
       clearStatus();
       toast.show({ message: backupImportMessage(plan, parsed.skipped) });
     },
-    [blankId, clearStatus, dispatch, flushAutosave, showStatus, toast.show, userTemplates.reload],
+    [
+      blankId,
+      clearStatus,
+      dispatch,
+      flushAutosave,
+      showStatus,
+      toast.show,
+      userTemplates.reload,
+      t,
+    ],
   );
 
   /** Open a .json label design as a label of its own, never over an existing one. */
@@ -880,7 +874,7 @@ export function App() {
       }
       const parsed = parseLabelFile(text);
       if (!parsed.ok) {
-        showStatus("error", `Could not import ${file.name}: ${parsed.reason}`);
+        showStatus("error", t("app.import.failed", { file: file.name, error: parsed.reason }));
         return;
       }
       if (!flushAutosave()) return;
@@ -894,10 +888,10 @@ export function App() {
       toast.show({
         message:
           plan.kind === "same"
-            ? `“${plan.doc.name}” is already in your labels, unchanged. Opened it.`
+            ? t("app.import.sameLabel", { name: plan.doc.name })
             : plan.kind === "copy"
-              ? `Imported as “${plan.doc.name}”. “${plan.clashesWith}” was left as it was.`
-              : `Imported “${plan.doc.name}”.`,
+              ? t("app.import.asCopy", { name: plan.doc.name, other: plan.clashesWith })
+              : t("app.import.done", { name: plan.doc.name }),
       });
     },
     [
@@ -909,6 +903,7 @@ export function App() {
       showStatus,
       clearStatus,
       importBackupText,
+      t,
     ],
   );
 
@@ -921,7 +916,7 @@ export function App() {
       try {
         restoreLabel(snapshot);
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Could not save.");
+        setSaveError(err instanceof Error ? err.message : t("app.saveFailed"));
         return false;
       }
       const current = docRef.current;
@@ -940,7 +935,7 @@ export function App() {
       setLibrary(loadLibrary());
       return true;
     },
-    [dispatch, flushAutosave],
+    [dispatch, flushAutosave, t],
   );
 
   /** Bring a label back from Recently deleted, and open it. */
@@ -950,9 +945,11 @@ export function App() {
       // An untouched blank label open now gives way to the restored one.
       if (!restoreDeleted(snapshot, true, blankId)) return;
       setTrash(removeFromTrash(item.entry.doc.id));
-      toast.show({ message: `Restored “${snapshot.entry.doc.name || "Untitled label"}”.` });
+      toast.show({
+        message: t("app.label.restored", { name: snapshot.entry.doc.name || t("app.untitled") }),
+      });
     },
-    [restoreDeleted, blankId, toast.show],
+    [restoreDeleted, blankId, toast.show, t],
   );
 
   const handleDelete = useCallback(
@@ -984,13 +981,13 @@ export function App() {
           }
         }, docAfter);
         toast.show({
-          message: `Deleted “${snapshot.entry.doc.name || "Untitled label"}”.`,
-          action: { label: "Undo", run: labelUndo.run },
-          secondary: { label: "Recently deleted", run: () => showLibrary("trash") },
+          message: t("app.label.deleted", { name: snapshot.entry.doc.name || t("app.untitled") }),
+          action: { label: t("app.undo"), run: labelUndo.run },
+          secondary: { label: t("app.label.recentlyDeleted"), run: () => showLibrary("trash") },
         });
       }
     },
-    [dispatch, doc, labelUndo, restoreDeleted, showLibrary, toast.show],
+    [dispatch, doc, labelUndo, restoreDeleted, showLibrary, toast.show, t],
   );
 
   // Print, with its confirmation: the run's and the label's problems, and the checklist.
@@ -1018,11 +1015,11 @@ export function App() {
   /** Print the calibration label through one transport; resolves to an error, or null. */
   const testPrintVia = async (id: string): Promise<string | null> => {
     const transport = getTransport(id);
-    if (!transport) return "That print route is unavailable.";
+    if (!transport) return t("app.print.routeUnavailable");
     try {
       const raster = await rasterizeDocument(createAlignmentDoc(doc));
       const result = await transport.print(raster, { copies: 1 });
-      return result.ok ? null : (result.message ?? "Test print failed.");
+      return result.ok ? null : (result.message ?? t("app.print.testFailed"));
     } catch (err) {
       return err instanceof Error ? err.message : String(err);
     }
@@ -1041,7 +1038,7 @@ export function App() {
           if (!(await serial.connect())) return;
           setWindowsHelpOpen(false);
           setUsbSetupOpen(false);
-          toast.show({ message: "Serial port connected. Print now sends labels straight to it." });
+          toast.show({ message: t("app.print.serialConnected") });
           openPrinterSection("serial-printer");
         }
       : undefined,
@@ -1057,54 +1054,61 @@ export function App() {
     {
       id: "pdf",
       label: "PDF",
-      hint: documentSheet(doc)
-        ? "A full sheet, every label on its die-cut"
-        : "Print-ready, exact physical size",
+      hint: documentSheet(doc) ? t("app.export.pdfSheetHint") : t("app.export.pdfHint"),
       run: async () => {
-        if (!preflight.check(resolvedDoc, "Not exported")) return;
-        showStatus("info", "Exporting PDF...", { sticky: true });
+        if (!preflight.check(resolvedDoc, t("app.export.blocked"))) return;
+        showStatus("info", t("app.export.exporting", { format: "PDF" }), { sticky: true });
         try {
           await exportPdf(resolvedDoc);
-          showStatus("success", "PDF exported.");
+          showStatus("success", t("app.export.done", { format: "PDF" }));
         } catch (err) {
-          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+          showStatus(
+            "error",
+            t("app.export.failed", { error: err instanceof Error ? err.message : String(err) }),
+          );
         }
       },
     },
     {
       id: "png",
       label: "PNG",
-      hint: "1-bit, native resolution",
+      hint: t("app.export.pngHint"),
       run: async () => {
-        if (!preflight.check(resolvedDoc, "Not exported")) return;
-        showStatus("info", "Exporting PNG...", { sticky: true });
+        if (!preflight.check(resolvedDoc, t("app.export.blocked"))) return;
+        showStatus("info", t("app.export.exporting", { format: "PNG" }), { sticky: true });
         try {
           await exportPng(resolvedDoc);
-          showStatus("success", "PNG exported.");
+          showStatus("success", t("app.export.done", { format: "PNG" }));
         } catch (err) {
-          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+          showStatus(
+            "error",
+            t("app.export.failed", { error: err instanceof Error ? err.message : String(err) }),
+          );
         }
       },
     },
     {
       id: "zpl",
       label: "ZPL (.zpl)",
-      hint: "For Zebra printers, with your ZPL printer settings",
+      hint: t("app.export.zplHint"),
       run: async () => {
-        if (!preflight.check(resolvedDoc, "Not exported")) return;
-        showStatus("info", "Exporting ZPL...", { sticky: true });
+        if (!preflight.check(resolvedDoc, t("app.export.blocked"))) return;
+        showStatus("info", t("app.export.exporting", { format: "ZPL" }), { sticky: true });
         try {
           await exportZpl(resolvedDoc, zplSettings());
-          showStatus("success", "ZPL exported.");
+          showStatus("success", t("app.export.done", { format: "ZPL" }));
         } catch (err) {
-          showStatus("error", `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+          showStatus(
+            "error",
+            t("app.export.failed", { error: err instanceof Error ? err.message : String(err) }),
+          );
         }
       },
     },
     {
       id: "json",
       label: "JSON",
-      hint: "The design, for re-import",
+      hint: t("app.export.jsonHint"),
       // The design itself, bindings intact -- not the previewed record.
       run: () => exportJson(doc),
     },
@@ -1117,6 +1121,7 @@ export function App() {
   const printCount =
     dataset.records.length > 0 && boundNames(doc).length > 0 ? dataset.records.length : 1;
   const printLabel = printButtonLabel({ records: printCount, copies });
+  const printShort = printButtonShort({ records: printCount, copies });
 
   return (
     <div className="app">
@@ -1144,19 +1149,19 @@ export function App() {
             type="button"
             onClick={() => dispatch({ type: "undo" })}
             disabled={!canUndo}
-            title="Undo (Ctrl/Cmd+Z)"
+            title={t("app.toolbar.undoTitle")}
           >
             <ToolIcon name="undo" />
-            <span className="tool-label">Undo</span>
+            <span className="tool-label">{t("app.undo")}</span>
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: "redo" })}
             disabled={!canRedo}
-            title="Redo (Ctrl/Cmd+Shift+Z)"
+            title={t("app.toolbar.redoTitle")}
           >
             <ToolIcon name="redo" />
-            <span className="tool-label">Redo</span>
+            <span className="tool-label">{t("app.redo")}</span>
           </button>
         </div>
 
@@ -1180,31 +1185,31 @@ export function App() {
             aria-pressed={tool === null}
             className={tool === null ? "active" : ""}
             onClick={() => setTool(null)}
-            title="Select and move (V)"
+            title={t("app.tool.selectTitle")}
           >
             <ToolIcon name="select" />
-            <span className="tool-label">Select</span>
+            <span className="tool-label">{t("app.tool.select")}</span>
           </button>
           <button
             type="button"
             className={multiSelect ? "coarse-only active" : "coarse-only"}
             aria-pressed={multiSelect}
             onClick={() => setMultiSelect((on) => !on)}
-            title="Taps add to the selection instead of replacing it (or long-press)"
+            title={t("app.tool.multiSelectTitle")}
           >
-            Multi-select
+            {t("app.tool.multiSelect")}
           </button>
-          <button type="button" onClick={addText} title="Add text (T)">
+          <button type="button" onClick={addText} title={t("app.tool.textTitle")}>
             <ToolIcon name="text" />
-            <span className="tool-label">Text</span>
+            <span className="tool-label">{t("app.tool.text")}</span>
           </button>
           <button
             type="button"
             onClick={() => imageRef.current?.click()}
-            title="Add an image or PDF (or drop or paste one on the label)"
+            title={t("app.tool.imageTitle")}
           >
             <ToolIcon name="image" />
-            <span className="tool-label">Image</span>
+            <span className="tool-label">{t("app.tool.image")}</span>
           </button>
           <input
             ref={imageRef}
@@ -1218,13 +1223,13 @@ export function App() {
             }}
           />
           <ExportMenu
-            label="Barcode"
+            label={t("app.tool.barcode")}
             icon={<ToolIcon name="barcode" />}
             actions={[
               ...SYMBOLOGIES.map((symbology) => ({
                 id: symbology,
                 label: SYMBOLOGY_LABELS[symbology],
-                hint: BARCODE_HINTS[symbology],
+                hint: t(BARCODE_HINTS[symbology]),
                 run: () =>
                   dispatch({
                     type: "addElement",
@@ -1233,8 +1238,8 @@ export function App() {
               })),
               {
                 id: "wifi",
-                label: "Wi-Fi QR",
-                hint: "Lets a phone join your network by scanning it.",
+                label: t("app.barcode.wifi"),
+                hint: t("app.barcode.wifiHint"),
                 run: () =>
                   dispatch({
                     type: "addElement",
@@ -1253,23 +1258,23 @@ export function App() {
               aria-pressed={tool === kind}
               className={tool === kind ? "active" : ""}
               onClick={() => setTool(tool === kind ? null : kind)}
-              title={hint}
+              title={t(hint)}
             >
               <ToolIcon name={kind} />
-              <span className="tool-label">{label}</span>
+              <span className="tool-label">{t(label)}</span>
             </button>
           ))}
         </ToolRow>
 
         <div className="group right">
-          <ExportMenu label="Export" actions={exportActions} />
+          <ExportMenu label={t("app.export")} actions={exportActions} />
           {mergeExport.dialog}
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            title="Open a label (.json), add a PDF or image to this one, or load merge data (.csv, .xlsx, .ods)"
+            title={t("app.import.title")}
           >
-            Import
+            {t("app.import")}
           </button>
           <input
             ref={fileRef}
@@ -1287,12 +1292,12 @@ export function App() {
               else
                 showStatus(
                   "error",
-                  `Could not import ${file.name}. Import takes ${IMPORT_TYPES_TEXT}.`,
+                  t("app.import.wrongType", { file: file.name, types: importTypesText() }),
                 );
             }}
           />
 
-          <label htmlFor="copies">Copies</label>
+          <label htmlFor="copies">{t("app.copies")}</label>
           <input
             id="copies"
             type="number"
@@ -1311,22 +1316,28 @@ export function App() {
               aria-haspopup="dialog"
               aria-label={
                 printTarget === "usb"
-                  ? `USB printer: ${usb.device?.productName ?? "connected"}`
+                  ? t("app.usb.usbPrinter", {
+                      name: usb.device?.productName ?? t("app.usb.connectedFallback"),
+                    })
                   : printTarget === "serial"
-                    ? `Serial printer: ${serial.name ?? "connected"}`
-                    : "Connect a USB printer"
+                    ? t("app.usb.serialPrinter", {
+                        name: serial.name ?? t("app.usb.connectedFallback"),
+                      })
+                    : t("app.usb.connect")
               }
               title={
                 directUsb
-                  ? `${directName} connected`
+                  ? t("app.usb.connectedTitle", { name: directName ?? "" })
                   : windows
-                    ? "Printing from Windows: your options"
-                    : "Connect a USB label printer: print with no dialog"
+                    ? t("app.usb.windowsTitle")
+                    : t("app.usb.connectTitle")
               }
               onClick={() => setUsbSetupOpen(true)}
             >
               <ToolIcon name="usb" />
-              <span className="usb-button-text">{printTarget === "serial" ? "Serial" : "USB"}</span>
+              <span className="usb-button-text">
+                {printTarget === "serial" ? t("app.usb.serial") : "USB"}
+              </span>
             </button>
           )}
           {usbSetupOpen && (
@@ -1345,7 +1356,7 @@ export function App() {
           )}
           {windowsHelpOpen && (
             <Modal
-              title="Print from Windows"
+              title={t("app.print.fromWindows")}
               onClose={() => setWindowsHelpOpen(false)}
               className="preview-modal-inner usb-setup"
             >
@@ -1357,15 +1368,11 @@ export function App() {
             className="primary"
             aria-label={`${printLabel}${routeTag}`}
             onClick={() => void handlePrint()}
-            title={
-              directUsb
-                ? "Send straight to the connected printer, no dialog"
-                : "Open the system print dialog"
-            }
+            title={directUsb ? t("app.print.directTitle") : t("app.print.dialogTitle")}
           >
-            {printLabel.replace(/ labels$/, "")}
-            {/* Dropped from 721–1439px so the toolbar keeps one row; the name keeps it. */}
-            {printLabel.endsWith(" labels") && <span className="print-noun"> labels</span>}
+            {/* "Print 120" from 721–1439px so the toolbar keeps one row; the name keeps it all. */}
+            <span className="print-full">{printLabel}</span>
+            <span className="print-short">{printShort}</span>
             {/* Below 1440px the plug's green dot says USB; the name still does. */}
             {routeTag && <span className="print-route-tag">{routeTag}</span>}
           </button>
@@ -1373,14 +1380,18 @@ export function App() {
           {(printCount > 1 || printTarget !== "dialog") && (
             <ExportMenu
               label=""
-              ariaLabel="More print options"
+              ariaLabel={t("app.print.moreOptions")}
               actions={[
                 ...(printCount > 1
                   ? [
                       {
                         id: "current",
-                        label: "Print this record only",
-                        hint: `Record ${recordIndexSafe + 1} of ${dataset.records.length}, as previewed${copies > 1 ? `, ${copies} copies` : ""}`,
+                        label: t("app.print.thisRecord"),
+                        hint: t("app.print.thisRecordHint", {
+                          n: recordIndexSafe + 1,
+                          total: dataset.records.length,
+                          copies,
+                        }),
                         run: () => handlePrint({ only: "current" }),
                       },
                     ]
@@ -1389,11 +1400,11 @@ export function App() {
                   ? [
                       {
                         id: "dialog",
-                        label: "Print with the system dialog",
+                        label: t("app.print.withDialog"),
                         hint:
                           printTarget === "text"
-                            ? "The label as an image, to any printer, instead of ZPL text"
-                            : `To any printer, instead of straight to ${directName}`,
+                            ? t("app.print.withDialogTextHint")
+                            : t("app.print.withDialogHint", { name: directName ?? "" }),
                         run: () => handlePrint({ via: "dialog" }),
                       },
                     ]
@@ -1408,14 +1419,14 @@ export function App() {
             aria-haspopup="dialog"
             onClick={() => setMoreOpen("menu")}
           >
-            More
+            {t("app.more")}
           </button>
           <button
             type="button"
             className="help-button"
             onClick={() => setShortcutsOpen(true)}
-            title="Keyboard shortcuts (?)"
-            aria-label="Keyboard shortcuts"
+            title={t("app.shortcutsTitle")}
+            aria-label={t("app.shortcuts")}
           >
             ?
           </button>
@@ -1450,7 +1461,7 @@ export function App() {
             {stockUse(doc) && <>{stockUse(doc)} &middot; </>}
             {formatDimensions(geometry.widthIn, geometry.heightIn)} &middot; {geometry.widthPx}{" "}
             &times; {geometry.heightPx} px @ {doc.dpi} DPI
-            {monoView && <> &middot; 1-bit view</>}
+            {monoView && <> &middot; {t("app.monoView")}</>}
           </div>
           {/*
             Wrapper sized to the scaled label so the inline text editor can be
@@ -1462,7 +1473,7 @@ export function App() {
             style={{ width: stageWidth, height: stageHeight }}
             tabIndex={0}
             role="application"
-            aria-label="Label canvas"
+            aria-label={t("app.canvas")}
             aria-describedby="canvas-help"
             onKeyDown={canvasKeys.onKeyDown}
           >
@@ -1512,8 +1523,7 @@ export function App() {
           </div>
 
           <p id="canvas-help" className="visually-hidden">
-            Tab and Shift+Tab select elements, arrow keys move them, Enter edits text. With a shape
-            tool chosen, Enter places a shape. Press question mark for all shortcuts.
+            {t("app.canvasHelp")}
           </p>
           <SelectionAnnouncer doc={resolvedDoc} selectedIds={selectedIds} />
           {contextMenu.element}
@@ -1536,15 +1546,15 @@ export function App() {
               className={monoView ? "mono-toggle active" : "mono-toggle"}
               aria-pressed={monoView}
               onClick={() => setMonoView((on) => !on)}
-              title="Show the label exactly as the printer will burn it: 1 bit, dithered, at the printer's resolution"
+              title={t("app.monoViewTitle")}
             >
-              1-bit view
+              {t("app.monoView")}
             </button>
             {/* A view preference, like zoom and the 1-bit view, so it lives here
                 rather than in the toolbar, which it pushed onto a second row.
                 The phone has its own in the More sheet. */}
-            <label className="unit-picker" title="Unit used for positions and sizes">
-              <span>Units</span>
+            <label className="unit-picker" title={t("app.unitsTitle")}>
+              <span>{t("app.units")}</span>
               <select value={unit} onChange={(event) => setUnit(event.target.value as DisplayUnit)}>
                 {DISPLAY_UNITS.map((u) => (
                   <option key={u} value={u}>
@@ -1558,19 +1568,19 @@ export function App() {
               // Functional update: clicking quickly otherwise reads the same
               // rendered scale each time and several clicks collapse into one.
               onClick={() => setZoom((prev) => zoomOut(prev === "fit" ? fitScale : prev))}
-              title="Zoom out"
-              aria-label="Zoom out"
+              title={t("app.zoomOut")}
+              aria-label={t("app.zoomOut")}
             >
               &minus;
             </button>
-            <output className="zoom-value" aria-label="Zoom level">
+            <output className="zoom-value" aria-label={t("app.zoomLevel")}>
               {zoomLabel(scale)}
             </output>
             <button
               type="button"
               onClick={() => setZoom((prev) => zoomIn(prev === "fit" ? fitScale : prev))}
-              title="Zoom in"
-              aria-label="Zoom in"
+              title={t("app.zoomIn")}
+              aria-label={t("app.zoomIn")}
             >
               +
             </button>
@@ -1583,9 +1593,9 @@ export function App() {
                 // Fit doubles as "I have panned somewhere and lost the label".
                 setPan({ x: 0, y: 0 });
               }}
-              title="Fit the label to the window, and recenter it (Ctrl/Cmd+0)"
+              title={t("app.zoomFitTitle")}
             >
-              Fit
+              {t("app.zoomFit")}
             </button>
           </div>
 
@@ -1601,10 +1611,8 @@ export function App() {
               <div className="warning">
                 <span>
                   {bandOnly
-                    ? clippedIds.length === 1
-                      ? "1 element sits where the printer can’t print."
-                      : `${clippedIds.length} elements sit where the printer can’t print.`
-                    : `${clippedIds.length} element${clippedIds.length === 1 ? "" : "s"} extend${clippedIds.length === 1 ? "s" : ""} past the label and will be cut off when printed.`}
+                    ? t("app.clippedBand", { count: clippedIds.length })
+                    : t("app.clipped", { count: clippedIds.length })}
                 </span>
                 {/*
                   These buttons are the only handles on a strayed element: the
@@ -1615,13 +1623,13 @@ export function App() {
                   type="button"
                   onClick={() => dispatch({ type: "selectMany", ids: clippedIds })}
                 >
-                  Select
+                  {t("app.select")}
                 </button>
                 <button
                   type="button"
                   onClick={() => dispatch({ type: "clampIntoBounds", ids: clippedIds })}
                 >
-                  Move onto label
+                  {t("app.clipped.moveOnto")}
                 </button>
               </div>
             )}
@@ -1679,7 +1687,7 @@ export function App() {
               className={sidebarTab === "design" ? "active" : ""}
               onClick={() => setSidebarTab("design")}
             >
-              Design
+              {t("app.tab.design")}
             </button>
             <button
               type="button"
@@ -1691,7 +1699,9 @@ export function App() {
               className={sidebarTab === "data" ? "active" : ""}
               onClick={() => setSidebarTab("data")}
             >
-              Data{dataset.names.length > 0 ? ` (${dataset.records.length})` : ""}
+              {dataset.names.length > 0
+                ? t("app.tab.dataCount", { count: dataset.records.length })
+                : t("app.tab.data")}
             </button>
             <button
               type="button"
@@ -1703,7 +1713,7 @@ export function App() {
               className={sidebarTab === "printer" ? "active" : ""}
               onClick={() => setSidebarTab("printer")}
             >
-              Printer
+              {t("app.tab.printer")}
             </button>
             <button
               type="button"
@@ -1715,7 +1725,7 @@ export function App() {
               className={sidebarTab === "labels" ? "active" : ""}
               onClick={() => setSidebarTab("labels")}
             >
-              Labels
+              {t("app.tab.labels")}
             </button>
           </div>
 
@@ -1807,7 +1817,7 @@ export function App() {
                   />
                 ) : (
                   <div className="empty">
-                    <p>Nothing selected.</p>
+                    <p>{t("app.nothingSelected")}</p>
                     <p className="hint">{nothingSelectedHint(coarse)}</p>
                   </div>
                 )}
@@ -1821,26 +1831,24 @@ export function App() {
           */}
                 {selectedIds.length > 0 && (
                   <p className="hint selection-note">
-                    {selectedIds.length === 1
-                      ? "An element is selected."
-                      : `${selectedIds.length} elements are selected.`}{" "}
+                    {t("app.selectionNote", { count: selectedIds.length })}{" "}
                     <button type="button" className="link" onClick={() => setSidebarTab("design")}>
-                      Edit in Design
+                      {t("app.editInDesign")}
                     </button>
                   </p>
                 )}
                 <PrinterResolution dpi={printerDpi} onChange={setPrinterDpi} />
                 <div className="preview-panel">
                   <div className="panel-head">
-                    <h2>1-bit view</h2>
+                    <h2>{t("app.monoView")}</h2>
                     <button type="button" onClick={() => setShowPreview((value) => !value)}>
-                      {showPreview ? "Hide" : "Show"}
+                      {showPreview ? t("app.preview.hide") : t("app.preview.show")}
                     </button>
                   </div>
                   {showPreview ? (
                     <>
                       <p className="hint">
-                        Exactly what gets burned &mdash; 1 bit, no gray. {enlargeHint(coarse)}
+                        {t("app.preview.exact")} {enlargeHint(coarse)}
                       </p>
                       <MonoPreview
                         doc={resolvedDoc}
@@ -1849,9 +1857,7 @@ export function App() {
                       />
                     </>
                   ) : (
-                    <p className="hint">
-                      Show the 1-bit view: exactly what the printer will produce.
-                    </p>
+                    <p className="hint">{t("app.preview.hidden")}</p>
                   )}
                 </div>
 
@@ -1894,7 +1900,7 @@ export function App() {
                   onExportPdf={() => exportPdfNow()}
                 />
                 <div className="printer-panel">
-                  <h2>Diagnostics</h2>
+                  <h2>{t("app.diagnostics")}</h2>
                   <button
                     type="button"
                     onClick={() => {
@@ -1903,23 +1909,23 @@ export function App() {
                       if (!flushAutosave()) return;
                       const blank = {
                         ...createBlankLike(doc),
-                        name: uniqueName(loadLibrary(), "Test pattern"),
+                        name: uniqueName(loadLibrary(), t("app.testPattern.name")),
                       };
                       const element = createTestPatternElement(blank);
                       if (!element) return;
                       createAndOpen({ ...blank, elements: [element] });
                       setSidebarTab("design");
                       toast.show({
-                        message: `Opened “${blank.name}” as a new label. “${doc.name}” is unchanged.`,
+                        message: t("app.testPattern.opened", {
+                          name: blank.name,
+                          other: doc.name,
+                        }),
                       });
                     }}
                   >
-                    Open test pattern
+                    {t("app.testPattern.open")}
                   </button>
-                  <p className="hint">
-                    Opens a new label with a tonal ramp and step wedge, for checking which grays
-                    survive 1-bit conversion at your darkness setting.
-                  </p>
+                  <p className="hint">{t("app.testPattern.hint")}</p>
                 </div>
               </>
             )}
@@ -1929,17 +1935,14 @@ export function App() {
 
       {previewExpanded && (
         <Modal
-          title={
-            <>
-              1-bit view &mdash; {geometry.widthPx} &times; {geometry.heightPx} px @ {doc.dpi} DPI
-            </>
-          }
+          title={t("app.preview.fullTitle", {
+            width: String(geometry.widthPx),
+            height: String(geometry.heightPx),
+            dpi: String(doc.dpi),
+          })}
           onClose={() => setPreviewExpanded(false)}
         >
-          <p className="hint">
-            Exactly the pixels that get burned. Set the print dialog to &ldquo;Actual size&rdquo; or
-            output will be rescaled.
-          </p>
+          <p className="hint">{t("app.preview.fullHint")}</p>
           {/* Rendered at 1:1 device pixels, which is the only honest way to
               judge 1-bit output; the container scrolls rather than scaling.
               Focusable so it can be scrolled from the keyboard. */}
@@ -1947,7 +1950,7 @@ export function App() {
             className="preview-modal-scroll"
             tabIndex={0}
             role="region"
-            aria-label="Full-size 1-bit view"
+            aria-label={t("app.preview.fullRegion")}
           >
             <MonoPreview doc={resolvedDoc} displayWidth={geometry.widthPx} />
           </div>

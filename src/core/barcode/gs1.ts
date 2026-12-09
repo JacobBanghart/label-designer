@@ -9,6 +9,8 @@
  * digit AI with GS1-legal data is encoded, so a rare one is not refused.
  */
 
+import { t } from "../../i18n/index.ts";
+
 /** The GS1 mod-10 check digit of `digits`: weights 3,1,3... from the right. */
 export function gs1CheckDigit(digits: string): number {
   let sum = 0;
@@ -23,7 +25,12 @@ export function gs1CheckDigit(digits: string): number {
 export function checkDigitError(digits: string): string | null {
   const expected = gs1CheckDigit(digits.slice(0, -1));
   const actual = Number(digits[digits.length - 1]);
-  return expected === actual ? null : `check digit should be ${expected}, not ${actual}`;
+  return expected === actual
+    ? null
+    : t("inspector.barcode.error.checkDigit", {
+        expected: String(expected),
+        actual: String(actual),
+      });
 }
 
 /** What an AI's data must look like. `n` digits, `x` GS1 characters. */
@@ -136,7 +143,7 @@ export function parseGs1(value: string): Gs1Parse {
   if (!text.startsWith("(")) {
     return {
       ok: false,
-      error: "Write each Application Identifier in brackets, e.g. (01)09506000134352",
+      error: t("inspector.barcode.error.gs1Brackets"),
     };
   }
   const fields: Gs1Field[] = [];
@@ -146,7 +153,10 @@ export function parseGs1(value: string): Gs1Parse {
     pattern.lastIndex = at;
     const match = pattern.exec(text);
     if (!match)
-      return { ok: false, error: `Can't read “${text.slice(at, at + 12)}”: expected (AI)data` };
+      return {
+        ok: false,
+        error: t("inspector.barcode.error.gs1Unreadable", { text: text.slice(at, at + 12) }),
+      };
     at = pattern.lastIndex;
     const ai = match[1]!;
     const data = match[2]!;
@@ -154,38 +164,56 @@ export function parseGs1(value: string): Gs1Parse {
     if (error) return { ok: false, error };
     fields.push({ ai, data });
   }
-  if (fields.length === 0) return { ok: false, error: "No Application Identifiers" };
+  if (fields.length === 0) return { ok: false, error: t("inspector.barcode.error.gs1NoAis") };
   return { ok: true, fields };
 }
 
 function fieldError(ai: string, data: string): string | null {
-  if (data.length === 0) return `(${ai}) has no data`;
-  if (!GS1_CHARS.test(data)) return `(${ai}) has a character GS1 does not allow`;
+  if (data.length === 0) return t("inspector.barcode.error.gs1NoData", { ai });
+  if (!GS1_CHARS.test(data)) return t("inspector.barcode.error.gs1BadChar", { ai });
   const spec = specFor(ai);
   const predefined = PREDEFINED[ai.slice(0, 2)];
   if (!spec) {
     if (predefined !== undefined && data.length !== predefined) {
-      return `(${ai}) takes ${predefined} characters, got ${data.length}`;
+      return t("inspector.barcode.error.gs1Chars", {
+        ai,
+        length: String(predefined),
+        got: String(data.length),
+      });
     }
-    return data.length > 90 ? `(${ai}) is too long` : null;
+    return data.length > 90 ? t("inspector.barcode.error.gs1AiTooLong", { ai }) : null;
   }
+  // GS1's data titles ("GTIN", "Batch/lot") stay in English: they are the
+  // standard's names, printed beside the AI number.
   const name = `(${ai}) ${spec.title}`;
-  if (spec.kind === "n" && !/^\d+$/.test(data)) return `${name} takes digits only`;
+  if (spec.kind === "n" && !/^\d+$/.test(data)) {
+    return t("inspector.barcode.error.digitsOnly", { name });
+  }
   if (spec.fixed && data.length !== spec.length) {
-    return `${name} takes ${spec.length} digits, got ${data.length}`;
+    return t("inspector.barcode.error.gs1Digits", {
+      name,
+      length: String(spec.length),
+      got: String(data.length),
+    });
   }
   if (!spec.fixed && data.length > spec.length) {
-    return `${name} takes at most ${spec.length} characters, got ${data.length}`;
+    return t("inspector.barcode.error.gs1MaxChars", {
+      name,
+      length: String(spec.length),
+      got: String(data.length),
+    });
   }
   if (spec.check) {
     const error = checkDigitError(data);
-    if (error) return `${name}: ${error}`;
+    if (error) return t("inspector.barcode.error.gs1FieldError", { name, error });
   }
   if (spec.date) {
     const month = Number(data.slice(2, 4));
     const day = Number(data.slice(4, 6));
     // Day 00 is legal: it means "end of the month".
-    if (month < 1 || month > 12 || day > 31) return `${name} is YYMMDD; ${data} is not a date`;
+    if (month < 1 || month > 12 || day > 31) {
+      return t("inspector.barcode.error.gs1Date", { name, data });
+    }
   }
   return null;
 }

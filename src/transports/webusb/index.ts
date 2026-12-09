@@ -19,6 +19,7 @@
 
 import type { MonoRaster } from "../../core/raster.ts";
 import { DPI } from "../../core/units.ts";
+import { t } from "../../i18n/index.ts";
 import {
   registerTransport,
   type PrintOptions,
@@ -27,7 +28,7 @@ import {
   type TransportCaps,
 } from "../../core/transport.ts";
 import { encodeLabels, profileKey, RECEIPT_MAKERS } from "./profile.ts";
-import { isAccessDenied, isWindows, WINDOWS_USB_BLOCKED } from "./windows.ts";
+import { isAccessDenied, isWindows, windowsUsbBlocked } from "./windows.ts";
 
 /** USB printer class. Devices exposing it are candidates for direct printing. */
 const USB_CLASS_PRINTER = 0x07;
@@ -109,19 +110,19 @@ export function requestDeviceError(err: unknown): string | null {
   const message = err instanceof Error ? err.message : String(err);
   if (name === "NotFoundError") {
     if (!message || /no device selected/i.test(message)) return null;
-    return "No compatible printer found. Check it is plugged in, switched on and not in a mode the computer cannot see (some printers have a USB mode switch), then try again.";
+    return t("print.transport.usbNotFound");
   }
   if (name === "SecurityError" || name === "NotAllowedError") {
-    return "The browser blocked USB access for this page. Allow USB devices for this site in the browser's site settings, then try again.";
+    return t("print.transport.usbBlocked");
   }
   if (
     name === "InvalidStateError" ||
     name === "NetworkError" ||
     /in use|busy|claim/i.test(message)
   ) {
-    return "The printer is in use by another program or the operating system's driver. Close it or detach the driver, then try again.";
+    return t("print.transport.usbInUse");
   }
-  return `Could not connect to the printer: ${message}`;
+  return t("print.transport.usbConnectFailed", { message });
 }
 
 /**
@@ -240,7 +241,7 @@ const CHUNK_BYTES = 16 * 1024;
 
 export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promise<PrintResult> {
   const endpoint = findBulkOut(device);
-  if (!endpoint) return { ok: false, message: "That device has no bulk printer endpoint." };
+  if (!endpoint) return { ok: false, message: t("print.transport.noEndpoint") };
 
   try {
     if (!device.opened) await device.open();
@@ -251,7 +252,10 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
       const chunk = bytes.slice(offset, offset + CHUNK_BYTES);
       const result = await device.transferOut(endpoint.endpointNumber, chunk);
       if (result.status !== "ok") {
-        return { ok: false, message: `Transfer ${result.status} after ${offset} bytes.` };
+        return {
+          ok: false,
+          message: t("print.transport.transfer", { status: result.status, bytes: offset }),
+        };
       }
     }
 
@@ -261,16 +265,14 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
     // On Windows this is always the OS's printer driver, and the remedy is
     // not the Linux one below.
     if (isAccessDenied(err) && isWindows()) {
-      return { ok: false, reason: "access-denied", message: WINDOWS_USB_BLOCKED };
+      return { ok: false, reason: "access-denied", message: windowsUsbBlocked() };
     }
     // The overwhelmingly common failure, and the one with a real remedy.
     if (/access|claim|denied|SecurityError|NetworkError/i.test(message)) {
       return {
         ok: false,
         reason: "access-denied",
-        message:
-          "Could not claim the printer. The operating system is probably still holding it " +
-          "(on Linux, the usblp kernel module). See docs/direct-usb.md.",
+        message: t("print.transport.claimFailed"),
       };
     }
     return { ok: false, message };
@@ -308,7 +310,7 @@ export const webUsbTransport: PrintTransport = {
   async print(raster: MonoRaster, options: PrintOptions): Promise<PrintResult> {
     const device = await getGrantedDevice();
     if (!device) {
-      return { ok: false, message: "No printer connected. Use Connect printer first." };
+      return { ok: false, message: t("print.transport.noPrinter") };
     }
 
     const bytes = encodeForDevice(device, [raster], options.copies);
@@ -327,7 +329,7 @@ export const webUsbTransport: PrintTransport = {
   async printBatch(rasters, options): Promise<PrintResult> {
     const device = await getGrantedDevice();
     if (!device) {
-      return { ok: false, message: "No printer connected. Use Connect printer first." };
+      return { ok: false, message: t("print.transport.noPrinter") };
     }
 
     const bytes = encodeForDevice(device, rasters, options.copies);

@@ -14,8 +14,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import { useT } from "../i18n/react.ts";
 import type { Library } from "../storage/library.ts";
-import type { TrashItem } from "../storage/trash.ts";
+import { TRASH_LIMIT, type TrashItem } from "../storage/trash.ts";
 import { moveItem } from "./rovingIndex.ts";
 import { LibraryThumb } from "./LibraryThumb.tsx";
 import { thumbKey } from "./thumbnails.ts";
@@ -32,7 +33,7 @@ import {
   type DeletedRow,
   sizeDescription,
   trashMeta,
-  UNTITLED,
+  untitledName,
 } from "./libraryModel.ts";
 
 /** Asks the panel to bring part of itself into view and focus it. */
@@ -77,6 +78,7 @@ export function LibraryPanel({
   onImportBackup,
   reveal,
 }: Props) {
+  const t = useT();
   const all = libraryRows(library, live);
   const [query, setQuery] = useState("");
   // The box goes away again when labels are deleted down to a few; a filter
@@ -128,7 +130,11 @@ export function LibraryPanel({
     if (refocusRow) movedId.current = doc.id;
     onReorder(next);
     setAnnouncement(
-      `${doc.name || UNTITLED} moved to position ${next.indexOf(doc.id) + 1} of ${next.length}`,
+      t("library.panel.moved", {
+        name: doc.name || untitledName(),
+        position: next.indexOf(doc.id) + 1,
+        total: next.length,
+      }),
     );
   }
 
@@ -145,14 +151,14 @@ export function LibraryPanel({
 
   return (
     <div className="library">
-      <h2>Labels</h2>
+      <h2>{t("library.panel.title")}</h2>
 
       <div className="field-row">
         <button type="button" onClick={onNew}>
-          New
+          {t("library.panel.new")}
         </button>
         <button type="button" onClick={onDuplicate}>
-          Duplicate
+          {t("library.panel.duplicate")}
         </button>
       </div>
 
@@ -161,8 +167,8 @@ export function LibraryPanel({
           type="search"
           className="library-filter"
           value={query}
-          placeholder="Filter labels"
-          aria-label="Filter labels by name"
+          placeholder={t("library.panel.filter")}
+          aria-label={t("library.panel.filterLabel")}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             // Escape clears the filter before it means anything else.
@@ -176,9 +182,9 @@ export function LibraryPanel({
       )}
 
       {all.length === 0 ? (
-        <p className="hint">No saved labels yet.</p>
+        <p className="hint">{t("library.panel.empty")}</p>
       ) : entries.length === 0 ? (
-        <p className="hint">No labels match &ldquo;{query.trim()}&rdquo;.</p>
+        <p className="hint">{t("library.panel.noMatch", { query: query.trim() })}</p>
       ) : (
         <ul
           className="library-list"
@@ -193,7 +199,9 @@ export function LibraryPanel({
                   className="library-deleted"
                   style={row.row.height ? { height: row.row.height } : undefined}
                 >
-                  <span className="library-deleted-text">Deleted &ldquo;{row.row.name}&rdquo;</span>
+                  <span className="library-deleted-text">
+                    {t("library.panel.deleted", { name: row.row.name })}
+                  </span>
                   {onUndoDelete && (
                     <button
                       type="button"
@@ -203,7 +211,7 @@ export function LibraryPanel({
                         onUndoDelete();
                       }}
                     >
-                      Undo
+                      {t("library.panel.undo")}
                     </button>
                   )}
                 </li>
@@ -247,7 +255,7 @@ export function LibraryPanel({
                     // Arrows would otherwise also nudge the selected element.
                     event.stopPropagation();
                     if (filtering) {
-                      setAnnouncement("Clear the filter to reorder labels.");
+                      setAnnouncement(t("library.panel.clearFilterToReorderLabels"));
                       return;
                     }
                     moveByKeyboard(doc, event.key === "ArrowUp" ? -1 : 1);
@@ -255,7 +263,7 @@ export function LibraryPanel({
                 >
                   <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />
                   <span className="open-text">
-                    <span className="name">{doc.name || UNTITLED}</span>
+                    <span className="name">{doc.name || untitledName()}</span>
                     <span className="meta">
                       {sizeDescription(doc)} &middot; {elementCount(doc)}
                       {updatedAt > 0 && ` · ${relativeTime(updatedAt)}`}
@@ -264,7 +272,7 @@ export function LibraryPanel({
                 </button>
                 {coarse && (
                   <MoveButtons
-                    name={doc.name || UNTITLED}
+                    name={doc.name || untitledName()}
                     moves={rowMoves(order, doc.id, filtering)}
                     onMove={(direction) => moveByKeyboard(doc, direction === "up" ? -1 : 1, false)}
                   />
@@ -272,13 +280,13 @@ export function LibraryPanel({
                 <button
                   type="button"
                   className="remove"
-                  aria-label={`Delete ${doc.name || UNTITLED}`}
-                  title="Delete (kept in Recently deleted)"
+                  aria-label={t("library.panel.deleteNamed", { name: doc.name || untitledName() })}
+                  title={t("library.panel.deleteTitle")}
                   onClick={(event) => {
                     const index = all.findIndex((e) => e.doc.id === doc.id);
                     // The held row takes exactly this row's height.
                     const height = event.currentTarget.parentElement?.offsetHeight;
-                    setDeleted({ id: doc.id, name: doc.name || UNTITLED, index, height });
+                    setDeleted({ id: doc.id, name: doc.name || untitledName(), index, height });
                     onDelete(doc.id);
                   }}
                 >
@@ -291,14 +299,14 @@ export function LibraryPanel({
       )}
       {all.length > 1 && (
         <p className="hint">
-          {filtering ? "Clear the filter to reorder." : reorderHint(coarse, "labels")}
+          {filtering ? t("library.panel.clearFilterToReorder") : reorderHint(coarse, "labels")}
         </p>
       )}
       <div className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </div>
 
-      <section className="trash" aria-label="Recently deleted labels">
+      <section className="trash" aria-label={t("library.trash.label")}>
         <button
           ref={trashToggle}
           type="button"
@@ -310,58 +318,56 @@ export function LibraryPanel({
           <span aria-hidden="true" className="disclosure-arrow">
             {trashOpen ? "▾" : "▸"}
           </span>{" "}
-          Recently deleted{trash.length > 0 ? ` (${trash.length})` : ""}
+          {trash.length > 0
+            ? t("library.trash.titleCount", { count: trash.length })
+            : t("library.trash.title")}
         </button>
         {trashOpen && (
           <div id="trash-body">
             {trash.length === 0 ? (
-              <p className="hint">Nothing deleted recently.</p>
+              <p className="hint">{t("library.trash.empty")}</p>
             ) : (
               <ul className="trash-list">
                 {trash.map((item) => (
                   <li key={item.entry.doc.id}>
                     <span className="trash-text">
-                      <span className="name">{item.entry.doc.name || UNTITLED}</span>
+                      <span className="name">{item.entry.doc.name || untitledName()}</span>
                       <span className="meta">{trashMeta(item)}</span>
                     </span>
                     <button
                       type="button"
-                      aria-label={`Restore ${item.entry.doc.name || UNTITLED}`}
+                      aria-label={t("library.trash.restoreNamed", {
+                        name: item.entry.doc.name || untitledName(),
+                      })}
                       onClick={() => {
                         onRestore(item);
                         trashToggle.current?.focus();
                       }}
                     >
-                      Restore
+                      {t("library.trash.restore")}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="hint">
-              The last 10 deleted labels, with their data. The oldest go first if storage runs
-              short.
-            </p>
+            <p className="hint">{t("library.trash.hint", { count: TRASH_LIMIT })}</p>
           </div>
         )}
       </section>
 
       {(onExportAll || onImportBackup) && (
         <section className="backup" aria-labelledby="backup-heading">
-          <h3 id="backup-heading">Backup</h3>
-          <p className="hint">
-            Your labels are kept in this browser only. To move them to another browser, computer or
-            web address, export them all here and import the file there.
-          </p>
+          <h3 id="backup-heading">{t("library.backup.title")}</h3>
+          <p className="hint">{t("library.backup.hint")}</p>
           <div className="backup-actions">
             {onExportAll && (
               <button type="button" onClick={onExportAll}>
-                Export all labels
+                {t("library.backup.exportAll")}
               </button>
             )}
             {onImportBackup && (
               <button type="button" onClick={() => backupInput.current?.click()}>
-                Import backup…
+                {t("library.backup.import")}
               </button>
             )}
           </div>

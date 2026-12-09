@@ -8,25 +8,27 @@
  */
 
 import { DONATE_URL, FERRIX_URL, PRIVACY_PATH, SOURCE_URL, LANDING_PATH } from "../site/links.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
 
 export function AboutLinks() {
+  const t = useT();
   const sponsor = useHostingSponsor();
   return (
     <footer className="about-links">
-      <span>No BS Labels: free, MIT licensed</span>
+      <span>{t("app.about.line")}</span>
       <a href={LANDING_PATH} target="_blank" rel="noopener">
-        Why
+        {t("app.about.why")}
       </a>
       <a href={PRIVACY_PATH} target="_blank" rel="noopener">
-        Privacy
+        {t("app.about.privacy")}
       </a>
       <a href={SOURCE_URL} target="_blank" rel="noopener">
-        Source
+        {t("app.about.source")}
       </a>
       {DONATE_URL && (
         <a href={DONATE_URL} target="_blank" rel="noopener">
-          Donate
+          {t("app.about.donate")}
         </a>
       )}
       {sponsor === "ferrix" && <HostingSponsorLine />}
@@ -36,12 +38,16 @@ export function AboutLinks() {
 
 /** "Hosting sponsored by Ferrix": a credit, not an ad. Only where Ferrix hosts. */
 export function HostingSponsorLine() {
+  const t = useT();
   return (
     <span className="hosting-sponsor">
-      Hosting sponsored by{" "}
-      <a href={FERRIX_URL} target="_blank" rel="sponsored noopener">
-        Ferrix
-      </a>
+      {rich(t("app.about.sponsor"), {
+        link: (text) => (
+          <a href={FERRIX_URL} target="_blank" rel="sponsored noopener">
+            {text}
+          </a>
+        ),
+      })}
     </span>
   );
 }

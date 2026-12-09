@@ -11,6 +11,8 @@
  */
 
 import type { LabelDocument } from "../core/document.ts";
+import { t } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 import type { Library } from "../storage/library.ts";
 import { ExportMenu, type ExportAction } from "./ExportMenu.tsx";
 import { LibraryThumb } from "./LibraryThumb.tsx";
@@ -19,7 +21,7 @@ import {
   relativeTime,
   sizeDescription,
   switcherEntries,
-  UNTITLED,
+  untitledName,
 } from "./libraryModel.ts";
 import { thumbKey } from "./thumbnails.ts";
 
@@ -36,11 +38,13 @@ interface Props {
 }
 
 export function LabelSwitcher(props: Props) {
+  // Re-renders on a change of language; the entries call `t` themselves.
+  useT();
   return (
     <div className="label-switcher">
       <ExportMenu
-        label="Labels"
-        ariaLabel="Labels: switch, new, duplicate or manage"
+        label={t("app.labels.menu")}
+        ariaLabel={t("app.labels.menuLabel")}
         actions={labelSwitcherActions(props)}
       />
     </div>
@@ -66,10 +70,10 @@ export function labelSwitcherActions({
   return [
     ...entries.map(({ doc, updatedAt }) => ({
       id: `open-${doc.id}`,
-      label: doc.name || UNTITLED,
+      label: doc.name || untitledName(),
       // The same line as the Labels tab's row, and the same cached thumbnail.
       hint: [
-        doc.id === live.id ? "Open now" : null,
+        doc.id === live.id ? t("app.labels.openNow") : null,
         sizeDescription(doc),
         elementCount(doc),
         updatedAt > 0 ? relativeTime(updatedAt) : null,
@@ -79,27 +83,30 @@ export function labelSwitcherActions({
       icon: <LibraryThumb doc={doc} cacheKey={thumbKey(doc, updatedAt)} />,
       run: () => onOpen(doc),
     })),
-    { id: "new", label: "New label", hint: "Blank, at this size", run: onNew },
+    { id: "new", label: t("app.labels.new"), hint: t("app.labels.newHint"), run: onNew },
     {
       id: "duplicate",
-      label: "Duplicate this label",
-      hint: `A copy of “${live.name || UNTITLED}”, with its data`,
+      label: t("app.labels.duplicate"),
+      hint: t("app.labels.duplicateHint", { name: live.name || untitledName() }),
       run: onDuplicate,
     },
     ...(onSaveTemplate
       ? [
           {
             id: "save-template",
-            label: "Save as template",
-            hint: "Offer this design, size and all, on every new label",
+            label: t("app.labels.saveTemplate"),
+            hint: t("app.labels.saveTemplateHint"),
             run: onSaveTemplate,
           },
         ]
       : []),
     {
       id: "all",
-      label: total > entries.length ? `Manage all ${total} labels…` : "Manage labels…",
-      hint: "Reorder, delete and recently deleted, in the Labels tab",
+      label:
+        total > entries.length
+          ? t("app.labels.manageAll", { count: total })
+          : t("app.labels.manage"),
+      hint: t("app.labels.manageHint"),
       run: onShowAll,
     },
   ];

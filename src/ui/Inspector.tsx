@@ -15,6 +15,8 @@ import { TextFit } from "./TextFit.tsx";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
 import { textGestureTip } from "./pointerCopy.ts";
 import { FontPicker } from "./FontPicker.tsx";
+import type { MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   element: TextElement;
@@ -27,25 +29,26 @@ interface Props {
   dispatch: (action: EditorAction) => void;
 }
 
-const ALIGNMENTS: { value: TextAlign; label: string }[] = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
+const ALIGNMENTS: { value: TextAlign; label: MessageId }[] = [
+  { value: "left", label: "inspector.align.left" },
+  { value: "center", label: "inspector.align.center" },
+  { value: "right", label: "inspector.align.right" },
 ];
-const VERTICAL: { value: VerticalAlign; label: string }[] = [
-  { value: "top", label: "Top" },
-  { value: "middle", label: "Middle" },
-  { value: "bottom", label: "Bottom" },
+const VERTICAL: { value: VerticalAlign; label: MessageId }[] = [
+  { value: "top", label: "inspector.align.top" },
+  { value: "middle", label: "inspector.align.middle" },
+  { value: "bottom", label: "inspector.align.bottom" },
 ];
 
 export function Inspector({ element, unit, dpi, variables, preview, dispatch }: Props) {
   const update = (patch: Partial<TextElement>, transient = false) =>
     dispatch({ type: "update", id: element.id, patch, transient });
   const coarse = useCoarsePointer();
+  const t = useT();
 
   return (
     <div className="inspector">
-      <h2>Text</h2>
+      <h2>{t("inspector.text.title")}</h2>
 
       {/* Each visit to the field is its own undo step, typed as one gesture. */}
       <div onFocus={() => dispatch({ type: "beginGesture" })}>
@@ -54,7 +57,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
           preview={preview}
           binding={element.binding}
           onChange={(binding) => update({ binding })}
-          valueLabel="Content"
+          valueLabel={t("inspector.text.content")}
           value={element.text}
           onValueChange={(text) => update({ text }, true)}
           multiline
@@ -69,7 +72,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         <label className="field">
           {/* Points, not device pixels: type is universally specified in pt,
               and "62px" is meaningless without knowing the DPI. */}
-          <span>Size (pt)</span>
+          <span>{t("inspector.sizePt")}</span>
           <NumberInput
             min={2}
             max={200}
@@ -80,7 +83,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         </label>
 
         <label className="field">
-          <span>Rotation</span>
+          <span>{t("inspector.rotation")}</span>
           <input
             type="number"
             step={15}
@@ -93,12 +96,12 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
       <p className="hint">{textGestureTip(coarse)}</p>
 
       <div className="field">
-        <span>Font</span>
+        <span>{t("inspector.font")}</span>
         <FontPicker value={element.fontFamily} onChange={(fontFamily) => update({ fontFamily })} />
       </div>
 
       <div className="field">
-        <span>Align</span>
+        <span>{t("inspector.text.align")}</span>
         <div className="segmented">
           {ALIGNMENTS.map(({ value, label }) => (
             <button
@@ -108,14 +111,14 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
               className={element.align === value ? "active" : ""}
               onClick={() => update({ align: value })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span>Vertical align</span>
+        <span>{t("inspector.verticalAlign")}</span>
         <div className="segmented">
           {VERTICAL.map(({ value, label }) => (
             <button
@@ -125,14 +128,14 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
               className={element.verticalAlign === value ? "active" : ""}
               onClick={() => update({ verticalAlign: value })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span>Style</span>
+        <span>{t("inspector.style")}</span>
         <div className="segmented">
           <button
             type="button"
@@ -140,7 +143,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             className={element.bold ? "active" : ""}
             onClick={() => update({ bold: !element.bold })}
           >
-            Bold
+            {t("inspector.bold")}
           </button>
           <button
             type="button"
@@ -148,13 +151,13 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
             className={element.italic ? "active" : ""}
             onClick={() => update({ italic: !element.italic })}
           >
-            Italic
+            {t("inspector.italic")}
           </button>
         </div>
       </div>
 
       <div className="field">
-        <span>Quick rotate</span>
+        <span>{t("inspector.quickRotate")}</span>
         <div className="segmented">
           {[0, 90, 180, 270].map((deg) => (
             <button
@@ -175,13 +178,13 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "backward" })}
         >
-          Send back
+          {t("inspector.sendBack")}
         </button>
         <button
           type="button"
           onClick={() => dispatch({ type: "reorder", id: element.id, direction: "forward" })}
         >
-          Bring forward
+          {t("inspector.bringForward")}
         </button>
       </div>
 
@@ -190,7 +193,7 @@ export function Inspector({ element, unit, dpi, variables, preview, dispatch }: 
         className="danger"
         onClick={() => dispatch({ type: "remove", ids: [element.id] })}
       >
-        Delete element
+        {t("inspector.deleteElement")}
       </button>
     </div>
   );

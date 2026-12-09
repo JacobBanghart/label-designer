@@ -15,6 +15,7 @@
  * the resulting inconsistent bar widths as garbage.
  */
 
+import { t } from "../../i18n/index.ts";
 import { canEncodeCode128, encodeCode128, encodeCode128Gs1 } from "./code128.ts";
 import { checkCode39, encodeCode39 } from "./code39.ts";
 import { checkDataMatrix, encodeDataMatrix } from "./datamatrix.ts";
@@ -154,19 +155,23 @@ export interface BarcodeSpec {
  */
 export function validateBarcode(spec: BarcodeSpec): string | null {
   const value = spec.value;
-  if (value.length === 0) return "No value";
+  if (value.length === 0) return t("inspector.barcode.error.noValue");
 
   switch (spec.symbology) {
     case "code128":
-      return canEncodeCode128(value) ? null : "Code 128 takes printable ASCII only";
+      return canEncodeCode128(value) ? null : t("inspector.barcode.error.code128Ascii");
     case "ean13": {
       const check = checkEan13(value);
-      return check.ok ? null : (check.error ?? "Invalid EAN-13");
+      return check.ok ? null : (check.error ?? t("inspector.barcode.error.ean13Invalid"));
     }
     case "qr": {
       const bytes = new TextEncoder().encode(value).length;
       return fitVersion(bytes, spec.ecc) === null
-        ? `Too long for QR version ${MAX_VERSION} at ECC ${spec.ecc} (${bytes} bytes)`
+        ? t("inspector.barcode.error.qrTooLong", {
+            version: String(MAX_VERSION),
+            ecc: spec.ecc,
+            bytes: String(bytes),
+          })
         : null;
     }
     case "code39":
@@ -176,7 +181,9 @@ export function validateBarcode(spec: BarcodeSpec): string | null {
     case "gs1_128": {
       const parsed = parseGs1(value);
       if (!parsed.ok) return parsed.error;
-      return gs1Fields(parsed.fields).length > 48 ? "Too long for GS1-128 (48 characters)" : null;
+      return gs1Fields(parsed.fields).length > 48
+        ? t("inspector.barcode.error.gs1TooLong", { max: "48" })
+        : null;
     }
     case "datamatrix":
       return checkDataMatrix(value);
@@ -317,7 +324,12 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
     if (moduleSizePx < 1) {
       return {
         ok: false,
-        error: `Needs at least ${total}x${total} px for this much data; box is ${Math.floor(box.widthPx)}x${Math.floor(box.heightPx)}`,
+        error: t("inspector.barcode.error.boxTooSmall2d", {
+          needW: String(total),
+          needH: String(total),
+          boxW: String(Math.floor(box.widthPx)),
+          boxH: String(Math.floor(box.heightPx)),
+        }),
       };
     }
 
@@ -362,7 +374,10 @@ export function layoutBarcode(spec: BarcodeSpec, box: LayoutBox): LayoutResult {
   if (moduleSizePx < 1) {
     return {
       ok: false,
-      error: `Needs at least ${total} px wide for this value; box is ${Math.floor(box.widthPx)} px`,
+      error: t("inspector.barcode.error.boxTooNarrow", {
+        need: String(total),
+        box: String(Math.floor(box.widthPx)),
+      }),
     };
   }
 
@@ -414,7 +429,12 @@ function layoutStacked(symbol: StackedSymbol, quiet: number, box: LayoutBox): La
   if (moduleSizePx < 1) {
     return {
       ok: false,
-      error: `Needs at least ${across}x${tall} px for this much data; box is ${Math.floor(box.widthPx)}x${Math.floor(box.heightPx)}`,
+      error: t("inspector.barcode.error.boxTooSmall2d", {
+        needW: String(across),
+        needH: String(tall),
+        boxW: String(Math.floor(box.widthPx)),
+        boxH: String(Math.floor(box.heightPx)),
+      }),
     };
   }
   const margin = quiet * moduleSizePx;

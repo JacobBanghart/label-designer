@@ -7,6 +7,8 @@
  * to sniff the delimiter -- see `parseDelimited` for that decision.
  */
 
+import { t } from "../i18n/index.ts";
+
 export interface ParsedCsv {
   headers: string[];
   rows: Record<string, string>[];
@@ -110,7 +112,7 @@ export type CsvResult = { ok: true; parsed: ParsedCsv } | { ok: false; error: st
  * called "Column 3".
  */
 export function parseCsv(text: string): CsvResult {
-  if (text.trim() === "") return { ok: false, error: "The file is empty" };
+  if (text.trim() === "") return { ok: false, error: t("data.import.empty") };
 
   return parseTable(splitRecords(text, guessDelimiter(text)));
 }
@@ -121,7 +123,7 @@ export function parseCsv(text: string): CsvResult {
  * columns the same way.
  */
 export function parseTable(records: readonly (readonly string[])[]): CsvResult {
-  if (records.length === 0) return { ok: false, error: "No rows found" };
+  if (records.length === 0) return { ok: false, error: t("data.import.noRows") };
 
   const rawHeaders = records[0]!;
   const headers: string[] = [];
@@ -145,6 +147,6 @@ export function parseTable(records: readonly (readonly string[])[]): CsvResult {
     return row;
   });
 
-  if (rows.length === 0) return { ok: false, error: "The file has headers but no rows" };
+  if (rows.length === 0) return { ok: false, error: t("data.import.headersOnly") };
   return { ok: true, parsed: { headers, rows } };
 }

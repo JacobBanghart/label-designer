@@ -17,6 +17,9 @@ import {
   type StockFamily,
 } from "./stockLibrary.ts";
 import { DPI, inToPx } from "./units.ts";
+// Names and validation messages reach the screen as they are, so they are
+// written in the current language (see src/i18n). English stays the source.
+import { formatNumber, isMessageId, t } from "../i18n/index.ts";
 
 export { LIBRARY_SIZES, type SheetLayout, type StockFamily };
 
@@ -292,9 +295,26 @@ export function getLabelSize(id: LabelSizeId): LabelSize {
   return size;
 }
 
+/**
+ * What a stock is for ("Shipping label"), in the current language. The
+ * English `use` stays on the size for search, so "shipping" finds it in any
+ * language.
+ */
+export function sizeUse(size: Pick<LabelSize, "id" | "use">): string {
+  const id = `library.size.${size.id}.use`;
+  return isMessageId(id) ? t(id) : size.use;
+}
+
+/** Where a stock turns up, in the current language, for a tooltip. */
+export function sizeExamples(size: Pick<LabelSize, "id" | "examples">): string | undefined {
+  if (size.examples === undefined) return undefined;
+  const id = `library.size.${size.id}.examples`;
+  return isMessageId(id) ? t(id) : size.examples;
+}
+
 /** What a document's stock is for ("Shipping label"), or null for custom stock. */
 export function stockUse(doc: Pick<SizedDocument, "sizeId">): string | null {
-  return isLabelSizeId(doc.sizeId) ? getLabelSize(doc.sizeId).use : null;
+  return isLabelSizeId(doc.sizeId) ? sizeUse(getLabelSize(doc.sizeId)) : null;
 }
 
 /** The fields of a document that say what stock it is for. */
@@ -405,8 +425,9 @@ function isInchy(inches: number): boolean {
   return Math.abs(inches * 100 - Math.round(inches * 100)) < 1e-6;
 }
 
-function trim(value: number, places: number): string {
-  return String(Number(value.toFixed(places)));
+/** `value` rounded to `places`, written the current language's way (2.25, or 2,25). */
+function shown(value: number, places: number): string {
+  return formatNumber(Number(value.toFixed(places)));
 }
 
 /**
@@ -418,12 +439,12 @@ export function stockDimensions(
   heightIn: number,
 ): { unit: "in" | "mm"; width: string; height: string } {
   if (isInchy(widthIn) && isInchy(heightIn)) {
-    return { unit: "in", width: trim(widthIn, 2), height: trim(heightIn, 2) };
+    return { unit: "in", width: shown(widthIn, 2), height: shown(heightIn, 2) };
   }
   return {
     unit: "mm",
-    width: trim(widthIn * MM_PER_INCH, 1),
-    height: trim(heightIn * MM_PER_INCH, 1),
+    width: shown(widthIn * MM_PER_INCH, 1),
+    height: shown(heightIn * MM_PER_INCH, 1),
   };
 }
 
@@ -436,24 +457,27 @@ export function formatDimensions(widthIn: number, heightIn: number): string {
   return unit === "in" ? `${width}" x ${height}"` : `${width} x ${height} mm`;
 }
 
+/** A round stock's diameter as it is sold: 1.08", or 27.4 mm. */
+export function diameterText(stock: StockSize): string {
+  return isInchy(stock.widthIn)
+    ? `${shown(stock.widthIn, 2)}"`
+    : `${shown(stock.widthIn * MM_PER_INCH, 1)} mm`;
+}
+
 /**
  * The name of a stock as it will be on screen: a 4x6 turned wide reads
  * 6" x 4", never 4" x 6". Round stock reads by its diameter.
  */
 export function sizeName(size: LabelSizeId | StockSize, orientation: Orientation): string {
   const stock = stockOf(size);
-  if (stock.shape === "round") {
-    return isInchy(stock.widthIn)
-      ? `${trim(stock.widthIn, 2)}" round`
-      : `${trim(stock.widthIn * MM_PER_INCH, 1)} mm round`;
-  }
+  if (stock.shape === "round") return t("library.size.round", { size: diameterText(stock) });
   const swap = orientation === "landscape";
   const name = formatDimensions(
     swap ? stock.heightIn : stock.widthIn,
     swap ? stock.widthIn : stock.heightIn,
   );
   const radius = stock.cornerRadiusIn ?? 0;
-  return radius > 0 ? `${name}, rounded` : name;
+  return radius > 0 ? t("library.size.rounded", { size: name }) : name;
 }
 
 /*
@@ -487,35 +511,39 @@ function finite(value: unknown): value is number {
  */
 export function validateCustomSize(raw: unknown): CustomSizeResult {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return { ok: false, reason: "the custom size is missing or not an object." };
+    return { ok: false, reason: t("library.customSize.notObject") };
   }
   const value = raw as Record<string, unknown>;
   const { minIn, maxIn, maxShortIn } = CUSTOM_SIZE_LIMITS;
 
   if (value.shape !== "rect" && value.shape !== "round") {
-    return { ok: false, reason: 'the custom size\'s shape must be "rect" or "round".' };
+    return { ok: false, reason: t("library.customSize.badShape") };
   }
   if (!finite(value.widthIn) || !finite(value.heightIn)) {
-    return { ok: false, reason: "the custom size needs a numeric width and height in inches." };
+    return { ok: false, reason: t("library.customSize.notNumbers") };
   }
 
   const widthIn = value.widthIn;
   const heightIn = value.shape === "round" ? widthIn : value.heightIn;
   if (value.shape === "round" && widthIn !== value.heightIn) {
-    return { ok: false, reason: "a round label's width and height must be equal." };
+    return { ok: false, reason: t("library.customSize.roundNotSquare") };
   }
   for (const side of [widthIn, heightIn]) {
     if (side < minIn || side > maxIn) {
       return {
         ok: false,
-        reason: `each side must be between ${minIn} and ${maxIn} in (got ${trim(side, 3)} in).`,
+        reason: t("library.customSize.sideRange", {
+          min: minIn,
+          max: maxIn,
+          got: shown(side, 3),
+        }),
       };
     }
   }
   if (Math.min(widthIn, heightIn) > maxShortIn) {
     return {
       ok: false,
-      reason: `one side must be ${maxShortIn} in or less, to fit across a printer.`,
+      reason: t("library.customSize.shortSide", { max: maxShortIn }),
     };
   }
 
@@ -525,7 +553,7 @@ export function validateCustomSize(raw: unknown): CustomSizeResult {
     if (!finite(radius) || radius < 0 || radius > Math.min(widthIn, heightIn) / 2) {
       return {
         ok: false,
-        reason: "the corner radius must be between 0 and half the shorter side.",
+        reason: t("library.customSize.radiusRange"),
       };
     }
     if (radius > 0) size.cornerRadiusIn = radius;

@@ -10,12 +10,27 @@
 
 import { isBarcodeElement, type LabelDocument } from "../core/document.ts";
 import type { Dataset } from "../core/merge.ts";
-import { UNTITLED } from "./libraryModel.ts";
+import { t } from "../i18n/index.ts";
+import { untitledName } from "./libraryModel.ts";
 
-/** "Untitled label", "Untitled label 3", or no name at all. */
+/** A name as a whole-string pattern, with `\0` standing for any number. */
+function namePattern(name: string): RegExp {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\0", "\\d+");
+  return new RegExp(`^${escaped}$`);
+}
+
+/**
+ * "Untitled label", "Untitled label 3", or no name at all -- in English (the
+ * name labels got before translations, and still the fallback) or in the
+ * current language, which is what new labels are named in.
+ */
 export function isUntitledName(name: string): boolean {
   const trimmed = name.trim();
-  return trimmed === "" || /^Untitled label( \d+)?$/.test(trimmed);
+  if (trimmed === "" || /^Untitled label( \d+)?$/.test(trimmed)) return true;
+  return (
+    trimmed === untitledName() ||
+    namePattern(t("library.untitledNumbered", { n: "\0" })).test(trimmed)
+  );
 }
 
 /**
@@ -76,12 +91,11 @@ export function duplicateNotice(copy: Pick<LabelDocument, "name" | "elements">):
   barcodeIds: string[];
 } {
   const barcodeIds = copy.elements.filter(isBarcodeElement).map((el) => el.id);
-  const name = `“${copy.name || UNTITLED}”`;
-  if (barcodeIds.length === 0) return { message: `Duplicated as ${name}.`, barcodeIds };
+  const name = copy.name || untitledName();
+  if (barcodeIds.length === 0) return { message: t("canvas.duplicate.done", { name }), barcodeIds };
   // A copy is usually made for another product or order, whose code differs.
-  const code = barcodeIds.length === 1 ? "the barcode value" : "the barcode values";
   return {
-    message: `Duplicated as ${name}. It has the same barcode${barcodeIds.length === 1 ? "" : "s"}: check ${code}.`,
+    message: t("canvas.duplicate.sameBarcode", { name, count: barcodeIds.length }),
     barcodeIds,
   };
 }

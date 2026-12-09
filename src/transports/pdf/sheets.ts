@@ -17,6 +17,7 @@ import type { MonoRaster } from "../../core/raster.ts";
 import { assertValidRaster } from "../../core/raster.ts";
 import type { PrintResult } from "../../core/transport.ts";
 import { inToPt } from "../../core/units.ts";
+import { t } from "../../i18n/index.ts";
 import { imagesDecoded, printInFrame } from "../printFrame.ts";
 
 /** One label on a sheet: its image and its slot's top-left corner, in inches. */
@@ -113,7 +114,7 @@ const SHEET_FRAME = {
 };
 
 export async function printSheets(job: SheetJob): Promise<PrintResult> {
-  if (job.sheets.length === 0) return { ok: false, message: "Nothing to print." };
+  if (job.sheets.length === 0) return { ok: false, message: t("print.transport.nothingToPrint") };
   try {
     return await printInFrame(await sheetHtml(job), SHEET_FRAME);
   } catch (err) {
@@ -186,10 +187,13 @@ export function alignmentSheetHtml(sheet: AlignmentSheet): string {
         const size = fit(10);
         shapes.push(
           `<path class="ruler" d="M${n(left)} ${n(cy)}h${n(lengthIn)}${path}"/>`,
-          `<text x="${n(cx)}" y="${n(cy + size * 1.3)}" font-size="${n(size)}" text-anchor="middle">${metric ? "25 mm" : "1 inch"}</text>`,
+          `<text x="${n(cx)}" y="${n(cy + size * 1.3)}" font-size="${n(size)}" text-anchor="middle">${escapeXml(metric ? t("print.alignment.mm") : t("print.alignment.inch"))}</text>`,
         );
       } else if (index === 1) {
-        const lines = [`${escapeXml(sheet.name)} alignment test`, "Print at 100% (Actual size)"];
+        const lines = [
+          escapeXml(t("print.alignment.title", { name: sheet.name })),
+          escapeXml(t("print.alignment.scale")),
+        ];
         const size = fit(Math.max(...lines.map((line) => line.length)));
         lines.forEach((line, i) =>
           shapes.push(

@@ -9,10 +9,13 @@ import {
   CUSTOM_SIZE_LIMITS,
   LABEL_SIZES,
   PRESET_SIZES,
+  diameterText,
   documentGeometry,
   documentStock,
   sameStock,
+  sizeExamples,
   sizeName,
+  sizeUse,
   validateCustomSize,
   type CustomLabelSize,
   type LabelShape,
@@ -21,6 +24,8 @@ import {
   type StockSize,
 } from "../core/label.ts";
 import type { DisplayUnit } from "../core/units.ts";
+import { formatNumber, t } from "../i18n/index.ts";
+import { parseNumberDraft } from "./NumberInput.tsx";
 import { stockSizeText } from "./stockSearch.ts";
 
 /** Label sizes are entered in inches or millimetres; printer dots mean nothing before a DPI is chosen. */
@@ -67,20 +72,21 @@ export type FormResult = { ok: true; size: CustomLabelSize } | { ok: false; reas
 
 /**
  * Read the dialog into on-screen stock, or say what to fix in the user's unit.
- * A round label takes its diameter from the width field.
+ * A round label takes its diameter from the width field. A decimal comma
+ * works as well as a dot.
  */
 export function readSizeForm(form: SizeForm, unit: SizeUnit): FormResult {
-  const number = (text: string) => (text.trim() === "" ? Number.NaN : Number(text));
+  const number = (text: string) => parseNumberDraft(text) ?? Number.NaN;
   const width = number(form.width);
   const height = form.shape === "round" ? width : number(form.height);
   const radius = form.shape === "round" || form.radius.trim() === "" ? 0 : number(form.radius);
 
   const { minIn, maxIn, maxShortIn } = CUSTOM_SIZE_LIMITS;
-  const show = (inches: number) => `${fromInches(inches, unit)} ${unit}`;
-  const sides = form.shape === "round" ? "The diameter" : "Width and height";
+  const show = (inches: number) => `${formatNumber(fromInches(inches, unit))} ${unit}`;
+  const shape = form.shape;
 
   if (!Number.isFinite(width) || !Number.isFinite(height)) {
-    return { ok: false, reason: `${sides} must be numbers.` };
+    return { ok: false, reason: t("library.customSize.form.notNumbers", { shape }) };
   }
   const widthIn = toInches(width, unit);
   const heightIn = toInches(height, unit);
@@ -89,13 +95,13 @@ export function readSizeForm(form: SizeForm, unit: SizeUnit): FormResult {
   if (Math.min(widthIn, heightIn) < minIn - slack || Math.max(widthIn, heightIn) > maxIn + slack) {
     return {
       ok: false,
-      reason: `${sides} must be between ${show(minIn)} and ${show(maxIn)}.`,
+      reason: t("library.customSize.form.range", { shape, min: show(minIn), max: show(maxIn) }),
     };
   }
   if (Math.min(widthIn, heightIn) > maxShortIn + slack) {
     return {
       ok: false,
-      reason: `One side must be ${show(maxShortIn)} or less, to fit across a printer.`,
+      reason: t("library.customSize.form.shortSide", { max: show(maxShortIn) }),
     };
   }
   const clamp = (inches: number) => Math.min(maxIn, Math.max(minIn, inches));
@@ -110,14 +116,16 @@ export function readSizeForm(form: SizeForm, unit: SizeUnit): FormResult {
     if (!Number.isFinite(radius) || radiusIn < 0 || radiusIn > most + slack) {
       return {
         ok: false,
-        reason: `Corner radius must be between 0 and ${show(most)} (half the shorter side).`,
+        reason: t("library.customSize.form.radius", { max: show(most) }),
       };
     }
     size.cornerRadiusIn = Math.min(most, radiusIn);
   }
   // The same check a file import gets; the messages above are just friendlier.
   const checked = validateCustomSize(size);
-  return checked.ok ? checked : { ok: false, reason: `This size is not usable: ${checked.reason}` };
+  return checked.ok
+    ? checked
+    : { ok: false, reason: t("library.customSize.form.unusable", { reason: checked.reason }) };
 }
 
 /** Stock as seen on screen at `orientation`: a 4x6 turned wide is 6 x 4. */
@@ -200,15 +208,16 @@ export interface SizeMenu {
 /**
  * A size name tightened for the toolbar's Size menu: '2.25" x 1.25"' reads
  * '2¼x1¼"', the way suppliers list it, and "80 x 150 mm" reads "80x150mm".
- * Round stock keeps its "round".
+ * Round stock keeps its "round". Takes a decimal comma as well as a dot, as
+ * sizes are written in the current language.
  */
 export function compactSizeName(name: string): string {
   return name
-    .replace(/(\d+)\.25"/g, '$1¼"')
-    .replace(/(\d+)\.5"/g, '$1½"')
-    .replace(/(\d+)\.75"/g, '$1¾"')
+    .replace(/(\d+)[.,]25"/g, '$1¼"')
+    .replace(/(\d+)[.,]5"/g, '$1½"')
+    .replace(/(\d+)[.,]75"/g, '$1¾"')
     .replace(/" x /, "x")
-    .replace(/^([\d.]+) x ([\d.]+) mm$/, "$1x$2mm");
+    .replace(/^([\d.,]+) x ([\d.,]+) mm$/, "$1x$2mm");
 }
 
 export function sizeMenu(
@@ -221,9 +230,11 @@ export function sizeMenu(
     value: size.id,
     // Thin spaces round the dot: the closed menu is tight even at 1440px.
     // Beside a use, a round stock's "round" goes without saying.
-    label: `${size.use}\u2009·\u2009${compactSizeName(sizeName(size, doc.orientation)).replace(/" round$/, '"')}`,
+    label: `${sizeUse(size)}\u2009·\u2009${compactSizeName(
+      size.shape === "round" ? diameterText(size) : sizeName(size, doc.orientation),
+    )}`,
     short: compactSizeName(sizeName(size, doc.orientation)),
-    title: size.examples,
+    title: sizeExamples(size),
   }));
   const custom = recent.map((stock, index) => ({
     value: `recent:${index}`,
@@ -238,7 +249,7 @@ export function sizeMenu(
             value: own.id,
             label: `${own.label}\u2009·\u2009${stockSizeText(own)}`,
             short: own.label,
-            title: own.use,
+            title: sizeUse(own),
           },
         ]
       : [];

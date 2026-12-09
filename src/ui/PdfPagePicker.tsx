@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { PdfSession } from "../editor/importPdf.ts";
+import { useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 import type { PageChoice } from "./pdfImport.ts";
 
@@ -58,6 +59,7 @@ function PageDialog({
   fileName: string;
   onAnswer: (choice: PageChoice | null) => void;
 }) {
+  const t = useT();
   const [page, setPage] = useState(1);
   const [thumbs, setThumbs] = useState<Record<number, string | null>>({});
   const count = session.pageCount;
@@ -91,12 +93,10 @@ function PageDialog({
           onAnswer({ pages: [page], separate: false });
         }}
       >
-        <h2 id="pdf-page-title">Which page?</h2>
-        <p id="pdf-page-detail">
-          {fileName} has {count} pages. Choose one to put on this label.
-        </p>
+        <h2 id="pdf-page-title">{t("library.pdf.picker.title")}</h2>
+        <p id="pdf-page-detail">{t("library.pdf.picker.detail", { file: fileName, count })}</p>
         <fieldset className="pdf-pages">
-          <legend className="visually-hidden">Page</legend>
+          <legend className="visually-hidden">{t("library.pdf.picker.page")}</legend>
           {pages.map((n) => (
             <label key={n} className={n === page ? "pdf-page active" : "pdf-page"}>
               <input
@@ -109,23 +109,23 @@ function PageDialog({
               <span className="pdf-page-thumb" aria-hidden="true">
                 {thumbs[n] ? <img src={thumbs[n]!} alt="" /> : <span>{n}</span>}
               </span>
-              <span className="pdf-page-number">Page {n}</span>
+              <span className="pdf-page-number">{t("library.pdf.picker.pageN", { page: n })}</span>
             </label>
           ))}
         </fieldset>
         <div className="confirm-dialog-actions">
           <button type="button" onClick={() => onAnswer(null)}>
-            Cancel
+            {t("library.cancel")}
           </button>
           <button
             type="button"
             onClick={() => onAnswer({ pages, separate: true })}
-            title="Each page becomes a label of its own, cropped and turned to fit"
+            title={t("library.pdf.picker.allTitle")}
           >
-            All {count} as separate labels
+            {t("library.pdf.picker.all", { count })}
           </button>
           <button type="submit" className="primary">
-            Import page {page}
+            {t("library.pdf.picker.import", { page })}
           </button>
         </div>
       </form>

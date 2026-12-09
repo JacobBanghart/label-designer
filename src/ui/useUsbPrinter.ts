@@ -15,7 +15,8 @@ import {
   requestDevice,
   watchGrantedDevice,
 } from "../transports/webusb/index.ts";
-import { isAccessDenied, isWindows, WINDOWS_USB_BLOCKED } from "../transports/webusb/windows.ts";
+import { t } from "../i18n/index.ts";
+import { isAccessDenied, isWindows, windowsUsbBlocked } from "../transports/webusb/windows.ts";
 import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
 
 export interface UsbPrinter {
@@ -69,7 +70,7 @@ export function useUsbPrinter(): UsbPrinter {
       if (isWindows() && isAccessDenied(await probeDevice(picked))) {
         await forgetDevice(picked);
         setBlocked(true);
-        setError(WINDOWS_USB_BLOCKED);
+        setError(windowsUsbBlocked());
         return false;
       }
       setDevice(picked);
@@ -82,9 +83,9 @@ export function useUsbPrinter(): UsbPrinter {
 
   const forget = useCallback(async () => {
     if (!device) return null;
-    const name = device.productName ?? "the printer";
+    const name = device.productName ?? t("print.transport.thePrinter");
     if (!(await forgetDevice(device))) {
-      setError(`Could not forget ${name}.`);
+      setError(t("print.transport.forgetFailed", { name }));
       return null;
     }
     setError(null);

@@ -11,6 +11,7 @@
  * tested with a fake PDF.
  */
 
+import { t } from "../i18n/index.ts";
 import type { ImageElement, LabelDocument } from "../core/document.ts";
 import {
   createPdfElement,
@@ -52,10 +53,10 @@ function baseName(fileName: string): string {
 }
 
 export async function importPdfFile(file: File, ctx: PdfImportContext): Promise<void> {
-  ctx.showStatus("info", `Opening ${file.name}...`, { sticky: true });
+  ctx.showStatus("info", t("library.pdf.opening", { file: file.name }), { sticky: true });
   const session = await (ctx.open ?? openPdfFile)(file).catch(() => null);
   if (!session) {
-    ctx.showStatus("error", `Could not read ${file.name}. Is it a PDF?`);
+    ctx.showStatus("error", t("library.pdf.unreadable", { file: file.name }));
     return;
   }
   try {
@@ -73,33 +74,46 @@ export async function importPdfFile(file: File, ctx: PdfImportContext): Promise<
 
     if (!choice.separate) {
       const page = choice.pages[0]!;
-      ctx.showStatus("info", `Rendering ${file.name}...`, { sticky: true });
+      ctx.showStatus("info", t("library.pdf.rendering", { file: file.name }), { sticky: true });
       const imported = await render(page);
       if (!imported) {
         ctx.showStatus(
           "error",
           session.pageCount > 1
-            ? `Page ${page} of ${file.name} is blank.`
-            : `${file.name} has nothing on its page to import.`,
+            ? t("library.pdf.pageBlank", { page, file: file.name })
+            : t("library.pdf.nothing", { file: file.name }),
         );
         return;
       }
       ctx.addElement(createPdfElement(ctx.doc, imported));
       const notes = [
-        session.pageCount > 1 ? `imported page ${page} of ${session.pageCount}` : null,
-        imported.rotated ? "turned 90° to fit the label" : null,
+        session.pageCount > 1
+          ? t("library.pdf.importedPage", { page, total: session.pageCount })
+          : null,
+        imported.rotated ? t("library.pdf.rotated") : null,
       ].filter(Boolean);
-      if (notes.length) ctx.showStatus("info", `${file.name}: ${notes.join(", ")}.`);
-      else ctx.clearStatus();
+      if (notes.length) {
+        ctx.showStatus(
+          "info",
+          t("library.pdf.notes", {
+            file: file.name,
+            notes: notes.join(t("library.listSeparator")),
+          }),
+        );
+      } else ctx.clearStatus();
       return;
     }
 
     const labels: LabelDocument[] = [];
     const blank: number[] = [];
     for (const [i, page] of choice.pages.entries()) {
-      ctx.showStatus("info", `Rendering page ${i + 1} of ${choice.pages.length}...`, {
-        sticky: true,
-      });
+      ctx.showStatus(
+        "info",
+        t("library.pdf.renderingPage", { n: i + 1, total: choice.pages.length }),
+        {
+          sticky: true,
+        },
+      );
       const imported: ImportedPdf | null = await render(page);
       if (!imported) {
         blank.push(page);
@@ -109,12 +123,12 @@ export async function importPdfFile(file: File, ctx: PdfImportContext): Promise<
       const base = createBlankLike(ctx.doc);
       labels.push({
         ...base,
-        name: ctx.uniqueName(`${baseName(file.name)} p${page}`),
+        name: ctx.uniqueName(t("library.pdf.pageName", { name: baseName(file.name), page })),
         elements: [createPdfElement(base, imported)],
       });
     }
     if (labels.length === 0) {
-      ctx.showStatus("error", `Every page of ${file.name} is blank.`);
+      ctx.showStatus("error", t("library.pdf.allBlank", { file: file.name }));
       return;
     }
     if (!ctx.openAsLabels(labels)) {
@@ -123,10 +137,15 @@ export async function importPdfFile(file: File, ctx: PdfImportContext): Promise<
     }
     ctx.clearStatus();
     const skipped = blank.length
-      ? ` Skipped blank page${blank.length === 1 ? "" : "s"} ${blank.join(", ")}.`
+      ? ` ${t("library.pdf.skippedBlank", { count: blank.length, pages: blank.join(", ") })}`
       : "";
     ctx.notify({
-      message: `Imported ${labels.length} pages of ${file.name} as new labels, and opened “${labels[0]!.name}”.${skipped}`,
+      message:
+        t("library.pdf.importedPages", {
+          count: labels.length,
+          file: file.name,
+          name: labels[0]!.name,
+        }) + skipped,
     });
   } finally {
     await session.close();

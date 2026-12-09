@@ -13,6 +13,7 @@
  * fires.
  */
 
+import { t } from "../i18n/index.ts";
 import { useCallback, useEffect, useRef } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
@@ -72,7 +73,7 @@ export function createAutosaver<T>(
       // after freeing space, or hiding the page) retries rather than finding
       // nothing to do and letting the document be replaced.
       pending ??= { value };
-      onResult({ error: err instanceof Error ? err.message : "Could not save." });
+      onResult({ error: err instanceof Error ? err.message : t("library.storage.saveFailed") });
       return false;
     }
   };

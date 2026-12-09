@@ -13,6 +13,7 @@
 import { useId, type ReactNode } from "react";
 
 import { lookup, type MergeRecord } from "../core/merge.ts";
+import { useT } from "../i18n/react.ts";
 
 /** The record the canvas is previewing, and where it sits in the data. */
 export interface PreviewRecord {
@@ -74,6 +75,7 @@ export function BindingField({
   literalEditor,
 }: Props) {
   const hintId = useId();
+  const t = useT();
   const bound = binding !== undefined && binding !== "";
   // A binding can outlive the dataset it came from -- the design is saved, the
   // CSV is not. Say so rather than silently showing it as fine.
@@ -84,20 +86,24 @@ export function BindingField({
     <>
       {variables.length > 0 && (
         <label className="field">
-          <span>Source</span>
+          <span>{t("inspector.binding.source")}</span>
           <select
             value={bound ? binding : LITERAL}
             onChange={(event) =>
               onChange(event.target.value === LITERAL ? undefined : event.target.value)
             }
           >
-            <option value={LITERAL}>Fixed value</option>
+            <option value={LITERAL}>{t("inspector.binding.fixed")}</option>
             {variables.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
             ))}
-            {orphaned && <option value={binding}>{binding} (not in data)</option>}
+            {orphaned && (
+              <option value={binding}>
+                {t("inspector.binding.notInData", { column: binding })}
+              </option>
+            )}
           </select>
         </label>
       )}
@@ -106,7 +112,11 @@ export function BindingField({
         literalEditor
       ) : (
         <label className="field">
-          <span>{bound ? `${valueLabel} (from ${binding}, read-only)` : valueLabel}</span>
+          <span>
+            {bound
+              ? t("inspector.binding.boundLabel", { label: valueLabel, column: binding })
+              : valueLabel}
+          </span>
           {multiline ? (
             <textarea
               rows={3}
@@ -127,10 +137,13 @@ export function BindingField({
           {bound && (
             <small id={hintId}>
               {orphaned
-                ? `No column named "${binding}" in the loaded data. Prints the fallback value shown.`
+                ? t("inspector.binding.noColumn", { column: binding })
                 : shown.fromData && preview
-                  ? `From the data: record ${preview.index + 1} of ${preview.count}. Edit it in the Data tab.`
-                  : `No record has a value for "${binding}" yet. Prints the fallback value shown.`}
+                  ? t("inspector.binding.fromData", {
+                      index: preview.index + 1,
+                      count: preview.count,
+                    })
+                  : t("inspector.binding.noValue", { column: binding })}
             </small>
           )}
         </label>

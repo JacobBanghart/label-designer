@@ -12,6 +12,8 @@
  * Codewords go into the grid with the standard's diagonal "utah" placement.
  */
 
+import { t } from "../../i18n/index.ts";
+
 /** Square sizes: modules per side, data regions per side, data codewords, ECC per block, blocks. */
 const SIZES: readonly (readonly [number, number, number, number, number])[] = [
   [10, 1, 3, 5, 1],
@@ -91,12 +93,16 @@ function reedSolomon(data: readonly number[], n: number): number[] {
 export function checkDataMatrix(value: string): string | null {
   for (const ch of value) {
     if (ch.codePointAt(0)! > 255) {
-      return `Data Matrix takes Latin-1 text only, not “${ch}”`;
+      return t("inspector.barcode.error.latin1", { name: "Data Matrix", char: ch });
     }
   }
   const count = asciiCodewords(value).length;
   return count > DATAMATRIX_MAX_CODEWORDS
-    ? `Too long for Data Matrix (${count} codewords; at most ${DATAMATRIX_MAX_CODEWORDS})`
+    ? t("inspector.barcode.error.codewords", {
+        name: "Data Matrix",
+        count: String(count),
+        max: String(DATAMATRIX_MAX_CODEWORDS),
+      })
     : null;
 }
 

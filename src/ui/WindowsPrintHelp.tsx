@@ -10,7 +10,7 @@
  * everywhere else. docs/windows.md is the long version.
  */
 
-import { TEXT_QUEUE_UNTESTED } from "./TextQueueSetup.tsx";
+import { rich, useT } from "../i18n/react.ts";
 
 interface Props {
   /** The paper size to set in the driver, as the checklist words it. */
@@ -32,66 +32,48 @@ export function WindowsPrintHelp({
   onConnectSerial,
   onTextQueue,
 }: Props) {
+  const t = useT();
+  const b = { b: (text: string) => <b>{text}</b> };
   return (
     <div className="windows-help">
       {blocked ? (
-        <p>
-          <strong>Windows is holding this printer.</strong> Its printer driver keeps USB printers to
-          itself, so Chrome and Edge cannot open them directly (&ldquo;Access denied&rdquo;).
-          Nothing is wrong with the printer. Print one of these ways instead:
-        </p>
+        <p>{rich(t("print.windows.blocked"), { b: (text) => <strong>{text}</strong> })}</p>
       ) : (
-        <p>
-          Windows&rsquo; printer driver keeps USB printers to itself, so the browser cannot print to
-          them directly. These work instead:
-        </p>
+        <p>{t("print.windows.intro")}</p>
       )}
       <ol className="windows-help-options">
         <li>
-          <h3>Print with the driver (recommended)</h3>
-          <p>
-            Install the printer&rsquo;s Windows driver, press <b>Print</b> and pick the printer. Set
-            the paper size to <b>{paperSize}</b> in the driver (Settings &rsaquo; Printers &amp;
-            scanners &rsaquo; your printer &rsaquo; Printing preferences), and keep the
-            dialog&rsquo;s scale at 100%.
-          </p>
+          <h3>{t("print.windows.driverHeading")}</h3>
+          <p>{rich(t("print.windows.driver", { paper: paperSize }), b)}</p>
           {onPrintDialog && (
             <button type="button" className="primary" onClick={onPrintDialog}>
-              Print with the dialog
+              {t("print.windows.printDialog")}
             </button>
           )}
         </li>
         {onConnectSerial && (
           <li>
-            <h3>Serial port</h3>
-            <p>
-              If the printer shows up as a COM port (many receipt and Bluetooth printers do), print
-              to it directly, with no dialog.
-            </p>
+            <h3>{t("print.serial.heading")}</h3>
+            <p>{t("print.windows.serial")}</p>
             <button type="button" onClick={onConnectSerial}>
-              Connect a serial port
+              {t("print.setup.serialConnect")}
             </button>
           </li>
         )}
         {onTextQueue && (
           <li>
             <h3>
-              Zebra and other ZPL printers <span className="badge caution">Untested</span>
+              {t("print.windows.zplHeading")}{" "}
+              <span className="badge caution">{t("print.textQueue.untestedBadge")}</span>
             </h3>
-            <p>
-              Send ZPL through a &ldquo;Generic / Text Only&rdquo; queue, which Windows already has.
-              A two-minute setup, once. {TEXT_QUEUE_UNTESTED}
-            </p>
+            <p>{t("print.windows.zpl")}</p>
             <button type="button" onClick={onTextQueue}>
-              Set up a text queue
+              {t("print.windows.textQueue")}
             </button>
           </li>
         )}
       </ol>
-      <p className="hint">
-        Don&rsquo;t replace the printer&rsquo;s driver with WinUSB (Zadig): the browser could then
-        reach it, but Windows and every other program would stop printing to it.
-      </p>
+      <p className="hint">{t("print.windows.noZadig")}</p>
     </div>
   );
 }

@@ -18,6 +18,8 @@ import { AlignToLabel } from "./AlignToLabel.tsx";
 import { FontPicker } from "./FontPicker.tsx";
 import { LengthField } from "./LengthField.tsx";
 import { NumberInput } from "./NumberInput.tsx";
+import { getLocale, t as translate, type MessageId } from "../i18n/index.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   elements: readonly Element[];
@@ -26,51 +28,53 @@ interface Props {
   dispatch: (action: EditorAction) => void;
 }
 
-const HORIZONTAL: { edge: AlignEdge; label: string }[] = [
-  { edge: "left", label: "Left" },
-  { edge: "centreX", label: "Center" },
-  { edge: "right", label: "Right" },
+const HORIZONTAL: { edge: AlignEdge; label: MessageId; name: MessageId }[] = [
+  { edge: "left", label: "inspector.align.left", name: "inspector.multi.alignLeftEdges" },
+  { edge: "centreX", label: "inspector.align.center", name: "inspector.multi.alignCenterEdges" },
+  { edge: "right", label: "inspector.align.right", name: "inspector.multi.alignRightEdges" },
 ];
 
-const VERTICAL: { edge: AlignEdge; label: string }[] = [
-  { edge: "top", label: "Top" },
-  { edge: "centreY", label: "Middle" },
-  { edge: "bottom", label: "Bottom" },
+const VERTICAL: { edge: AlignEdge; label: MessageId; name: MessageId }[] = [
+  { edge: "top", label: "inspector.align.top", name: "inspector.multi.alignTopEdges" },
+  { edge: "centreY", label: "inspector.align.middle", name: "inspector.multi.alignMiddles" },
+  { edge: "bottom", label: "inspector.align.bottom", name: "inspector.multi.alignBottomEdges" },
 ];
 
-const AXES: { axis: DistributeAxis; label: string }[] = [
-  { axis: "horizontal", label: "Horizontally" },
-  { axis: "vertical", label: "Vertically" },
+const AXES: { axis: DistributeAxis; label: MessageId }[] = [
+  { axis: "horizontal", label: "inspector.multi.horizontally" },
+  { axis: "vertical", label: "inspector.multi.vertically" },
 ];
 
-const TEXT_ALIGN: { value: TextAlign; label: string }[] = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
+const TEXT_ALIGN: { value: TextAlign; label: MessageId }[] = [
+  { value: "left", label: "inspector.align.left" },
+  { value: "center", label: "inspector.align.center" },
+  { value: "right", label: "inspector.align.right" },
 ];
 
-const TEXT_VERTICAL: { value: VerticalAlign; label: string }[] = [
-  { value: "top", label: "Top" },
-  { value: "middle", label: "Middle" },
-  { value: "bottom", label: "Bottom" },
+const TEXT_VERTICAL: { value: VerticalAlign; label: MessageId }[] = [
+  { value: "top", label: "inspector.align.top" },
+  { value: "middle", label: "inspector.align.middle" },
+  { value: "bottom", label: "inspector.align.bottom" },
 ];
 
-const KIND_NAMES: Record<Element["kind"], [string, string]> = {
-  text: ["text", "text"],
-  rect: ["rectangle", "rectangles"],
-  ellipse: ["ellipse", "ellipses"],
-  line: ["line", "lines"],
-  arrow: ["arrow", "arrows"],
-  freehand: ["drawing", "drawings"],
-  image: ["image", "images"],
-  barcode: ["barcode", "barcodes"],
+/** "{count} rectangles" and the like, per kind. */
+const KIND_COUNTS: Record<Element["kind"], MessageId> = {
+  text: "inspector.multi.count.text",
+  rect: "inspector.multi.count.rect",
+  ellipse: "inspector.multi.count.ellipse",
+  line: "inspector.multi.count.line",
+  arrow: "inspector.multi.count.arrow",
+  freehand: "inspector.multi.count.freehand",
+  image: "inspector.multi.count.image",
+  barcode: "inspector.multi.count.barcode",
 };
 
 /** "3 text, 1 rectangle": what is in the selection, in paint order of first sight. */
 export function selectionSummary(elements: readonly Element[]): string {
   const counts = new Map<Element["kind"], number>();
   for (const el of elements) counts.set(el.kind, (counts.get(el.kind) ?? 0) + 1);
-  return [...counts].map(([kind, n]) => `${n} ${KIND_NAMES[kind][n === 1 ? 0 : 1]}`).join(", ");
+  const parts = [...counts].map(([kind, count]) => translate(KIND_COUNTS[kind], { count }));
+  return new Intl.ListFormat(getLocale(), { type: "unit", style: "short" }).format(parts);
 }
 
 /** aria-pressed for a toggle over a selection: true, false, or mixed. */
@@ -86,27 +90,28 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
     dispatch({ type: "patchSelection", patch: p, transient });
   // Typing into a field is one undo step per visit, as in the single inspector.
   const beginGesture = () => dispatch({ type: "beginGesture" });
+  const t = useT();
 
   return (
     <div className="inspector multi-inspector">
-      <h2>{elements.length} selected</h2>
+      <h2>{t("inspector.multi.selected", { count: elements.length })}</h2>
       <p className="hint multi-summary">{selectionSummary(elements)}</p>
 
       {text && (
         <>
           <div className="field">
-            <span>Font</span>
+            <span>{t("inspector.font")}</span>
             <FontPicker value={text.fontFamily} onChange={(fontFamily) => patch({ fontFamily })} />
           </div>
 
           <div className="field-row" onFocus={beginGesture}>
             <label className="field">
-              <span>Size (pt)</span>
+              <span>{t("inspector.sizePt")}</span>
               <NumberInput
                 min={2}
                 max={200}
                 step={0.5}
-                placeholder="Mixed"
+                placeholder={t("common.mixed")}
                 value={
                   text.fontSizePx === null ? null : Number(pxToPt(text.fontSizePx, dpi).toFixed(1))
                 }
@@ -120,7 +125,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
           </div>
 
           <div className="field">
-            <span>Style</span>
+            <span>{t("inspector.style")}</span>
             <div className="segmented">
               <button
                 type="button"
@@ -128,7 +133,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
                 className={text.bold ? "active" : text.bold === null ? "mixed" : ""}
                 onClick={() => patch({ bold: text.bold !== true })}
               >
-                Bold
+                {t("inspector.bold")}
               </button>
               <button
                 type="button"
@@ -136,19 +141,19 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
                 className={text.italic ? "active" : text.italic === null ? "mixed" : ""}
                 onClick={() => patch({ italic: text.italic !== true })}
               >
-                Italic
+                {t("inspector.italic")}
               </button>
             </div>
           </div>
 
           <Segmented
-            label="Text align"
+            label={t("inspector.multi.textAlign")}
             options={TEXT_ALIGN}
             value={text.align}
             onChange={(align) => patch({ align })}
           />
           <Segmented
-            label="Vertical align"
+            label={t("inspector.verticalAlign")}
             options={TEXT_VERTICAL}
             value={text.verticalAlign}
             onChange={(verticalAlign) => patch({ verticalAlign })}
@@ -159,7 +164,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
       {shared.strokeWidthPx !== undefined && (
         <div className="field-row" onFocus={beginGesture}>
           <LengthField
-            label="Stroke"
+            label={t("inspector.stroke")}
             valuePx={shared.strokeWidthPx}
             unit={unit}
             dpi={dpi}
@@ -175,10 +180,10 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
 
       {shared.filled !== undefined && (
         <Segmented
-          label="Fill"
+          label={t("inspector.fill")}
           options={[
-            { value: false, label: "Outline" },
-            { value: true, label: "Solid" },
+            { value: false, label: "inspector.outline" },
+            { value: true, label: "inspector.solid" },
           ]}
           value={shared.filled}
           onChange={(filled) => patch({ filled })}
@@ -195,7 +200,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
       )}
 
       <div className="field">
-        <span>Quick rotate</span>
+        <span>{t("inspector.quickRotate")}</span>
         <div className="segmented">
           {[0, 90, 180, 270].map((deg) => (
             <button
@@ -211,42 +216,42 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
         </div>
       </div>
 
-      <AlignToLabel dispatch={dispatch} subject="the selection" />
+      <AlignToLabel dispatch={dispatch} subject="selection" />
 
       <div className="field">
-        <span>Align to each other, horizontally</span>
+        <span>{t("inspector.multi.alignHorizontally")}</span>
         <div className="segmented">
-          {HORIZONTAL.map(({ edge, label }) => (
+          {HORIZONTAL.map(({ edge, label, name }) => (
             <button
               key={edge}
               type="button"
-              aria-label={`Align ${label.toLowerCase()} edges`}
+              aria-label={t(name)}
               onClick={() => dispatch({ type: "align", edge })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span>Align to each other, vertically</span>
+        <span>{t("inspector.multi.alignVertically")}</span>
         <div className="segmented">
-          {VERTICAL.map(({ edge, label }) => (
+          {VERTICAL.map(({ edge, label, name }) => (
             <button
               key={edge}
               type="button"
-              aria-label={`Align ${label.toLowerCase()}${edge === "centreY" ? "s" : " edges"}`}
+              aria-label={t(name)}
               onClick={() => dispatch({ type: "align", edge })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
       </div>
 
       <div className="field">
-        <span>Distribute</span>
+        <span>{t("inspector.multi.distribute")}</span>
         <div className="segmented">
           {AXES.map(({ axis, label }) => (
             <button
@@ -255,11 +260,11 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
               disabled={!canDistribute}
               onClick={() => dispatch({ type: "distribute", axis })}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
-        {!canDistribute && <p className="hint">Select three or more to distribute.</p>}
+        {!canDistribute && <p className="hint">{t("inspector.multi.distributeHint")}</p>}
       </div>
 
       <div className="field-row">
@@ -267,7 +272,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
           type="button"
           onClick={() => dispatch({ type: "duplicate", ids: elements.map((el) => el.id) })}
         >
-          Duplicate all
+          {t("inspector.multi.duplicateAll")}
         </button>
       </div>
 
@@ -276,7 +281,7 @@ export function MultiInspector({ elements, unit, dpi, dispatch }: Props) {
         className="danger"
         onClick={() => dispatch({ type: "remove", ids: elements.map((el) => el.id) })}
       >
-        Delete {elements.length} elements
+        {t("inspector.multi.deleteAll", { count: elements.length })}
       </button>
     </div>
   );
@@ -289,10 +294,16 @@ function RotationField({
   rotation: number | null;
   onChange: (rotation: number) => void;
 }) {
+  const t = useT();
   return (
     <label className="field">
-      <span>Rotation</span>
-      <NumberInput step={15} placeholder="Mixed" value={rotation} onValueChange={onChange} />
+      <span>{t("inspector.rotation")}</span>
+      <NumberInput
+        step={15}
+        placeholder={t("common.mixed")}
+        value={rotation}
+        onValueChange={onChange}
+      />
     </label>
   );
 }
@@ -305,15 +316,16 @@ function Segmented<T extends string | boolean>({
   onChange,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: MessageId }[];
   value: T | null;
   onChange: (value: T) => void;
 }) {
+  const t = useT();
   return (
     <div className="field">
       <span>
         {label}
-        {value === null && <span className="mixed-note"> · Mixed</span>}
+        {value === null && <span className="mixed-note"> · {t("common.mixed")}</span>}
       </span>
       <div className="segmented">
         {options.map((option) => (
@@ -324,7 +336,7 @@ function Segmented<T extends string | boolean>({
             className={value === option.value ? "active" : ""}
             onClick={() => onChange(option.value)}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>

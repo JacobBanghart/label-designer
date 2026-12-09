@@ -9,6 +9,7 @@
  * build is upgraded rather than rejected.
  */
 
+import { t } from "../i18n/index.ts";
 import { SCHEMA_VERSION, type LabelDocument } from "../core/document.ts";
 import {
   CUSTOM_SIZE_ID,
@@ -111,38 +112,44 @@ export function parseLabelFile(text: string): LabelFileResult {
   } catch {
     return {
       ok: false,
-      reason: "it is not a JSON file. Label designs are the .json files made by Export → JSON.",
+      reason: t("library.file.notJson"),
     };
   }
 
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return { ok: false, reason: "it is JSON, but not a label design (expected an object)." };
+    return { ok: false, reason: t("library.file.notObject") };
   }
   const doc = raw as Record<string, unknown>;
 
   if (!Array.isArray(doc.elements)) {
     return {
       ok: false,
-      reason: 'it is JSON, but not a label design: it has no "elements" list.',
+      reason: t("library.file.noElements"),
     };
   }
 
   if (typeof doc.schemaVersion === "number" && doc.schemaVersion > SCHEMA_VERSION) {
     return {
       ok: false,
-      reason: `it was saved by a newer version of No BS Labels (format ${doc.schemaVersion}; this one reads up to ${SCHEMA_VERSION}). Reload the page to update, then try again.`,
+      reason: t("library.file.newer", {
+        version: String(doc.schemaVersion),
+        supported: String(SCHEMA_VERSION),
+      }),
     };
   }
 
   if (doc.sizeId === CUSTOM_SIZE_ID) {
     const custom = validateCustomSize(doc.customSize);
     if (!custom.ok) {
-      return { ok: false, reason: `it is for a custom label size, but ${custom.reason}` };
+      return { ok: false, reason: t("library.file.badCustomSize", { reason: custom.reason }) };
     }
   } else if (doc.sizeId !== undefined && !isLabelSizeId(doc.sizeId)) {
     return {
       ok: false,
-      reason: `it is for a label size this version does not know (${JSON.stringify(doc.sizeId)}). Known sizes: ${LABEL_SIZES.map((size) => size.id).join(", ")}, or "custom" with a customSize.`,
+      reason: t("library.file.unknownSize", {
+        size: JSON.stringify(doc.sizeId),
+        known: LABEL_SIZES.map((size) => size.id).join(", "),
+      }),
     };
   }
 
@@ -151,7 +158,10 @@ export function parseLabelFile(text: string): LabelFileResult {
   if (doc.dpi !== undefined && !isSupportedDpi(doc.dpi)) {
     return {
       ok: false,
-      reason: `it is for a printer resolution this version does not support (${JSON.stringify(doc.dpi)} DPI). Supported: ${SUPPORTED_DPIS.join(" and ")} DPI.`,
+      reason: t("library.file.unknownDpi", {
+        dpi: JSON.stringify(doc.dpi),
+        supported: SUPPORTED_DPIS.join(t("library.file.and")),
+      }),
     };
   }
 
@@ -161,7 +171,14 @@ export function parseLabelFile(text: string): LabelFileResult {
     if (typeof kind !== "string" || !KNOWN_KINDS.has(kind)) {
       return {
         ok: false,
-        reason: `element ${index + 1} of ${doc.elements.length} is not something this version can draw${typeof kind === "string" ? ` (kind ${JSON.stringify(kind)})` : ""}.`,
+        reason:
+          typeof kind === "string"
+            ? t("library.file.unknownKind", {
+                n: index + 1,
+                total: doc.elements.length,
+                kind: JSON.stringify(kind),
+              })
+            : t("library.file.unknownElement", { n: index + 1, total: doc.elements.length }),
       };
     }
   }
@@ -171,7 +188,7 @@ export function parseLabelFile(text: string): LabelFileResult {
   const migrated = migrate(withId);
   return migrated
     ? { ok: true, doc: migrated }
-    : { ok: false, reason: "it could not be read as a label design." };
+    : { ok: false, reason: t("library.file.unreadable") };
 }
 
 /** Trigger a browser download of the document as .json. */

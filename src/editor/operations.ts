@@ -38,6 +38,7 @@ import { barcodeModuleSize, fitBarcodeBox } from "./barcodeFit.ts";
 import { placeBarcode } from "../core/barcode/placement.ts";
 import { LINE_HEIGHT } from "../core/textLayout.ts";
 import { DPI } from "../core/units.ts";
+import { t } from "../i18n/index.ts";
 
 /** The drawing tools the toolbar offers. */
 export type ShapeKind = ShapeElement["kind"];
@@ -60,7 +61,8 @@ export function createDocument(
   return {
     schemaVersion: SCHEMA_VERSION,
     id: nextId("doc"),
-    name: "Untitled label",
+    // In the visitor's language; labelLifecycle.isUntitledName knows it.
+    name: t("library.untitled"),
     sizeId,
     orientation,
     dpi: DPI,

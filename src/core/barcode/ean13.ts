@@ -10,6 +10,8 @@
  * to validate.
  */
 
+import { t } from "../../i18n/index.ts";
+
 /** Odd parity, left half. */
 const L = [
   "0001101",
@@ -101,7 +103,9 @@ export interface Ean13Check {
  */
 export function checkEan13(value: string): Ean13Check {
   const digits = normalise(value);
-  if (!/^\d+$/.test(digits)) return { ok: false, error: "EAN-13 takes digits only" };
+  if (!/^\d+$/.test(digits)) {
+    return { ok: false, error: t("inspector.barcode.error.digitsOnly", { name: "EAN-13" }) };
+  }
 
   if (digits.length === 12) {
     const padded = `0${digits}`;
@@ -112,7 +116,11 @@ export function checkEan13(value: string): Ean13Check {
       const asEan = digits + ean13CheckDigit(digits);
       return {
         ok: false,
-        error: `12 digits is a UPC-A, whose check digit should be ${expected}, not ${digits[11]}. For an EAN-13 enter all 13 digits (${asEan})`,
+        error: t("inspector.barcode.error.upcCheckDigit", {
+          expected: String(expected),
+          actual: digits[11]!,
+          ean: asEan,
+        }),
       };
     }
     return { ok: true, digits: padded };
@@ -120,11 +128,20 @@ export function checkEan13(value: string): Ean13Check {
   if (digits.length === 13) {
     const expected = ean13CheckDigit(digits.slice(0, 12));
     if (expected !== Number(digits[12])) {
-      return { ok: false, error: `check digit should be ${expected}, not ${digits[12]}` };
+      return {
+        ok: false,
+        error: t("inspector.barcode.error.checkDigit", {
+          expected: String(expected),
+          actual: digits[12]!,
+        }),
+      };
     }
     return { ok: true, digits };
   }
-  return { ok: false, error: `UPC-A needs 12 digits and EAN-13 needs 13, got ${digits.length}` };
+  return {
+    ok: false,
+    error: t("inspector.barcode.error.ean13Length", { got: String(digits.length) }),
+  };
 }
 
 /** Encode to 95 modules, `true` meaning a bar. */

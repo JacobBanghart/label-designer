@@ -22,6 +22,7 @@ import type { MergeRecord } from "../core/merge.ts";
 import { sampleRecord } from "../editor/mergeData.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { applyTemplate, TEMPLATES, type LabelTemplate } from "../editor/templates.ts";
+import { rich, useT } from "../i18n/react.ts";
 import { asLabelTemplate, type UserTemplate } from "../storage/userTemplates.ts";
 import { elementCount, sizeDescription } from "./libraryModel.ts";
 import { useDockedCardHeight } from "./useDockedCardHeight.ts";
@@ -49,6 +50,7 @@ export function EmptyState({
   userTemplates = [],
   onDeleteTemplate,
 }: Props) {
+  const t = useT();
   const pdfRef = useRef<HTMLInputElement>(null);
   /** The label it was closed on; a different label shows it again. */
   const [closedFor, setClosedFor] = useState<string | null>(null);
@@ -78,26 +80,22 @@ export function EmptyState({
       <button
         type="button"
         className="empty-state-close"
-        aria-label="Close templates"
-        title="Close"
+        aria-label={t("app.empty.close")}
+        title={t("app.close")}
         onClick={() => setClosedFor(doc.id)}
       >
         &times;
       </button>
-      <h2 id="empty-state-title">This label is empty</h2>
+      <h2 id="empty-state-title">{t("app.empty.title")}</h2>
       <ul className="empty-tips">
-        <li>
-          Press <kbd>T</kbd> to type text, or <kbd>R</kbd> and click or drag on the label for a box.
-        </li>
-        <li>Drop or paste an image or PDF straight onto the label.</li>
-        <li>
-          Press <kbd>?</kbd> for every shortcut. Scroll to pan, <kbd>Ctrl</kbd>+scroll to zoom.
-        </li>
+        <li>{rich(t("app.empty.tipDraw"), { kbd })}</li>
+        <li>{t("app.empty.tipDrop")}</li>
+        <li>{rich(t("app.empty.tipKeys"), { kbd })}</li>
       </ul>
 
-      <h3>Start from a template</h3>
+      <h3>{t("app.empty.templates")}</h3>
       {userTemplates.length > 0 && (
-        <ul className="template-list user-templates" aria-label="Your templates">
+        <ul className="template-list user-templates" aria-label={t("app.empty.yourTemplates")}>
           {userTemplates.map((saved) => {
             const template = asLabelTemplate(
               saved,
@@ -107,14 +105,16 @@ export function EmptyState({
               <li key={saved.id}>
                 <button type="button" className="template-pick" onClick={() => use(template)}>
                   <span className="template-name">{template.name}</span>
-                  <span className="template-hint">Yours · {template.description}</span>
+                  <span className="template-hint">
+                    {t("app.empty.yours", { description: template.description })}
+                  </span>
                 </button>
                 {onDeleteTemplate && (
                   <button
                     type="button"
                     className="template-delete"
-                    aria-label={`Delete template “${template.name}”`}
-                    title="Delete template"
+                    aria-label={t("app.empty.deleteTemplate", { name: template.name })}
+                    title={t("app.empty.deleteTemplateTitle")}
                     onClick={() => onDeleteTemplate(saved.id)}
                   >
                     &times;
@@ -135,7 +135,7 @@ export function EmptyState({
       </div>
 
       <button type="button" className="empty-import" onClick={() => pdfRef.current?.click()}>
-        Import a PDF label&hellip;
+        {t("app.empty.importPdf")}
       </button>
       <input
         ref={pdfRef}
@@ -150,3 +150,6 @@ export function EmptyState({
     </section>
   );
 }
+
+/** A key cap inside a tip. */
+const kbd = (text: string) => <kbd>{text}</kbd>;

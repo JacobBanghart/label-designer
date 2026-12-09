@@ -21,3 +21,6 @@ export const FERRIX_URL = "https://ferrix.systems";
  */
 export const LANDING_PATH = "/";
 export const PRIVACY_PATH = "/#privacy";
+
+/** The translation catalogs, for "fix a translation" links. */
+export const TRANSLATIONS_URL = `${SOURCE_URL}/tree/main/src/i18n/locales`;

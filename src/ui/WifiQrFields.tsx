@@ -21,6 +21,7 @@ import {
   type WifiSecurity,
 } from "../editor/qrContent.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   doc: LabelDocument;
@@ -31,6 +32,7 @@ interface Props {
 
 export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
   const problemId = useId();
+  const t = useT();
   const set = (patch: Partial<WifiContent>) =>
     dispatch({
       type: "update",
@@ -64,7 +66,7 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
   return (
     <>
       <label className="field">
-        <span>Network name</span>
+        <span>{t("inspector.wifi.ssid")}</span>
         <input
           type="text"
           value={wifi.ssid}
@@ -76,14 +78,14 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
       </label>
 
       <label className="field">
-        <span>Security</span>
+        <span>{t("inspector.wifi.security")}</span>
         <select
           value={wifi.security}
           onChange={(event) => set({ security: event.target.value as WifiSecurity })}
         >
           {(Object.keys(WIFI_SECURITY_LABELS) as WifiSecurity[]).map((security) => (
             <option key={security} value={security}>
-              {WIFI_SECURITY_LABELS[security]}
+              {t(WIFI_SECURITY_LABELS[security])}
             </option>
           ))}
         </select>
@@ -91,7 +93,7 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
 
       {wifi.security !== "nopass" && (
         <label className="field">
-          <span>Password</span>
+          <span>{t("inspector.wifi.password")}</span>
           <input
             type="text"
             value={wifi.password}
@@ -100,7 +102,7 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
             aria-describedby={problem ? problemId : undefined}
             onChange={(event) => set({ password: event.target.value })}
           />
-          <small>Anyone who can see the label can read it from the code.</small>
+          <small>{t("inspector.wifi.passwordHint")}</small>
         </label>
       )}
 
@@ -110,7 +112,7 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
           checked={wifi.hidden}
           onChange={(event) => set({ hidden: event.target.checked })}
         />
-        <span>Hidden network</span>
+        <span>{t("inspector.wifi.hidden")}</span>
       </label>
 
       {problem ? (
@@ -118,13 +120,11 @@ export function WifiQrFields({ doc, element, wifi, dispatch }: Props) {
           {problem}
         </p>
       ) : (
-        <p className="hint">
-          Point a phone camera at the code to join. It must match the router exactly.
-        </p>
+        <p className="hint">{t("inspector.wifi.hint")}</p>
       )}
 
       <button type="button" className="wifi-caption" disabled={!wifi.ssid} onClick={addCaption}>
-        Add the network name and password as text
+        {t("inspector.wifi.addCaption")}
       </button>
     </>
   );

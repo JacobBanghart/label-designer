@@ -5,6 +5,7 @@
  */
 
 import type { LabelFix, LabelProblem } from "../editor/labelProblems.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   problems: readonly LabelProblem[];
@@ -14,6 +15,7 @@ interface Props {
 }
 
 function Item({ problem, onFix, onSelect }: { problem: LabelProblem } & Omit<Props, "problems">) {
+  const t = useT();
   return (
     <li>
       <span>{problem.message}</span>{" "}
@@ -24,7 +26,9 @@ function Item({ problem, onFix, onSelect }: { problem: LabelProblem } & Omit<Pro
           </button>
         )}
         <button type="button" onClick={() => onSelect(problem.ids)}>
-          {problem.ids.length > 1 ? "Select them" : "Select"}
+          {problem.ids.length > 1
+            ? t("inspector.problems.selectThem")
+            : t("inspector.problems.select")}
         </button>
       </span>
     </li>
@@ -34,16 +38,13 @@ function Item({ problem, onFix, onSelect }: { problem: LabelProblem } & Omit<Pro
 export function LabelProblemsList({ problems, onFix, onSelect }: Props) {
   const blocking = problems.filter((p) => p.blocking);
   const soft = problems.filter((p) => !p.blocking);
+  const t = useT();
   if (problems.length === 0) return null;
   return (
     <div className="run-problems label-problems">
       {blocking.length > 0 && (
         <div className="warning run-problems-blocking">
-          <strong>
-            {blocking.length === 1
-              ? "A barcode would come out blank, so this label won’t print."
-              : `${blocking.length} barcodes would come out blank, so this label won’t print.`}
-          </strong>
+          <strong>{t("inspector.problems.blocking", { count: blocking.length })}</strong>
           <ul>
             {blocking.map((problem) => (
               <Item key={problem.ids.join()} problem={problem} onFix={onFix} onSelect={onSelect} />
@@ -54,7 +55,7 @@ export function LabelProblemsList({ problems, onFix, onSelect }: Props) {
       {soft.length > 0 && (
         <div className="fit-warning record-warnings">
           <p>
-            <strong>This label won’t print exactly as it looks.</strong>
+            <strong>{t("inspector.problems.soft")}</strong>
           </p>
           <ul>
             {soft.map((problem) => (

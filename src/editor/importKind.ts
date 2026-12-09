@@ -6,6 +6,7 @@
  * the Image button. One Import now takes anything the app can use and routes it.
  */
 
+import { t } from "../i18n/index.ts";
 import { isPdfFile } from "./importPdf.ts";
 import { DATA_ACCEPT, isDataFile } from "./mergeData.ts";
 
@@ -20,9 +21,10 @@ export type ImportKind =
 /** For the file picker's `accept`. */
 export const IMPORT_ACCEPT = `application/json,.json,application/pdf,.pdf,image/*,${DATA_ACCEPT.replace(",text/plain", "")}`;
 
-/** For messages and tooltips: what Import takes, in words. */
-export const IMPORT_TYPES_TEXT =
-  "a label design (.json), a PDF or image (PNG, JPEG, GIF, WebP, SVG) for the label, or merge data (.csv, .xlsx, .ods)";
+/** For messages and tooltips: what Import takes, in words, in the current language. */
+export function importTypesText(): string {
+  return t("library.import.types");
+}
 
 export function importKind(file: { name: string; type: string }): ImportKind | null {
   const name = file.name.toLowerCase();

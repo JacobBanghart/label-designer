@@ -10,6 +10,7 @@
 import { useEffect, useRef } from "react";
 
 import type { EditorAction } from "../editor/store.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   name: string;
@@ -29,6 +30,7 @@ export function nameKeyAction(key: string): "commit" | "revert" | null {
 }
 
 export function DocNameField({ name, dispatch, selectRequest }: Props) {
+  const t = useT();
   const nameAtFocus = useRef(name);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -46,7 +48,7 @@ export function DocNameField({ name, dispatch, selectRequest }: Props) {
         ref={inputRef}
         className="doc-name"
         value={name}
-        title="Rename this label (Enter to keep, Escape to cancel)"
+        title={t("app.name.title")}
         // One visit to the field is one undo step, not one per character.
         onFocus={() => {
           nameAtFocus.current = name;
@@ -64,7 +66,7 @@ export function DocNameField({ name, dispatch, selectRequest }: Props) {
           if (action === "revert" && name !== nameAtFocus.current) dispatch({ type: "undo" });
           event.currentTarget.blur();
         }}
-        aria-label="Label name"
+        aria-label={t("app.name.label")}
       />
     </span>
   );

@@ -9,6 +9,7 @@
 
 import { pxToUnit, unitPrecision, unitToPx, type DisplayUnit } from "../core/units.ts";
 import { NumberInput } from "./NumberInput.tsx";
+import { useT } from "../i18n/react.ts";
 
 /**
  * Arrow-key step for small lengths: about one printer dot, not the 0.05 in
@@ -36,17 +37,16 @@ interface Props {
 }
 
 export function LengthField({ label, valuePx, unit, dpi, minPx = 0, maxPx, onChange }: Props) {
+  const t = useT();
   return (
     <label className="field">
-      <span>
-        {label} ({unit})
-      </span>
+      <span>{t("inspector.lengthLabel", { label, unit })}</span>
       <NumberInput
         step={fineStep(unit)}
         min={showLength(minPx, unit, dpi)}
         max={maxPx === undefined ? undefined : showLength(maxPx, unit, dpi)}
         value={valuePx === null ? null : showLength(valuePx, unit, dpi)}
-        placeholder={valuePx === null ? "Mixed" : undefined}
+        placeholder={valuePx === null ? t("common.mixed") : undefined}
         onValueChange={(next) => {
           const px = unitToPx(next, unit, dpi);
           onChange(Math.min(maxPx ?? Infinity, Math.max(minPx, px)));

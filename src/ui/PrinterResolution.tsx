@@ -7,6 +7,7 @@
 import { useId } from "react";
 
 import { SUPPORTED_DPIS } from "../core/units.ts";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   dpi: number;
@@ -14,12 +15,13 @@ interface Props {
 }
 
 export function PrinterResolution({ dpi, onChange }: Props) {
+  const t = useT();
   const id = useId();
   return (
     <div className="printer-panel">
-      <h2>Printer</h2>
+      <h2>{t("print.resolution.heading")}</h2>
       <label className="field">
-        <span>Resolution</span>
+        <span>{t("print.checklist.resolution")}</span>
         <select
           value={dpi}
           aria-describedby={`${id}-hint`}
@@ -27,14 +29,15 @@ export function PrinterResolution({ dpi, onChange }: Props) {
         >
           {SUPPORTED_DPIS.map((value) => (
             <option key={value} value={value}>
-              {value} DPI{value === 203 ? " (most printers)" : ""}
+              {value === 203
+                ? t("print.resolution.common", { dpi: String(value) })
+                : t("print.resolution.dpi", { dpi: String(value) })}
             </option>
           ))}
         </select>
       </label>
       <p className="hint" id={`${id}-hint`}>
-        Find it on the printer&rsquo;s label or spec sheet. Labels follow it and keep their physical
-        size, so the same design prints the same on either.
+        {t("print.resolution.hint")}
       </p>
     </div>
   );

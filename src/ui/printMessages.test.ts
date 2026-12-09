@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   needsPrintConfirm,
   printButtonLabel,
+  printButtonShort,
   printConfirm,
   printedMessage,
   printTotal,
@@ -94,5 +95,12 @@ describe("printedMessage, other routes", () => {
     expect(printedMessage({ usb: false, text: true }, { records: 2, copies: 1 })).toBe(
       "Sent 2 labels to the print dialog as ZPL text.",
     );
+  });
+});
+
+describe("printButtonShort", () => {
+  it("drops the noun for the narrow toolbar", () => {
+    expect(printButtonShort({ records: 1, copies: 1 })).toBe("Print");
+    expect(printButtonShort({ records: 120, copies: 1 })).toBe("Print 120");
   });
 });

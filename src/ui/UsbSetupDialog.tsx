@@ -11,6 +11,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 
+import { rich, useT } from "../i18n/react.ts";
 import { Modal } from "./Modal.tsx";
 import type { ToastOptions } from "./Toast.tsx";
 import {
@@ -61,35 +62,44 @@ export function UsbSetupDialog({
   serial,
   onOpenSerialSettings,
 }: Props) {
+  const t = useT();
   const { device } = usb;
   const connect = async () => {
     if (await usb.connect()) {
       onClose();
-      notify({ message: "Printer connected. Print now sends labels straight to it." });
+      notify({ message: t("print.setup.connectedToast") });
     }
   };
 
   if (usb.notice) {
     return (
-      <Modal title="USB printer" onClose={onClose} className="preview-modal-inner usb-setup">
+      <Modal
+        title={t("print.setup.usbPrinter")}
+        onClose={onClose}
+        className="preview-modal-inner usb-setup"
+      >
         <p>{usb.notice}</p>
       </Modal>
     );
   }
 
   if (device) {
-    const name = device.productName ?? "Printer";
+    const name = device.productName ?? t("print.setup.printer");
     return (
-      <Modal title="USB printer" onClose={onClose} className="preview-modal-inner usb-setup">
+      <Modal
+        title={t("print.setup.usbPrinter")}
+        onClose={onClose}
+        className="preview-modal-inner usb-setup"
+      >
         <p>
-          Connected: <strong>{name}</strong>
-          {device.manufacturerName ? ` (${device.manufacturerName})` : ""}. Print sends labels
-          straight to it, with no dialog. For the system dialog, use the arrow beside Print.
+          {rich(
+            device.manufacturerName
+              ? t("print.setup.connectedMaker", { name, maker: device.manufacturerName })
+              : t("print.setup.connected", { name }),
+            { b: (text) => <strong>{text}</strong> },
+          )}
         </p>
-        <p className="hint">
-          The printer&rsquo;s language (TSPL, ZPL or ESC/POS), darkness, direction and a test label
-          are in the Printer tab.
-        </p>
+        <p className="hint">{t("print.setup.settingsHint")}</p>
         {usb.error && (
           <p className="error" role="alert">
             {usb.error}
@@ -103,14 +113,14 @@ export function UsbSetupDialog({
               if (forgotten === null) return;
               onClose();
               notify({
-                message: `Forgot ${forgotten}. Print uses the system dialog until you connect it again.`,
+                message: t("print.usb.forgot", { name: forgotten }),
               });
             }}
           >
-            Forget printer
+            {t("print.usb.forget")}
           </button>
           <button type="button" onClick={() => void usb.connect()}>
-            Change printer
+            {t("print.usb.change")}
           </button>
           <button
             type="button"
@@ -120,7 +130,7 @@ export function UsbSetupDialog({
               onOpenSettings();
             }}
           >
-            Printer settings
+            {t("print.setup.settings")}
           </button>
         </div>
       </Modal>
@@ -129,7 +139,7 @@ export function UsbSetupDialog({
 
   return (
     <Modal
-      title={isWindowsOs() ? "Printing from Windows" : "Connect a USB label printer"}
+      title={isWindowsOs() ? t("print.setup.windowsTitle") : t("print.setup.title")}
       onClose={onClose}
       className="preview-modal-inner usb-setup"
     >
@@ -138,7 +148,7 @@ export function UsbSetupDialog({
         <p className="error" role="alert">
           {usb.error}{" "}
           <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-            Troubleshooting
+            {t("print.setup.troubleshooting")}
           </a>
         </p>
       )}
@@ -150,16 +160,16 @@ export function UsbSetupDialog({
         }}
         onConnected={() => {
           onClose();
-          notify({ message: "Serial port connected. Print now sends labels straight to it." });
+          notify({ message: t("print.setup.serialConnectedToast") });
           onOpenSerialSettings();
         }}
       />
       <div className="usb-setup-actions">
         <a href={SETUP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-          Full setup guide
+          {t("print.setup.guide")}
         </a>
         <button type="button" onClick={onClose}>
-          Cancel
+          {t("print.flow.cancel")}
         </button>
         {/* On Windows, USB only works for the odd printer Windows lets go
             of, so it is offered, not pressed on. */}
@@ -168,7 +178,7 @@ export function UsbSetupDialog({
           className={isWindowsOs() ? "" : "primary"}
           onClick={() => void connect()}
         >
-          {isWindowsOs() ? "Try USB anyway" : "Connect printer"}
+          {isWindowsOs() ? t("print.setup.tryUsb") : t("print.setup.connect")}
         </button>
       </div>
     </Modal>
@@ -196,21 +206,23 @@ function SerialOption({
   onOpenSettings: () => void;
   onConnected: () => void;
 }) {
+  const t = useT();
   if (!serial.supported) return null;
   return (
     <div className="usb-setup-serial">
-      <h3>Printer on a serial port?</h3>
+      <h3>{t("print.setup.serialHeading")}</h3>
       {serial.port ? (
         <p>
-          Connected: <strong>{serial.name}</strong>. Print sends labels straight to it.{" "}
+          {rich(t("print.setup.serialConnected", { name: serial.name ?? "" }), {
+            b: (text) => <strong>{text}</strong>,
+          })}{" "}
           <button type="button" className="link" onClick={onOpenSettings}>
-            Serial settings
+            {t("print.setup.serialSettings")}
           </button>
         </p>
       ) : (
         <p>
-          Some printers show up as a serial (COM) port instead: USB serial, Bluetooth, or a
-          vendor&rsquo;s virtual COM port.{" "}
+          {t("print.setup.serialIntro")}{" "}
           <button
             type="button"
             className="link"
@@ -218,7 +230,7 @@ function SerialOption({
               if (await serial.connect()) onConnected();
             }}
           >
-            Connect a serial port
+            {t("print.setup.serialConnect")}
           </button>
         </p>
       )}
@@ -238,6 +250,7 @@ function SetupSteps({
   windowsHelp: Omit<WindowsHelpProps, "blocked">;
   blocked: boolean;
 }) {
+  const t = useT();
   const [os, setOs] = useState<SetupOs>(initialOs);
   const [idText, setIdText] = useState("");
   const id = useId();
@@ -245,15 +258,13 @@ function SetupSteps({
 
   return (
     <>
-      {os !== "windows" && (
-        <p>
-          Print straight to a thermal label printer, with no print dialog. Works with printers that
-          speak TSPL: Rollo, TSC and most of their rebadges. Zebra (ZPL) and receipt printers
-          (ESC/POS) are supported too, verified in software but not yet on a printer.
-        </p>
-      )}
+      {os !== "windows" && <p>{t("print.setup.intro")}</p>}
 
-      <div className="segmented usb-setup-os" role="group" aria-label="Your computer">
+      <div
+        className="segmented usb-setup-os"
+        role="group"
+        aria-label={t("print.setup.yourComputer")}
+      >
         {(Object.keys(OS_LABELS) as SetupOs[]).map((value) => (
           <button
             key={value}
@@ -269,22 +280,18 @@ function SetupSteps({
 
       {os === "linux" && (
         <>
-          <h3>Just testing?</h3>
-          <p>
-            Linux&rsquo;s printer driver holds the printer, so release it first. This lasts until
-            you unplug the printer. Paste into a terminal, then press <b>Connect printer</b>:
-          </p>
-          <Command text={LINUX_QUICK_TEST} label="quick test command" />
+          <h3>{t("print.setup.justTesting")}</h3>
+          <p>{rich(t("print.setup.linuxQuick"), { b: (text) => <b>{text}</b> })}</p>
+          <Command text={LINUX_QUICK_TEST} copyLabel={t("print.setup.copyQuick")} />
 
           <details className="usb-setup-permanent">
-            <summary>Set it up permanently</summary>
-            <p>
-              A udev rule releases the printer every time it is plugged in. Printing through the
-              system dialog keeps working.
-            </p>
+            <summary>{t("print.setup.permanent")}</summary>
+            <p>{t("print.setup.permanentIntro")}</p>
             <label className="field" htmlFor={`${id}-usbid`}>
               <span>
-                Printer id: run <code>lsusb</code> and copy the ID, like {EXAMPLE_USB_ID}
+                {rich(t("print.setup.usbIdLabel", { example: EXAMPLE_USB_ID }), {
+                  code: (text) => <code>{text}</code>,
+                })}
               </span>
             </label>
             <input
@@ -296,20 +303,15 @@ function SetupSteps({
               onChange={(event) => setIdText(event.target.value)}
             />
             {idText.trim() !== "" && !parseUsbId(idText) && (
-              <p className="error">That is not an id like {EXAMPLE_USB_ID}.</p>
+              <p className="error">{t("print.setup.badId", { example: EXAMPLE_USB_ID })}</p>
             )}
-            <Command text={linuxPermanentSetup(usbId)} label="permanent setup command" />
-            <p className="hint">Then unplug the printer and plug it back in.</p>
+            <Command text={linuxPermanentSetup(usbId)} copyLabel={t("print.setup.copyPermanent")} />
+            <p className="hint">{t("print.setup.replug")}</p>
           </details>
         </>
       )}
 
-      {os === "mac" && (
-        <p>
-          There is usually nothing to set up: press <b>Connect printer</b> and pick the printer.
-          (Not tested on a Mac yet; if it fails, Print with the system dialog still works.)
-        </p>
-      )}
+      {os === "mac" && <p>{rich(t("print.setup.mac"), { b: (text) => <b>{text}</b> })}</p>}
 
       {os === "windows" && (
         // The serial option has its own section below the steps.
@@ -317,17 +319,15 @@ function SetupSteps({
       )}
 
       {os === "chromeos" && (
-        <p>
-          Not tested on ChromeOS yet. Press <b>Connect printer</b>; if the printer cannot be
-          claimed, use Print with the system dialog.
-        </p>
+        <p>{rich(t("print.setup.chromeos"), { b: (text) => <b>{text}</b> })}</p>
       )}
     </>
   );
 }
 
 /** A command to paste, with a Copy button. */
-function Command({ text, label }: { text: string; label: string }): ReactNode {
+function Command({ text, copyLabel }: { text: string; copyLabel: string }): ReactNode {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="usb-setup-command">
@@ -336,7 +336,7 @@ function Command({ text, label }: { text: string; label: string }): ReactNode {
       </pre>
       <button
         type="button"
-        aria-label={`Copy the ${label}`}
+        aria-label={copyLabel}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);
@@ -347,7 +347,7 @@ function Command({ text, label }: { text: string; label: string }): ReactNode {
           }
         }}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied ? t("print.setup.copied") : t("print.setup.copy")}
       </button>
     </div>
   );

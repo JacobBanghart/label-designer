@@ -17,6 +17,7 @@ import { RECEIPT_ROLLS } from "../../core/label.ts";
 import type { MonoRaster } from "../../core/raster.ts";
 import { DEFAULT_TSPL_SETTINGS, encodeTspl, type TsplSettings } from "../../core/tspl.ts";
 import { DEFAULT_ZPL_SETTINGS, encodeZpl, type ZplSettings } from "../../core/zpl.ts";
+import { t } from "../../i18n/index.ts";
 
 export type PrinterLanguage = "tspl" | "zpl" | "escpos";
 
@@ -95,11 +96,11 @@ export function suggestLanguage(
 
 /** Why the suggestion is what it is, in words for the settings panel. */
 export function suggestionReason(device: DeviceIdentity | null, receiptStock: boolean): string {
-  if (device?.vendorId === ZEBRA) return "Zebra printers speak ZPL.";
+  if (device?.vendorId === ZEBRA) return t("print.suggest.zebra");
   if (device?.vendorId !== undefined && RECEIPT_VENDORS.has(device.vendorId)) {
-    return "This maker's printers are receipt printers.";
+    return t("print.suggest.receiptMaker");
   }
-  return receiptStock ? "This label is receipt paper." : "Most label printers speak TSPL.";
+  return receiptStock ? t("print.suggest.receiptPaper") : t("print.suggest.tspl");
 }
 
 /** The language a printer is used in: the user's pick, or the suggestion. */

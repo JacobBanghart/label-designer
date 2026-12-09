@@ -6,10 +6,15 @@
  * the route that does work.
  */
 
-export const NO_WEBUSB_NOTICE =
-  "Direct USB printing needs Chrome or Edge on a computer; use Print instead.";
+import { t } from "../i18n/index.ts";
 
-export const PHONE_USB_NOTICE = "Direct USB printing needs a computer; use Print or export a PDF.";
+export function noWebUsbNotice(): string {
+  return t("print.usbNotice.noWebUsb");
+}
+
+export function phoneUsbNotice(): string {
+  return t("print.usbNotice.phone");
+}
 
 /**
  * A phone: a finger for a pointer on a small screen.
@@ -24,8 +29,8 @@ export const PHONE_QUERY = "(pointer: coarse) and (max-width: 720px)";
  * apply: WebUSB exists and this is not a phone.
  */
 export function directUsbNotice(nav: object | undefined, phone = false): string | null {
-  if (phone) return PHONE_USB_NOTICE;
-  return nav && "usb" in nav && (nav as { usb?: unknown }).usb ? null : NO_WEBUSB_NOTICE;
+  if (phone) return phoneUsbNotice();
+  return nav && "usb" in nav && (nav as { usb?: unknown }).usb ? null : noWebUsbNotice();
 }
 
 /** Whether this browser is on a phone, by PHONE_QUERY. False outside a browser. */

@@ -6,6 +6,8 @@
  * bins or products -- and well short of anything that would hang the tab.
  */
 
+import { t } from "../../i18n/index.ts";
+
 export class SpreadsheetError extends Error {}
 
 export const LIMITS = {
@@ -41,21 +43,17 @@ export function sheetCollector(): SheetCollector {
     set(row, column, text) {
       if (row < 0 || column < 0) return;
       if (column >= LIMITS.columns) {
-        throw new SpreadsheetError(
-          `A sheet uses more than ${LIMITS.columns} columns. Delete the unused ones and try again.`,
-        );
+        throw new SpreadsheetError(t("data.import.tooManyColumns", { max: LIMITS.columns }));
       }
       let cellsOfRow = byRow.get(row);
       if (!cellsOfRow) {
         if (byRow.size >= LIMITS.rows) {
-          throw new SpreadsheetError(
-            `A sheet has more than ${LIMITS.rows.toLocaleString("en-US")} rows. Split it into smaller files.`,
-          );
+          throw new SpreadsheetError(t("data.import.tooManyRows", { max: LIMITS.rows }));
         }
         cellsOfRow = [];
         byRow.set(row, cellsOfRow);
       }
-      if (++cells > LIMITS.cells) throw new SpreadsheetError("A sheet has too many cells.");
+      if (++cells > LIMITS.cells) throw new SpreadsheetError(t("data.import.tooManyCells"));
       cellsOfRow[column] = text;
     },
     rows() {

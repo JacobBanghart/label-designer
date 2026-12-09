@@ -3,6 +3,7 @@
  * popover, the print confirmation, and the Printer tab.
  */
 
+import { useT } from "../i18n/react.ts";
 import { printChecklist, type PrintChecklistInput } from "./printChecklist.ts";
 
 interface Props extends PrintChecklistInput {
@@ -11,6 +12,7 @@ interface Props extends PrintChecklistInput {
 }
 
 export function PrintChecklist({ onExportPdf, ...props }: Props) {
+  const t = useT();
   const list = printChecklist(props);
   return (
     <div className="print-checklist">
@@ -27,7 +29,7 @@ export function PrintChecklist({ onExportPdf, ...props }: Props) {
       {list.alternative && <p className="hint">{list.alternative}</p>}
       {list.exportPdf && onExportPdf && (
         <button type="button" className="print-checklist-export" onClick={onExportPdf}>
-          Export PDF
+          {t("print.checklist.exportPdf")}
         </button>
       )}
     </div>

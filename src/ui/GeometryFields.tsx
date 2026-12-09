@@ -17,6 +17,7 @@ import type { EditorAction } from "../editor/store.ts";
 import { NumberInput } from "./NumberInput.tsx";
 import { proportionalSize } from "./aspectLock.ts";
 import { AlignToLabel } from "./AlignToLabel.tsx";
+import { useT } from "../i18n/react.ts";
 
 interface Props {
   element: Element;
@@ -32,6 +33,7 @@ interface Props {
 
 export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Props) {
   const update = (patch: Partial<Element>) => dispatch({ type: "update", id: element.id, patch });
+  const t = useT();
 
   const show = (px: number) => Number(pxToUnit(px, unit, dpi).toFixed(unitPrecision(unit)));
   const step = unitStep(unit);
@@ -50,17 +52,17 @@ export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Pro
   return (
     <>
       <div className="field-row">
-        {field(`X (${unit})`, element.x, (x) => {
+        {field(t("inspector.geometry.x", { unit }), element.x, (x) => {
           update({ x });
           return {};
         })}
-        {field(`Y (${unit})`, element.y, (y) => {
+        {field(t("inspector.geometry.y", { unit }), element.y, (y) => {
           update({ y });
           return {};
         })}
       </div>
       <div className="field-row">
-        {field(`Width (${unit})`, element.widthPx, (widthPx) => {
+        {field(t("inspector.geometry.width", { unit }), element.widthPx, (widthPx) => {
           // A zero-size box is unselectable and invisible; keep at least a dot.
           update(
             aspectLock?.locked
@@ -74,18 +76,18 @@ export function GeometryFields({ element, unit, dpi, dispatch, aspectLock }: Pro
             type="button"
             className={aspectLock.locked ? "aspect-lock active" : "aspect-lock"}
             aria-pressed={aspectLock.locked}
-            aria-label="Lock aspect ratio"
+            aria-label={t("inspector.geometry.lockAspect")}
             title={
               aspectLock.locked
-                ? "Width and height keep their proportions. Hold Shift while dragging a handle to stretch."
-                : "Width and height change independently."
+                ? t("inspector.geometry.lockedTitle")
+                : t("inspector.geometry.unlockedTitle")
             }
             onClick={() => aspectLock.onChange(!aspectLock.locked)}
           >
             <LockIcon locked={aspectLock.locked} />
           </button>
         )}
-        {field(`Height (${unit})`, element.heightPx, (heightPx) => {
+        {field(t("inspector.geometry.height", { unit }), element.heightPx, (heightPx) => {
           update(
             aspectLock?.locked
               ? proportionalSize(element, { heightPx })

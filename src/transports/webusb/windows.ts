@@ -10,6 +10,8 @@
  * stops the printer working with every other program.
  */
 
+import { t } from "../../i18n/index.ts";
+
 /** The parts of `navigator` that say which OS this is. */
 export interface PlatformHints {
   userAgent?: string;
@@ -38,6 +40,6 @@ export function isAccessDenied(err: unknown): boolean {
   return name === "SecurityError" || /access denied/i.test(message);
 }
 
-export const WINDOWS_USB_BLOCKED =
-  "Windows' printer driver is holding this printer, so the browser cannot open it over USB. " +
-  "Print with the system dialog instead.";
+export function windowsUsbBlocked(): string {
+  return t("print.transport.windowsBlocked");
+}

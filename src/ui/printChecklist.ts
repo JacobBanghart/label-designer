@@ -13,6 +13,7 @@
  */
 
 import { stockDimensions } from "../core/label.ts";
+import { t } from "../i18n/index.ts";
 
 /**
  * "usb": straight to a printer with no dialog (USB or a serial port).
@@ -82,15 +83,23 @@ export interface PrintChecklist {
  * Size menu names it (50 × 30 mm, not 1.97 × 1.18 in).
  */
 export function paperSize(widthIn: number, heightIn: number): string {
-  const { unit, width, height } = stockDimensions(widthIn, heightIn);
-  const exact = `${width} × ${height} ${unit}`;
-  if (widthIn <= heightIn) return exact;
-  return `${exact} (or ${height} × ${width} ${unit}, Landscape)`;
+  const dims = stockDimensions(widthIn, heightIn);
+  const params = { width: Number(dims.width), height: Number(dims.height), unit: dims.unit };
+  return widthIn <= heightIn
+    ? t("print.checklist.paper", params)
+    : t("print.checklist.paperLandscape", params);
 }
 
 /** "203 DPI — match your printer", or nothing when the DPI is not known. */
 function resolutionStep(dpi: number | undefined): ChecklistStep[] {
-  return dpi ? [{ setting: "Resolution", value: `${dpi} DPI — match your printer` }] : [];
+  return dpi
+    ? [
+        {
+          setting: t("print.checklist.resolution"),
+          value: t("print.checklist.resolutionValue", { dpi: String(dpi) }),
+        },
+      ]
+    : [];
 }
 
 /** The pointer to another route, when one would serve better. */
@@ -98,26 +107,26 @@ function alternative(input: PrintChecklistInput): string | null {
   // Windows' driver holds USB printers, so "connect over USB" would not work.
   if (input.windows) return null;
   if (!input.webUsb) {
-    return input.touch
-      ? "On a phone or tablet: export a PDF, then print it from your printer's app at 100%."
-      : "To skip this dialog, open this page in Chrome or Edge and connect the printer over USB.";
+    return input.touch ? t("print.checklist.altPhone") : t("print.checklist.altBrowser");
   }
   if (input.usbPaired) return null;
   return input.inPrinterTab
-    ? "Print often? Connect the printer above to skip the dialog."
-    : "Print often? Connect the printer in the Printer tab to skip the dialog.";
+    ? t("print.checklist.altConnectAbove")
+    : t("print.checklist.altConnectTab");
 }
 
 export function printChecklist(input: PrintChecklistInput): PrintChecklist {
   if (input.route === "usb") {
-    const printer = input.printerName?.trim() || "the USB printer";
+    const printer = input.printerName?.trim();
     return {
-      intro: `Print goes straight to ${printer}, with no dialog to set up.`,
+      intro: printer
+        ? t("print.checklist.usbIntro", { printer })
+        : t("print.checklist.usbIntroUnnamed"),
       steps: [
         ...resolutionStep(input.dpi),
-        { setting: "Upside down", value: "set Direction to Flipped" },
-        { setting: "Off center", value: "adjust Offset X / Y, then Print test label" },
-        { setting: "Faint or blotchy", value: "change Darkness" },
+        { setting: t("print.checklist.upsideDown"), value: t("print.checklist.upsideDownValue") },
+        { setting: t("print.checklist.offCenter"), value: t("print.checklist.offCenterValue") },
+        { setting: t("print.checklist.faint"), value: t("print.checklist.faintValue") },
       ],
       alternative: null,
       tip: null,
@@ -126,25 +135,31 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
   }
   if (input.route === "text") {
     return {
-      intro: "Print opens the dialog with the label as ZPL text, for the text-only queue:",
+      intro: t("print.checklist.textIntro"),
       steps: [
-        { setting: "Printer", value: "your Generic / Text Only queue (e.g. Zebra RAW)" },
-        { setting: "Other settings", value: "leave them: only the text reaches the printer" },
+        { setting: t("print.checklist.printer"), value: t("print.checklist.textPrinterValue") },
+        {
+          setting: t("print.checklist.otherSettings"),
+          value: t("print.checklist.otherSettingsValue"),
+        },
         ...resolutionStep(input.dpi),
       ],
       alternative: null,
-      tip: "Any other printer prints pages of code. For an ordinary print, use the arrow beside Print.",
+      tip: t("print.checklist.textTip"),
       exportPdf: false,
     };
   }
   return {
-    intro: "Print opens the system print dialog. Set it up once like this:",
+    intro: t("print.checklist.dialogIntro"),
     steps: [
-      { setting: "Printer", value: "your label printer, not Save as PDF" },
-      { setting: "Paper size", value: paperSize(input.widthIn, input.heightIn) },
-      { setting: "Margins", value: "None" },
-      { setting: "Scale", value: "100% (Actual size), not Fit to page" },
-      { setting: "Headers and footers", value: "Off" },
+      { setting: t("print.checklist.printer"), value: t("print.checklist.printerValue") },
+      {
+        setting: t("print.checklist.paperSize"),
+        value: paperSize(input.widthIn, input.heightIn),
+      },
+      { setting: t("print.checklist.margins"), value: t("print.checklist.marginsValue") },
+      { setting: t("print.checklist.scale"), value: t("print.checklist.scaleValue") },
+      { setting: t("print.checklist.headers"), value: t("print.checklist.headersValue") },
       ...resolutionStep(input.dpi),
     ],
     alternative: alternative(input),
@@ -158,5 +173,5 @@ export function printChecklist(input: PrintChecklistInput): PrintChecklist {
  * to be set there first. Short, because it is shown before every first print.
  */
 export function windowsTip(widthIn: number, heightIn: number): string {
-  return `On Windows, set the paper size to ${paperSize(widthIn, heightIn)} in the printer's Printing preferences (its driver), and keep scale at 100%.`;
+  return t("print.checklist.windowsTip", { paper: paperSize(widthIn, heightIn) });
 }

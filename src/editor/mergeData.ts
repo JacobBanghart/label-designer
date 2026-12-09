@@ -8,6 +8,7 @@
  * dataset.
  */
 
+import { t } from "../i18n/index.ts";
 import {
   isBarcodeElement,
   isTextElement,
@@ -53,7 +54,7 @@ export async function readCsvFile(file: Blob): Promise<CsvReadResult> {
   try {
     text = await file.text();
   } catch {
-    return { ok: false, error: "Could not read that file" };
+    return { ok: false, error: t("data.import.unreadable") };
   }
   const result = parseCsv(text);
   if (!result.ok) return { ok: false, error: result.error };
@@ -91,18 +92,18 @@ export async function readDataFile(
   if (!isSpreadsheetFile(file) || isCsvFile(file)) return readCsvFile(file);
   const { readSpreadsheet, LIMITS } = await import("./spreadsheet/index.ts");
   if (file.size > LIMITS.fileBytes) {
-    return { ok: false, error: `The file is larger than ${LIMITS.fileBytes / 1024 / 1024} MB.` };
+    return { ok: false, error: t("data.import.tooLarge", { mb: LIMITS.fileBytes / 1024 / 1024 }) };
   }
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
-    return { ok: false, error: "Could not read that file" };
+    return { ok: false, error: t("data.import.unreadable") };
   }
   const result = await readSpreadsheet(bytes, { locale: options.locale });
   if (!result.ok) return result;
   const sheets = result.sheets.filter((sheet) => sheet.rows.length > 0);
-  if (sheets.length === 0) return { ok: false, error: "The spreadsheet is empty" };
+  if (sheets.length === 0) return { ok: false, error: t("data.import.emptySpreadsheet") };
   let index = 0;
   if (sheets.length > 1 && options.pickSheet) {
     const picked = await options.pickSheet(sheets, file.name);
@@ -113,7 +114,10 @@ export async function readDataFile(
   if (!parsed.ok) {
     return {
       ok: false,
-      error: sheets.length > 1 ? `${sheets[index]!.name}: ${parsed.error}` : parsed.error,
+      error:
+        sheets.length > 1
+          ? t("data.import.sheetError", { sheet: sheets[index]!.name, error: parsed.error })
+          : parsed.error,
     };
   }
   return { ok: true, dataset: { names: parsed.parsed.headers, records: parsed.parsed.rows } };
@@ -121,12 +125,12 @@ export async function readDataFile(
 
 /** What a data import did, in a sentence. */
 export function describeImport(fileName: string, dataset: Dataset): string {
-  const rows = dataset.records.length;
-  const columns = dataset.names.length;
-  return (
-    `Imported ${fileName}: ${rows} ${rows === 1 ? "record" : "records"}, ` +
-    `${columns} ${columns === 1 ? "column" : "columns"} (${dataset.names.join(", ")}).`
-  );
+  return t("data.import.done", {
+    file: fileName,
+    rows: dataset.records.length,
+    columns: dataset.names.length,
+    names: dataset.names.join(", "),
+  });
 }
 
 /** A copy of `dataset` without the record at `index`. */
@@ -150,10 +154,13 @@ export function insertRecord(dataset: Dataset, index: number, record: MergeRecor
  * rows before, it loaded them.
  */
 export function replacedMessage(previous: Dataset, next: Dataset, fileName: string): string {
-  const rows = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
   return previous.records.length === 0
-    ? `Loaded ${rows(next.records.length)} from ${fileName}.`
-    : `Replaced ${rows(previous.records.length)} with ${rows(next.records.length)} from ${fileName}.`;
+    ? t("data.import.loaded", { rows: next.records.length, file: fileName })
+    : t("data.import.replaced", {
+        before: previous.records.length,
+        rows: next.records.length,
+        file: fileName,
+      });
 }
 
 /**

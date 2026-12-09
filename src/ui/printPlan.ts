@@ -10,6 +10,7 @@
  */
 
 import type { LabelProblem } from "../editor/labelProblems.ts";
+import { t } from "../i18n/index.ts";
 import { hasProblems, runGoLabel, skippedNote, type RunProblems } from "../editor/runProblems.ts";
 import { needsPrintConfirm, printConfirm, printTotal, type PrintRun } from "./printMessages.ts";
 
@@ -45,10 +46,10 @@ export function printPlan({ run, label, copies }: PrintPlanInput): PrintPlan {
     return {
       ask: true,
       title: !run
-        ? "This label can’t print"
+        ? t("print.plan.labelCantPrint")
         : run.total === 1
-          ? "This record can’t print"
-          : "Nothing to print",
+          ? t("print.plan.recordCantPrint")
+          : t("print.plan.nothing"),
       go: null,
       rows: [],
       note: null,
@@ -59,12 +60,24 @@ export function printPlan({ run, label, copies }: PrintPlanInput): PrintPlan {
   const total = printTotal(effective);
   const skipping = run !== null && run.blockedRows.length > 0;
   const soft = label.length > 0 || (run?.soft.length ?? 0) > 0;
-  const base = total > 1 ? `Print ${total}` : "Print";
+  const go =
+    total > 1
+      ? soft
+        ? t("print.plan.goCountAnyway", { count: total })
+        : t("print.confirm.go", { count: total })
+      : soft
+        ? t("print.plan.goAnyway")
+        : t("print.button");
   return {
     ask: problems || needsPrintConfirm(effective),
-    title: total > 1 ? `Print ${total} labels?` : run ? "Print this record?" : "Print this label?",
+    title:
+      total > 1
+        ? t("print.confirm.title", { count: total })
+        : run
+          ? t("print.plan.thisRecord")
+          : t("print.plan.thisLabel"),
     detail: total > 1 && !skipping ? printConfirm(effective).detail : undefined,
-    go: skipping ? runGoLabel(run, "Print") : soft ? `${base} anyway` : base,
+    go: skipping ? runGoLabel(run, "Print") : go,
     rows,
     note: run ? skippedNote(run) : null,
     run: effective,

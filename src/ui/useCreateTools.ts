@@ -15,6 +15,7 @@ import type { LabelDocument } from "../core/document.ts";
 import { createTextElement } from "../editor/operations.ts";
 import { placeNew } from "../editor/placement.ts";
 import type { EditorAction } from "../editor/store.ts";
+import { t } from "../i18n/index.ts";
 import type { Tool } from "./LabelCanvas.tsx";
 import { ownsEnter } from "./useCanvasKeyboard.ts";
 
@@ -28,7 +29,7 @@ interface Options {
 
 export function useCreateTools({ doc, dispatch, tool, setTool, startEditing }: Options) {
   const addText = useCallback(() => {
-    const element = placeNew(doc, createTextElement(doc));
+    const element = placeNew(doc, createTextElement(doc, t("canvas.newText")));
     dispatch({ type: "addElement", element });
     startEditing(element.id);
   }, [doc, dispatch, startEditing]);
