@@ -56,10 +56,10 @@ for name in "$HOSTED" "$PLAIN"; do
   expect "$name" "$asset" 200 "^cache-control: public, max-age=31536000, immutable" "$CSP"
 done
 
-expect "$HOSTED" /hosting.json 200 "^content-type: application/json" "^cache-control: no-cache"
+expect "$HOSTED" /hosting.json 200 "^content-type: application/json" "^cache-control: no-store"
 body=$(curl -fsS "$(url "$HOSTED")/hosting.json")
 [ "$body" = '{"sponsor":"ferrix"}' ] || fail "hosting.json body: $body"
-expect "$PLAIN" /hosting.json 404 "^cache-control: no-cache"
+expect "$PLAIN" /hosting.json 404 "^cache-control: no-store"
 
 if [ "$FAILED" -ne 0 ]; then
   docker logs "$HOSTED" >&2 || true
