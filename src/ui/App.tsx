@@ -7,7 +7,7 @@ import {
   isTextElement,
   type LabelDocument,
 } from "../core/document.ts";
-import { documentGeometry, formatDimensions, stockUse } from "../core/label.ts";
+import { documentGeometry, documentSheet, formatDimensions, stockUse } from "../core/label.ts";
 import { getTransport } from "../core/transport.ts";
 import { useEditor } from "../editor/store.ts";
 import { createBlankLike, nextId } from "../editor/operations.ts";
@@ -1041,7 +1041,9 @@ export function App() {
     {
       id: "pdf",
       label: "PDF",
-      hint: "Print-ready, exact physical size",
+      hint: documentSheet(doc)
+        ? "A full sheet, every label on its die-cut"
+        : "Print-ready, exact physical size",
       run: async () => {
         if (!preflight.check(resolvedDoc, "Not exported")) return;
         showStatus("info", "Exporting PDF...", { sticky: true });

@@ -17,6 +17,8 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
+import type { MonoRaster } from "../core/raster.ts";
+import { documentStock, documentSheet, type LabelSize, type SheetLayout } from "../core/label.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { getTransport, printAll } from "../core/transport.ts";
 import { labelProblems, type LabelFix, type LabelProblem } from "../editor/labelProblems.ts";
@@ -25,6 +27,9 @@ import type { EditorAction } from "../editor/store.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { getGrantedDevice } from "../transports/webusb/index.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
+import { layOutSheets, nextStart, slotsPerSheet } from "../editor/sheetLayout.ts";
+import { printAlignmentSheet, printSheets } from "../transports/pdf/sheets.ts";
+import { rememberStart, useSheetPrintDialog } from "./SheetPrintDialog.tsx";
 import { LabelProblemsList } from "./LabelProblemsList.tsx";
 import { Modal } from "./Modal.tsx";
 import { PrintChecklist } from "./PrintChecklist.tsx";
@@ -113,6 +118,26 @@ export function usePrintFlow(options: Options): {
 
   const merging = dataset.records.length > 0 && boundNames(doc).length > 0;
 
+  const sheetDialog = useSheetPrintDialog(
+    useCallback(
+      (stock: LabelSize & { sheet: SheetLayout }) => {
+        void printAlignmentSheet({
+          layout: stock.sheet,
+          name: stock.label,
+          widthIn: stock.widthIn,
+          heightIn: stock.heightIn,
+          cornerRadiusIn: stock.cornerRadiusIn ?? 0,
+        }).then((result) => {
+          if (!result.ok)
+            options.showStatus("error", `Print failed: ${result.message ?? "unknown"}`);
+        });
+      },
+      [options.showStatus],
+    ),
+  );
+  const askSheet = useRef(sheetDialog.ask);
+  askSheet.current = sheetDialog.ask;
+
   /** The plan for a print of `only`, from the document as it is right now. */
   const planFor = useCallback(
     (only: Only): Checked => {
@@ -141,9 +166,11 @@ export function usePrintFlow(options: Options): {
   const print = useCallback(async (request: PrintRequest = {}) => {
     const { only } = request;
     const { reminder, showStatus } = latest.current;
+    // Sheet stock is for an office printer: always the print dialog.
+    const sheet = documentSheet(latest.current.doc);
     // Prefer the direct connection when there is one: it skips the dialog, the
     // OS driver, and every layer that has caused a printing bug here.
-    const target: PrintTarget = request.via === "dialog" ? "dialog" : latest.current.route;
+    const target: PrintTarget = request.via === "dialog" || sheet ? "dialog" : latest.current.route;
     const direct = target === "usb" || target === "serial";
     const transport = getTransport(TRANSPORT_FOR[target]);
     if (!transport) {
@@ -153,8 +180,9 @@ export function usePrintFlow(options: Options): {
 
     let checked = planRef.current(only);
     // The once-a-session checklist is for the image dialog; the text queue's
-    // dialog needs only its queue picked, which its own setup says.
-    const checklist = target === "dialog" && reminder.due();
+    // dialog needs only its queue picked, which its own setup says, and the
+    // sheet dialog below carries its own print-dialog instructions.
+    const checklist = target === "dialog" && !sheet && reminder.due();
     if (checked.plan.ask || checklist) {
       if (checklist) reminder.markShown();
       setDontShow(false);
@@ -169,6 +197,17 @@ export function usePrintFlow(options: Options): {
     }
     const { plan, run } = checked;
 
+    let placement: { start: number; fill: boolean } | null = null;
+    if (sheet) {
+      const stock = documentStock(latest.current.doc) as LabelSize & { sheet: SheetLayout };
+      placement = await askSheet.current({
+        stock,
+        labels: plan.run.records * plan.run.copies,
+        canFill: plan.rows === null,
+      });
+      if (!placement) return;
+    }
+
     const now = latest.current;
     showStatus("info", renderingMessage(plan.run), { sticky: true });
     try {
@@ -176,10 +215,26 @@ export function usePrintFlow(options: Options): {
         plan.rows === null
           ? [now.resolvedDoc]
           : plan.rows.map((row) => resolveDocument(now.doc, now.dataset.records[row]!));
-      const rasters = [];
+      const rasters: MonoRaster[] = [];
       for (const each of docs) rasters.push(await rasterizeDocument(each));
 
-      const result = await printAll(transport, rasters, { copies: now.copies });
+      let result;
+      let printed = plan.run;
+      if (sheet && placement) {
+        // Copies are consecutive per label, as a printer does them. "Fill the
+        // rest of the sheet" is as many copies of the one label as fit.
+        const labels = placement.fill
+          ? Array.from({ length: slotsPerSheet(sheet) - placement.start }, () => rasters[0]!)
+          : rasters.flatMap((raster) => Array.from({ length: now.copies }, () => raster));
+        const sheets = layOutSheets(labels, sheet, placement.start).map((page) =>
+          page.map(({ item, xIn, yIn }) => ({ raster: item, xIn, yIn })),
+        );
+        result = await printSheets({ layout: sheet, sheets });
+        printed = { records: labels.length, copies: 1 };
+        if (result.ok) {
+          rememberStart(now.doc.sizeId, nextStart(labels.length, sheet, placement.start));
+        }
+      } else result = await printAll(transport, rasters, { copies: now.copies });
       const printer =
         target === "usb"
           ? (await getGrantedDevice())?.productName
@@ -196,7 +251,7 @@ export function usePrintFlow(options: Options): {
               text: target === "text",
               printerName: printer,
             },
-            plan.run,
+            printed,
           ) + (run ? skippedReport(run) : ""),
         );
       } else {
@@ -265,7 +320,15 @@ export function usePrintFlow(options: Options): {
     </Modal>
   );
 
-  return { print, dialog };
+  return {
+    print,
+    dialog: (
+      <>
+        {dialog}
+        {sheetDialog.dialog}
+      </>
+    ),
+  };
 }
 
 function PrintCheckBody({

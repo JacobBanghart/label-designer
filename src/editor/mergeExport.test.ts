@@ -13,6 +13,7 @@ import {
   createBarcodeElement,
   createDocument,
   createTextElement,
+  setLabelSize,
 } from "./operations.ts";
 import {
   defaultNameColumn,
@@ -108,6 +109,25 @@ describe("renderMergeRun", () => {
       expect(page.getWidth()).toBeCloseTo(inToPt(2), 1);
       expect(page.getHeight()).toBeCloseTo(inToPt(1), 1);
     }
+  });
+
+  it("lays a run on sheet stock out across sheets, not one label per page", async () => {
+    const doc = setLabelSize(badgeDoc(), "avery-5167");
+    const many: Dataset = {
+      ...people,
+      records: Array.from({ length: 85 }, (_, i) => ({
+        name: `Guest ${i + 1}`,
+        company: "",
+        badge: `B-${i + 1}`,
+      })),
+    };
+    const result = await renderMergeRun(doc, many, { format: "pdf", ...fast });
+    if (!result.ok) throw new Error("expected success");
+    const pdf = await PDFDocument.load(result.bytes);
+    // 80 per sheet: two Letter pages.
+    expect(pdf.getPageCount()).toBe(2);
+    expect(pdf.getPage(0).getWidth()).toBeCloseTo(inToPt(8.5), 2);
+    expect(pdf.getPage(0).getHeight()).toBeCloseTo(inToPt(11), 2);
   });
 
   it("exports a zip of 1-bit PNGs at native resolution, named from a column", async () => {

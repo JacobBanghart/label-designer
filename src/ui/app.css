@@ -4164,3 +4164,106 @@ dialog.modal[data-scroll~="down"]::after {
 .stock-library .hint {
   margin: 0;
 }
+
+/* ---- Sheet printing (Avery and similar sheets) ---- */
+
+.sheet-print {
+  max-width: min(94vw, 560px);
+}
+
+.sheet-print-body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 8px;
+}
+
+.sheet-map {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(42vw, 200px);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  box-shadow: 0 1px 4px rgba(20, 22, 26, 0.12);
+}
+
+.sheet-slot {
+  position: absolute;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.sheet-slot.used {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--bg),
+    var(--bg) 2px,
+    var(--border) 2px,
+    var(--border) 3px
+  );
+}
+
+.sheet-slot.filled {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+}
+
+.sheet-slot.start {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  z-index: 1;
+}
+
+.sheet-slot:focus-visible {
+  outline: 2px solid var(--text);
+  z-index: 2;
+}
+
+.sheet-print-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sheet-print-side .hint {
+  margin: 0;
+}
+
+.sheet-print-summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sheet-print-setup {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.sheet-print-setup p {
+  margin: 0 0 4px;
+}
+
+.sheet-print .confirm-dialog-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .sheet-print-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sheet-map {
+    width: min(60vw, 200px);
+    align-self: center;
+  }
+}

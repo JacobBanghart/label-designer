@@ -19,7 +19,7 @@ import type {
 } from "../../core/transport.ts";
 
 import { encodeMonoRasterAsPng } from "../../core/png.ts";
-import { printInFrame } from "../printFrame.ts";
+import { imagesDecoded, printInFrame } from "../printFrame.ts";
 
 /**
  * Build a print-ready PDF from a MonoRaster.
@@ -209,15 +209,9 @@ async function printRasterViaHtml(
 
   return printInFrame(html, {
     isReady: (doc) => doc.querySelector(".page") !== null,
-    // Wait for the image itself, not just the document: printing before it
-    // decodes yields a blank page.
-    beforePrint: (doc) => {
-      const image = doc.querySelector("img");
-      if (!image || image.complete) return Promise.resolve();
-      return new Promise((resolve) =>
-        image.addEventListener("load", () => resolve(), { once: true }),
-      );
-    },
+    // Wait for the images themselves, not just the document: printing before
+    // they decode yields blank pages.
+    beforePrint: imagesDecoded,
   });
 }
 

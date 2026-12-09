@@ -87,3 +87,14 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
     );
   });
 }
+
+/**
+ * Resolves once every image in the document has decoded (or failed to), for
+ * FrameOptions.beforePrint: printing before they decode yields blank pages.
+ */
+export function imagesDecoded(doc: Document): Promise<void> {
+  const images = Array.from(doc.images);
+  return Promise.all(images.map((image) => image.decode().catch(() => undefined))).then(
+    () => undefined,
+  );
+}

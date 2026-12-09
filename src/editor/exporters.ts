@@ -13,7 +13,10 @@ import type { LabelDocument } from "../core/document.ts";
 import { encodeMonoRasterAsPng } from "../core/png.ts";
 import { encodeZpl, type ZplSettings } from "../core/zpl.ts";
 import { rasterizeDocument, type RasterizeOptions } from "../raster/index.ts";
+import { documentSheet } from "../core/label.ts";
 import { buildPdf } from "../transports/pdf/index.ts";
+import { buildSheetPdf } from "../transports/pdf/sheets.ts";
+import { layOutSheets, slotsPerSheet } from "./sheetLayout.ts";
 
 /** Filesystem-safe stem derived from the label's name. */
 export function fileStem(doc: LabelDocument): string {
@@ -41,10 +44,21 @@ export function download(bytes: Uint8Array | string, filename: string, type: str
  * A print-ready PDF, page sized to the label's exact physical dimensions.
  *
  * The same bytes the print button sends, so what you archive is what you
- * printed.
+ * printed. For sheet stock, a full sheet with the label in every position.
  */
 export async function exportPdf(doc: LabelDocument): Promise<void> {
   const raster = await rasterizeDocument(doc);
+  const sheet = documentSheet(doc);
+  if (sheet) {
+    // Sheet stock: a whole sheet of the label, each copy on its die-cut.
+    const sheets = layOutSheets(
+      Array.from({ length: slotsPerSheet(sheet) }, () => raster),
+      sheet,
+    ).map((page) => page.map(({ item, xIn, yIn }) => ({ raster: item, xIn, yIn })));
+    const bytes = await buildSheetPdf({ layout: sheet, sheets });
+    download(bytes, `${fileStem(doc)}-sheet.pdf`, "application/pdf");
+    return;
+  }
   const bytes = await buildPdf(raster, { copies: 1 });
   download(bytes, `${fileStem(doc)}.pdf`, "application/pdf");
 }

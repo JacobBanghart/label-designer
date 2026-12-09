@@ -1,6 +1,7 @@
 /**
- * Exporting a whole merge run: every record as a page of one PDF, or as one PNG
- * each inside a zip.
+ * Exporting a whole merge run: every record as a page of one PDF (on sheet
+ * stock, laid out across sheets instead), one PNG each inside a zip, or one
+ * .zpl file.
  *
  * The run is the same one Print sends: the same records in the same order,
  * resolved with resolveDocument and refused up front by validateDataset when
@@ -25,7 +26,11 @@ import { encodeMonoRasterAsPng } from "../core/png.ts";
 import { buildZip, type ZipEntry } from "../core/zip.ts";
 import { DEFAULT_ZPL_SETTINGS, encodeZpl, type ZplSettings } from "../core/zpl.ts";
 import { rasterizeDocument, type RasterizeOptions } from "../raster/index.ts";
+import { documentSheet } from "../core/label.ts";
+import type { MonoRaster } from "../core/raster.ts";
 import { createPdfPages } from "../transports/pdf/index.ts";
+import { buildSheetPdf } from "../transports/pdf/sheets.ts";
+import { layOutSheets } from "./sheetLayout.ts";
 import { fileStem, ZPL_MIME } from "./exporters.ts";
 
 /** One PDF, a zip of PNGs, or one .zpl file holding every label in turn. */
@@ -153,7 +158,10 @@ export async function renderMergeRun(
   const report = options.onProgress ?? (() => {});
   const stem = fileStem(doc);
 
-  const pdf = options.format === "pdf" ? await createPdfPages() : null;
+  // Sheet stock: the run laid out on sheets, from the first position.
+  const sheet = options.format === "pdf" ? documentSheet(doc) : null;
+  const sheetLabels: MonoRaster[] = [];
+  const pdf = options.format === "pdf" && !sheet ? await createPdfPages() : null;
   const allNames =
     options.format === "png-zip"
       ? recordFileNames(dataset.records, options.nameColumn ?? null, stem)
@@ -171,7 +179,8 @@ export async function renderMergeRun(
     signal?.throwIfAborted();
 
     const raster = await rasterizeDocument(resolveDocument(doc, record), options.rasterize);
-    if (pdf) await pdf.addPage(raster);
+    if (sheet) sheetLabels.push(raster);
+    else if (pdf) await pdf.addPage(raster);
     else if (options.format === "zpl") zplLabels.push(encodeZpl(raster, zplSettings));
     else entries.push({ name: names[i]!, data: await encodeMonoRasterAsPng(raster) });
   }
@@ -181,6 +190,18 @@ export async function renderMergeRun(
   signal?.throwIfAborted();
 
   const filename = `${stem}-${total}-labels`;
+  if (sheet) {
+    const sheets = layOutSheets(sheetLabels, sheet).map((page) =>
+      page.map(({ item, xIn, yIn }) => ({ raster: item, xIn, yIn })),
+    );
+    return {
+      ok: true,
+      bytes: await buildSheetPdf({ layout: sheet, sheets }),
+      filename: `${filename}.pdf`,
+      mimeType: "application/pdf",
+      count: total,
+    };
+  }
   if (pdf) {
     return {
       ok: true,
