@@ -18,8 +18,14 @@
  *
  * Pages are fetched network-first, so anyone online always opens the newest
  * version; the cached copy is the fallback for offline or a network that has
- * not answered in NAVIGATION_TIMEOUT_MS. Everything else is fingerprinted
+ * not answered in NAVIGATION_TIMEOUT_MS. There are two pages, the editor ("/",
+ * which also answers every unknown path, like the hosts' SPA fallback) and
+ * /why; each is kept under its own path. Everything else is fingerprinted
  * (assets/index-<hash>.js), so a cached copy is never stale: cache first.
+ *
+ * /hosting.json (src/site/hosting.ts) is the one file left entirely to the
+ * network: it says who hosts this copy, and a cached answer would outlive a
+ * change of host.
  */
 
 const BUILD_ID = "__BUILD_ID__";
@@ -74,6 +80,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/hosting.json") return;
 
   if (request.mode === "navigate") {
     event.respondWith(navigate(request));
@@ -82,12 +89,23 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(cacheFirst(request));
 });
 
+/**
+ * The precached page a navigation is for: "/why", "/why/" and "/why.html" are
+ * the /why page; anything else is the editor, "/".
+ */
+function pageFor(url) {
+  const path = url.pathname.replace(/\.html$/, "").replace(/\/+$/, "");
+  return path !== "" && path !== "/index" && PRECACHE.includes(path) ? path : "/";
+}
+
 /** The newest page from the network, or this build's copy when that fails or stalls. */
 async function navigate(request) {
   const cache = await caches.open(CACHE);
+  const page = pageFor(new URL(request.url));
   const fromNetwork = fetch(request).then((response) => {
-    // Kept for offline only when it is the app's page, not an error.
-    if (response.ok) void cache.put("/", response.clone());
+    // Kept for offline only when it is the page itself: not an error, and not
+    // a redirect, which a later navigation could not be answered with.
+    if (response.ok && !response.redirected) void cache.put(page, response.clone());
     return response;
   });
   const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null));
@@ -97,7 +115,7 @@ async function navigate(request) {
   } catch {
     // Offline: fall through to the copy.
   }
-  const cached = await caches.match("/", { ignoreVary: true });
+  const cached = await caches.match(page, { ignoreVary: true });
   return cached ?? fromNetwork;
 }
 

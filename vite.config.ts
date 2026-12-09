@@ -27,6 +27,11 @@ function listFiles(dir: string): string[] {
  * Writes dist/sw.js from src/serviceWorker/sw.js once the build is on disk,
  * with this build's id and the list of files to keep for offline use: every
  * file of the build except the host's headers file and the worker itself.
+ *
+ * Pages are listed by the path they are visited at, not their file name:
+ * index.html is "/" and why.html is "/why". Cloudflare serves why.html only at
+ * /why (it redirects /why.html there), and a redirected copy cannot answer a
+ * navigation.
  */
 function serviceWorkerPlugin(): Plugin {
   let outDir = "dist";
@@ -39,7 +44,7 @@ function serviceWorkerPlugin(): Plugin {
     closeBundle() {
       const precache = listFiles(outDir)
         .filter((file) => file !== "_headers" && file !== "sw.js" && !file.endsWith(".txt"))
-        .map((file) => (file === "index.html" ? "/" : `/${file}`))
+        .map((file) => (file === "index.html" ? "/" : `/${file.replace(/^([^/]+)\.html$/, "$1")}`))
         .sort();
       const template = readFileSync("src/serviceWorker/sw.js", "utf8");
       const worker = template
@@ -53,6 +58,10 @@ function serviceWorkerPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), serviceWorkerPlugin()],
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  build: {
+    // Two pages: the editor, and the /why pitch page (plain HTML, a little JS).
+    rolldownOptions: { input: { main: "index.html", why: "why.html" } },
+  },
   test: {
     environment: "node",
     // Agent worktrees live under .claude/ and contain partial checkouts, whose

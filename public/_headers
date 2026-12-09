@@ -22,6 +22,16 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+/why
+  Cache-Control: no-cache
+/why.html
+  Cache-Control: no-cache
+
+# Present only where a sponsor hosts the app (src/site/hosting.ts); here it is
+# absent and the SPA fallback answers with index.html, which the app reads as
+# "no sponsor". Never cached, in case that changes.
+/hosting.json
+  Cache-Control: no-store
 
 # The service worker: always revalidated, so a deploy reaches open tabs on
 # their next update check (browsers cap a worker's HTTP caching at 24 hours
