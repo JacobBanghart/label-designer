@@ -1,73 +1,5 @@
-/*
- * The UI font is Inter, the same file the app already ships for label text
- * (src/core/fonts.ts), under its own family name so the label renderer's
- * loading of "Inter" is untouched. Latin only: other scripts fall back to
- * the system font.
- */
-@font-face {
-  font-family: "UI Inter";
-  src: url("../assets/fonts/inter-latin-wght.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-/*
- * "Ink": the interface is ink and grey, and the brand vermilion appears once,
- * on Print (button.primary). Selection, active tools, links and focus are ink.
- * Every pair here was measured: text 4.5:1 or better, control edges 3:1.
- */
-:root {
-  --bg: #f3f4f6;
-  --panel: #ffffff;
-  /* Decorative dividers only; it is 1.3:1 on white. */
-  --border: #e1e4e8;
-  /* Edges of inputs and buttons: 3.2:1 on white. */
-  --control-border: #8a909a;
-  --text: #17191e;
-  /* 5.4:1 or better on every panel and highlight background used here. */
-  --muted: #5d6470;
-  /* The icon's vermilion (#e8461e) is 3.9:1 on white, too light for a white
-     label, so Print uses a deeper shade (4.8:1) that stays clearly more orange
-     than --danger. */
-  --brand: #e8461e;
-  --print: #d4380d;
-  --print-hover: #b5300b;
-  --accent: #17191e;
-  --accent-strong: #000000;
-  --accent-soft: #eceef1;
-  --accent-faint: #f6f7f8;
-  --hover-bg: #f1f2f4;
-  --danger: #b42318;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-/* Present for screen readers and document outline, not drawn. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font:
-    13.5px/1.45 "UI Inter",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-}
+/* Font, colour tokens and base styles: shared with the landing pages. */
+@import "./base.css";
 
 .app {
   display: flex;
@@ -1585,12 +1517,6 @@ input.number-input {
  * Keyboard, accessibility and help lane: canvas focus, menus, dialogs,
  * shortcuts list, empty-label onboarding, and legible small text.
  * ========================================================================== */
-
-/* Keyboard focus is always visible; a mouse click does not draw a ring. */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 .stage-canvas:focus {
   outline: none;

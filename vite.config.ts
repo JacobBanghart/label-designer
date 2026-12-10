@@ -146,6 +146,13 @@ function seoPlugin(): Plugin {
     },
     generateBundle() {
       if (source === "") throw new Error("index.html was not built before the translations");
+      // Asset URLs in the page's own tags (the font preload) are still Vite's
+      // placeholders at this point; its HTML plugin fills them in only for
+      // the pages it emits itself.
+      source = source.replace(
+        /__VITE_ASSET__([\w$]+)__(?:\$_(.*?)__)?/g,
+        (_, id: string, postfix?: string) => `/${this.getFileName(id)}${postfix ?? ""}`,
+      );
       for (const locale of LOCALES) {
         if (locale === "en") continue;
         this.emitFile({

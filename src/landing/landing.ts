@@ -6,7 +6,7 @@
  * whole app, this page included, for offline use.
  */
 
-import "../ui/app.css";
+import "../ui/base.css";
 import "./landing.css";
 
 import { type HostingSponsor, loadHosting, readStoredHosting } from "../site/hosting.ts";

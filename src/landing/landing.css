@@ -1,7 +1,8 @@
 /*
- * The landing page (index.html, at /). Shares the editor's colour tokens, UI font and base styles
- * (app.css is imported first), so only page layout lives here. Like the
- * editor, the only vermilion is the button that opens it.
+ * The landing page (index.html, at /). Shares the editor's colour tokens, UI
+ * font and base styles (src/ui/base.css, imported first) but not the rest of
+ * the editor's CSS, so only page layout lives here. Like the editor, the only
+ * vermilion is the button that opens it.
  */
 
 body.why {
