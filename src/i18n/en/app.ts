@@ -231,6 +231,8 @@ export const app = {
     "<strong>No BS Labels</strong> designs and prints thermal labels in your browser. Free, no account, no tracking.",
   "app.intro.close": "Close introduction",
   // Link to the page saying why this app exists.
+  // Name of the app icon at the left of the toolbar, a link to the landing page.
+  "app.home": "Home page",
   "app.about.why": "Why",
   "app.about.privacy": "Privacy",
   // Link to the source code.

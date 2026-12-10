@@ -99,6 +99,19 @@ body {
   margin-left: auto;
 }
 
+/* The app icon, linking back to the landing page. */
+.toolbar .home-link {
+  display: flex;
+  flex: none;
+  border-radius: 7px;
+}
+
+.toolbar .home-link img {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
 .doc-name {
   font-weight: 600;
   font-size: 15px;

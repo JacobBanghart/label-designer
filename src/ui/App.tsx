@@ -144,7 +144,8 @@ import { PrinterResolution } from "./PrinterResolution.tsx";
 import { SidebarResizer, useSidebarWidth } from "./SidebarResizer.tsx";
 import { NARROW_QUERY, useMediaQuery } from "./useMediaQuery.ts";
 import type { MessageId } from "../i18n/index.ts";
-import { useT } from "../i18n/react.ts";
+import { useLocale, useT } from "../i18n/react.ts";
+import { landingPage } from "../site/links.ts";
 
 const SIDEBAR_TABS = ["design", "data", "printer", "labels"] as const;
 
@@ -184,6 +185,7 @@ const FALLBACK_SCALE = 0.4;
 
 export function App() {
   const t = useT();
+  const locale = useLocale();
   /*
    * Seed the editor from storage at initialisation rather than restoring in an
    * effect.
@@ -1127,6 +1129,11 @@ export function App() {
     <div className="app">
       <header className="toolbar">
         <h1 className="visually-hidden">No BS Labels</h1>
+        {/* Same tab: the label is already saved, and skip-to-app.js lets a
+            same-site visit stay on the landing page. */}
+        <a className="home-link" href={landingPage(locale)} title={t("app.home")}>
+          <img src="/favicon.svg" alt={t("app.home")} width={28} height={28} />
+        </a>
         <LabelSwitcher
           library={library}
           live={doc}
