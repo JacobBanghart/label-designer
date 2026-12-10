@@ -125,7 +125,7 @@ export const canvas = {
   // Keyboard shortcuts (src/ui/shortcuts.ts). In each ".keys" message, the
   // parts in `backticks` are key caps: copy them exactly, backticks included,
   // and translate only the words around them. The English must match the
-  // README's keyboard table.
+  // keyboard table in docs/keyboard.md.
   "canvas.shortcut.undoRedo.keys": "`Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`",
   "canvas.shortcut.undoRedo.action": "Undo / redo",
   "canvas.shortcut.save.keys": "`Ctrl/Cmd+S`",

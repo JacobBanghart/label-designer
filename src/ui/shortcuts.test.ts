@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import readme from "../../README.md?raw";
+import keyboardDoc from "../../docs/keyboard.md?raw";
 import { keyParts, SHORTCUTS } from "./shortcuts.ts";
 
-/** The rows of the README's "### Keyboard" table, as [keys, action]. */
-function readmeRows(): [string, string][] {
-  const section = readme.split("### Keyboard")[1]?.split(/\n#/)[0] ?? "";
+/** The rows of the table in docs/keyboard.md, as [keys, action]. */
+function docRows(): [string, string][] {
+  const section = keyboardDoc.split("# Keyboard shortcuts")[1]?.split(/\n#/)[0] ?? "";
   return section
     .split("\n")
     .filter((line) => line.startsWith("|"))
@@ -21,8 +21,8 @@ function readmeRows(): [string, string][] {
 }
 
 describe("shortcuts", () => {
-  it("matches the README keyboard table row for row", () => {
-    expect(readmeRows()).toEqual(SHORTCUTS.map((s) => [s.keys, s.action]));
+  it("matches the docs/keyboard.md table row for row", () => {
+    expect(docRows()).toEqual(SHORTCUTS.map((s) => [s.keys, s.action]));
   });
 
   it("splits backticked keys from the surrounding words", () => {

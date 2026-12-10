@@ -17,66 +17,42 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 
 ---
 
-# Label Designer
+# No BS Labels
 
-Browser-based label editor for thermal printers. Pure client-side, no backend,
-no accounts. Full plan lives in the Obsidian vault at
-`Obsidian/Projects/Label Designer.md`.
+Browser label editor for thermal printers (repo name: label-designer). Static
+client-side bundle: no backend, no accounts, no tracking. Human docs:
+README.md, CONTRIBUTING.md (setup, layout, translations, PR rules),
+docs/architecture.md. Read CONTRIBUTING.md before changing code.
 
-## Non-negotiables
+## Rules
 
-- **No ESLint, no Prettier, no standalone `tsc`.** `vp check` runs format, lint,
-  and type-check together; `vp check --fix` fixes format and lint. Adding those
-  tools separately is the specific mistake to avoid.
-- **`src/core/` changes need a stated reason.** It holds the contracts every
-  other module depends on. It was frozen outright while several agents worked
-  in parallel and could collide; that phase is over. Change it when the design
-  genuinely calls for it, and say in the commit why. Never weaken a
-  `__contract__` test to make code pass -- if a contract itself has changed,
-  rewrite it to assert the new behaviour and say so.
+- **Toolchain:** `vp check --fix`, `vp test --run`, `vp build`; all green
+  before you're done. Never add ESLint, Prettier, a Vitest config or `tsc`.
+- **Public repo:** no secrets, personal details, internal hostnames or IPs in
+  code, comments or commit messages.
+- **`src/core/` changes need a stated reason** in the commit message. Never
+  weaken a `__contract__` test; if a contract really changes, rewrite it to
+  assert the new behaviour and say so.
 - **Documents are immutable.** Undo/redo is a stack of `LabelDocument`
-  snapshots. Never mutate a document, element, or nested value in place.
-- **Everything is device pixels at the target DPI** (the document's `dpi`:
-  203 or 300). Inches exist only at the UI boundary. Never resample the
-  output -- that is what destroys 1-bit thermal output.
-- **`MonoRaster` is the canonical render artifact.** Transports consume it and
-  nothing else. No transport-specific format (PDF, PNG, ZPL) may leak upward
-  into the editor.
-- **The rasterizer does not use Konva.** Konva is the editor's interaction
-  layer; printing renders the document directly to a 2D context. See
-  `src/core/canvas.ts`.
+  snapshots; never mutate one in place.
+- **Device pixels at the document's DPI** (203 or 300) everywhere; inches and
+  mm only at the UI boundary. Never resample output.
+- **`MonoRaster` is the only render artifact** transports consume. No PDF,
+  PNG or ZPL detail leaks into the editor. The rasterizer doesn't use Konva.
+- **Every user-visible string goes through `src/i18n`**, with the key added to
+  all locale JSON files (tests enforce parity). Landing page text lives in
+  `index.html` (`data-i18n`) and `src/landing/locales/`.
+- **No third-party requests.** The CSP is `connect-src 'self'`; keep
+  `public/_headers` and `deploy/nginx.conf` in step (`src/deployHeaders.test.ts`).
+- **Design:** ink and grey; the vermilion `--print` colour is only for the
+  primary action (Print, "Open the editor").
+- **Dependencies** need a deliberate decision; prefer a small in-house
+  implementation in `src/core/`.
+- The pre-commit hook leaves a "lint-staged automatic backup" stash entry;
+  leave it alone.
 
-## Module ownership
+## Verify UI changes
 
-Kept as a map of where things live. The strict ownership below mattered when
-several agents worked at once; it is now guidance, not a fence.
-
-| Module              | Directory                                                                   |
-| ------------------- | --------------------------------------------------------------------------- |
-| Rasterizer          | `src/raster/**`                                                             |
-| PDF transport       | `src/transports/pdf/**`                                                     |
-| Editor, UI, storage | `src/editor/**`, `src/ui/**`, `src/storage/**` (trunk)                      |
-| Deploy              | `Dockerfile`, `deploy/**`, `wrangler.jsonc`, `public/_headers`, `README.md` |
-
-Dependencies still need a deliberate decision: this ships as a single
-self-hosted bundle, so prefer implementing a bounded, well-specified thing in
-`core/` over adding a package. The barcode and QR encoders are there for that
-reason.
-
-## Contracts
-
-Each module has a `__contract__.test.ts` defining its interface from the
-outside, plus a stub `index.ts` fixing the exact signatures. Implement the
-bodies. Do not change exported names or parameter shapes, and do not edit the
-contract test to make it pass.
-
-Shared fixtures live in `src/core/fixtures/`. Test against them so your output
-is compatible with modules you never see.
-
-## Verify
-
-```
-vp check <your dirs> && vp test --run <your dirs>
-```
-
-Both must be green before reporting done.
+Build and preview (`vp build && vp preview`), then check the change in a real
+browser at desktop and phone widths, in English and German (longest strings),
+with the keyboard, and with no console errors.

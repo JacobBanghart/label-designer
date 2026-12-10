@@ -1,9 +1,9 @@
 /**
  * Every keyboard shortcut and pointer modifier, in one list.
  *
- * Both the in-app shortcuts dialog and the README's keyboard table are this
- * list; a test fails when the README drifts from it. Keys are written the way
- * the README writes them, with each key in backticks, so the same string can
+ * Both the in-app shortcuts dialog and the keyboard table in docs/keyboard.md are this
+ * list; a test fails when that doc drifts from it. Keys are written the way
+ * docs/keyboard.md writes them, with each key in backticks, so the same string can
  * be rendered as <kbd> in the app and as code in Markdown.
  *
  * The English wording lives in the translation source (src/i18n/en/canvas.ts)
@@ -22,7 +22,7 @@ export type ShortcutId = {
 
 export interface Shortcut {
   id: ShortcutId;
-  /** English, as the README writes it; the app shows the translation. */
+  /** English, as docs/keyboard.md writes it; the app shows the translation. */
   keys: string;
   action: string;
   section: ShortcutSection;

@@ -1,7 +1,7 @@
 /**
  * The keyboard shortcuts list, opened with "?" or the toolbar's "?" button.
  *
- * Rendered from the same list the README's table is checked against, so the
+ * Rendered from the same list the table in docs/keyboard.md is checked against, so the
  * two cannot drift apart.
  */
 

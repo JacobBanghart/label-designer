@@ -1,0 +1,108 @@
+# Self-hosting
+
+The build is a static bundle, so anything that serves files works. Whatever
+you use, carry over the security headers (including the CSP), serve `.mjs` as
+JavaScript (pdf.js loads its worker as a module), cache `/assets/` forever and
+revalidate the HTML pages. Both setups below already do.
+
+The build has a landing page at `/` (`index.html`) with a translated copy per
+language (`/de/`, `/fr/`, ... `/zh-hans/`), the editor at `/app` (`app.html`,
+served without the extension) and a not-found page (`404.html`). Answer unknown paths with `404.html` and a 404 status, and
+redirect the old `/why` to `/`, as both setups below do. `public/_redirects`
+and `deploy/nginx.conf` hold the rules.
+
+Set `SITE_ORIGIN` (for example `https://labels.example.com`) when you build
+for a known address: the landing page then gets its canonical link and
+absolute share-preview URLs, and the build writes a `sitemap.xml`. Without it
+those are left out, which is right for an image anyone can serve anywhere.
+Set `SITE_NOINDEX=1` for a test or staging copy: every page gets a robots
+`noindex` tag and no sitemap is written, so it stays out of search results.
+
+A browser that already has saved labels skips the landing page and goes
+straight to `/app` (`public/skip-to-app.js`), unless it came from a link on
+the site or the address ends in `?home`.
+
+`/hosting.json` is optional. A host that sponsors the public instance writes
+`{"sponsor":"ferrix"}` there, and the app then shows a "Hosting sponsored by"
+line. Leave it out on your own copy; any 404 means "no sponsor". Donate links
+appear only once `DONATE_URL` in `src/site/links.ts` is set.
+
+## Cloudflare Workers
+
+The public instance runs on Cloudflare Workers static assets. `wrangler.jsonc`
+serves `dist/`, answering unknown paths with `404.html`, and `public/_headers` (copied
+into `dist/` by the build) sets the headers. To run your own copy, change the
+custom-domain route in `wrangler.jsonc` to your hostname (or remove `routes` and
+set `workers_dev` to `true`), then:
+
+```sh
+vp build
+npx wrangler deploy
+```
+
+CI does the same on every push to `main`, with a `CLOUDFLARE_API_TOKEN` that
+may edit Workers scripts and Workers routes, plus `CLOUDFLARE_ACCOUNT_ID`.
+
+## Docker
+
+Every push to `main` publishes a ready image to GitHub's registry, as
+`ghcr.io/jacobbanghart/label-designer` with the tags `latest`,
+`sha-<commit>` and, for releases, the version (`1.2.3`):
+
+```sh
+docker run -p 8080:8080 ghcr.io/jacobbanghart/label-designer:latest
+```
+
+Then open `http://localhost:8080`. To build it yourself instead:
+
+```sh
+docker build -t label-designer .
+docker run -p 8080:8080 label-designer
+```
+
+The image is nginx on port 8080, running as a non-root user (uid 101). It
+works with a read-only root filesystem as long as `/tmp` is writable (a
+tmpfs), and needs no Linux capabilities. It has a `HEALTHCHECK`.
+
+## docker-compose
+
+No volumes and no settings are needed, because the app has no server-side
+state at all:
+
+```yaml
+services:
+  label-designer:
+    image: ghcr.io/jacobbanghart/label-designer:latest
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+```
+
+That is `deploy/docker-compose.yml`, so from a checkout:
+
+```sh
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+`scripts/container-smoke.sh <image>` checks a running image's headers and
+routes; CI runs it before every publish.
+
+**Hosting sponsor (optional).** With `HOSTING_SPONSOR=<id>` (lowercase
+letters, digits and dashes) the container serves `/hosting.json` as
+`{"sponsor":"<id>"}`, which the app reads to credit whoever sponsors that
+copy's hosting. Leave it unset on your own server: the file is then absent.
+`deploy/ferrix/compose.yaml` is the public copy's own stack, which sets it.
+
+## Kubernetes
+
+`deploy/kubernetes/label-designer.yaml` has a Namespace, Deployment,
+Service, Traefik `IngressRoute`, and cert-manager `Certificate`. Point `image:` at wherever you publish the
+image built from the repo-root `Dockerfile`, and adjust the hostname/issuer
+to your own ingress setup.
