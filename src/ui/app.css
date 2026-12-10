@@ -3960,14 +3960,6 @@ dialog.modal[data-scroll~="down"]::after {
   font-size: inherit;
 }
 
-/* Ferrix's wordmark in the "Powered by" credit (AboutLinks.tsx, landing). */
-.sponsor-logo {
-  display: inline-block;
-  width: auto;
-  height: 26px;
-  vertical-align: middle;
-}
-
 .language-picker {
   display: flex;
   flex-wrap: wrap;

@@ -80,3 +80,12 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Ferrix's wordmark in the "Powered by" credit (AboutLinks.tsx and the landing
+   footer), here because the landing pages load only this file. */
+.sponsor-logo {
+  display: inline-block;
+  width: auto;
+  height: 26px;
+  vertical-align: middle;
+}
