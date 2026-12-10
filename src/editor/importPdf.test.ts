@@ -5,7 +5,7 @@
 
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { PDFDocument, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 import { contentBounds } from "./pdfFit.ts";
 import { isPdfFile, openPdf, renderPdfForLabel, type PdfCanvas, type PdfJs } from "./importPdf.ts";
@@ -139,6 +139,126 @@ describe("renderPdfForLabel", () => {
     const result = await renderPdfForLabel(await pdf.save(), LABEL_W, LABEL_H, deps());
 
     expect(result?.pageCount).toBe(2);
+  });
+});
+
+/** What a letter page holds, in inches from its top-left. */
+interface Sheet {
+  /** Outlined labels; the first gets a marker square in its top-left corner. */
+  labels?: Array<{ x: number; y: number; w: number; h: number }>;
+  /** Solid boxes: the pieces of a label with no outer frame. */
+  boxes?: Array<{ x: number; y: number; w: number; h: number }>;
+  /** Lines of 10pt text, each at its baseline. */
+  text?: Array<{ x: number; y: number; s: string }>;
+}
+
+/** A letter page laid out like a carrier's or a shipping app's label PDF. */
+async function letterPdf(sheet: Sheet): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const pageH = 11;
+  const page = pdf.addPage([8.5 * PT, pageH * PT]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const box = (r: { x: number; y: number; w: number; h: number }, solid: boolean) =>
+    page.drawRectangle({
+      x: r.x * PT,
+      y: (pageH - r.y - r.h) * PT,
+      width: r.w * PT,
+      height: r.h * PT,
+      ...(solid ? { color: rgb(0, 0, 0) } : { borderColor: rgb(0, 0, 0), borderWidth: 4 }),
+    });
+  (sheet.labels ?? []).forEach((r, i) => {
+    box(r, false);
+    if (i === 0) box({ x: r.x, y: r.y, w: 0.5, h: 0.5 }, true);
+  });
+  for (const r of sheet.boxes ?? []) box(r, true);
+  for (const t of sheet.text ?? []) {
+    page.drawText(t.s, { x: t.x * PT, y: (pageH - t.y) * PT, size: 10, font });
+  }
+  return pdf.save();
+}
+
+const INSTRUCTIONS = [
+  "1. Print this page.",
+  "2. Cut along the dashed line.",
+  "3. Tape the label to the package.",
+  "Do not cover the barcode with tape.",
+];
+
+describe("renderPdfForLabel on a letter page with more than the label", () => {
+  /** The label came in at full size and the right shape: 4x6, filling the label. */
+  function expectFullLabel(result: Awaited<ReturnType<typeof renderPdfForLabel>>) {
+    expect(result).not.toBeNull();
+    expect(result!.rotated).toBe(false);
+    // Fills the label on its limiting side, and nearly on the other.
+    expect(result!.widthPx === LABEL_W || result!.heightPx === LABEL_H).toBe(true);
+    expect(result!.widthPx).toBeGreaterThan(LABEL_W * 0.95);
+    expect(result!.heightPx).toBeGreaterThan(LABEL_H * 0.95);
+  }
+
+  it("takes just the label when cutting instructions sit beside it", async () => {
+    const pdf = await letterPdf({
+      labels: [{ x: 0.25, y: 0.25, w: 4, h: 6 }],
+      text: INSTRUCTIONS.map((s, i) => ({ x: 4.75, y: 1 + i * 0.3, s })),
+    });
+
+    expectFullLabel(await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps()));
+  });
+
+  it("takes just the label when a receipt is printed under it", async () => {
+    const pdf = await letterPdf({
+      labels: [{ x: 0.25, y: 0.25, w: 4, h: 6 }],
+      text: ["Receipt", "Postage $5.25", "Weight 0 lb 10 oz"].map((s, i) => ({
+        x: 0.5,
+        y: 7 + i * 0.3,
+        s,
+      })),
+    });
+
+    expectFullLabel(await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps()));
+  });
+
+  it("takes the first of two labels on one page", async () => {
+    const pdf = await letterPdf({
+      labels: [
+        { x: 0.1, y: 0.25, w: 4, h: 6 },
+        { x: 4.4, y: 0.25, w: 4, h: 6 },
+      ],
+    });
+
+    const result = await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps());
+
+    expectFullLabel(result);
+    // The marked label is the left one, and its marker is top-left.
+    const { dark } = await pixels(result!.src, result!.widthPx, result!.heightPx);
+    const inset = Math.round(result!.widthPx * 0.05);
+    expect(dark(inset, inset)).toBe(true);
+    expect(dark(result!.widthPx - inset, inset)).toBe(false);
+  });
+
+  it("keeps a label with no outer frame in one piece", async () => {
+    // Address, barcode and footer blocks with wide white gaps between them,
+    // and instructions to the right: the blocks regroup into one 4x6 label.
+    const pdf = await letterPdf({
+      boxes: [
+        { x: 0.25, y: 0.25, w: 1.5, h: 1 },
+        { x: 0.25, y: 2, w: 4, h: 0.5 },
+        { x: 0.5, y: 3.5, w: 3, h: 1.2 },
+        { x: 2.75, y: 5.5, w: 1.5, h: 0.75 },
+      ],
+      text: INSTRUCTIONS.map((s, i) => ({ x: 5, y: 1 + i * 0.3, s })),
+    });
+
+    expectFullLabel(await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps()));
+  });
+
+  it("still imports a whole page that holds no label", async () => {
+    // A full-page frame: nothing label-sized to pick out, so all of it.
+    const pdf = await letterPdf({ labels: [{ x: 0.5, y: 0.5, w: 7.5, h: 10 }] });
+
+    const result = await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps());
+
+    expect(result).not.toBeNull();
+    expect(result!.widthPx / result!.heightPx).toBeCloseTo(7.5 / 10, 1);
   });
 });
 

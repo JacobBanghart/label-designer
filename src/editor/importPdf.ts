@@ -4,8 +4,10 @@
  *
  * Two passes, so the result never needs resampling:
  *
- *   1. Render the page at a fixed survey resolution and find the printed
- *      content's bounding box (letter-size label PDFs are mostly white).
+ *   1. Render the page at a fixed survey resolution and find the label on it:
+ *      the printed content's bounding box, or on a letter page that also
+ *      prints instructions, a receipt or a second label, just the label
+ *      (`labelBounds`).
  *   2. Decide whether turning it 90 degrees fits the label better, then render
  *      again at exactly the scale that makes the content fill the label in
  *      device pixels, cropped to the content.
@@ -22,8 +24,8 @@ import type { ImageElement, LabelDocument } from "../core/document.ts";
 import { documentGeometry } from "../core/label.ts";
 import { nextId } from "./operations.ts";
 import {
-  contentBounds,
   fitContain,
+  labelBounds,
   padRect,
   rotateRectClockwise,
   scaleRect,
@@ -210,10 +212,11 @@ async function renderPage(
   surveyCtx.fillRect(0, 0, surveyWidth, surveyHeight);
   await page.render({ canvas: surveyCanvas, viewport: survey, background: "#ffffff" }).promise;
 
-  const found = contentBounds(
+  const found = labelBounds(
     surveyCtx.getImageData(0, 0, surveyWidth, surveyHeight).data,
     surveyWidth,
     surveyHeight,
+    SURVEY_DPI,
   );
   if (!found) return null;
   const bounds = scaleRect(padRect(found, SURVEY_PAD, surveyWidth, surveyHeight), 1 / surveyScale);
