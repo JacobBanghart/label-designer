@@ -235,6 +235,44 @@ describe("renderPdfForLabel on a letter page with more than the label", () => {
     expect(dark(result!.widthPx - inset, inset)).toBe(false);
   });
 
+  it("cuts the first label from two printed edge to edge", async () => {
+    // No white between them to split on: the 8x6 block is cut down its middle.
+    const pdf = await letterPdf({
+      labels: [
+        { x: 0.25, y: 0.25, w: 4, h: 6 },
+        { x: 4.25, y: 0.25, w: 4, h: 6 },
+      ],
+    });
+
+    const result = await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps());
+
+    expectFullLabel(result);
+    const { dark } = await pixels(result!.src, result!.widthPx, result!.heightPx);
+    const inset = Math.round(result!.widthPx * 0.05);
+    expect(dark(inset, inset)).toBe(true);
+    expect(dark(result!.widthPx - inset, inset)).toBe(false);
+  });
+
+  it("cuts the top label from two landscape labels stacked edge to edge", async () => {
+    const pdf = await letterPdf({
+      labels: [
+        { x: 1.25, y: 0.5, w: 6, h: 4 },
+        { x: 1.25, y: 4.5, w: 6, h: 4 },
+      ],
+    });
+
+    const result = await renderPdfForLabel(pdf, LABEL_W, LABEL_H, deps());
+
+    expect(result).not.toBeNull();
+    expect(result!.rotated).toBe(true);
+    expect(result!.heightPx / result!.widthPx).toBeCloseTo(6 / 4, 1);
+    // Turned clockwise: the top label's top-left marker is now top-right.
+    const { dark } = await pixels(result!.src, result!.widthPx, result!.heightPx);
+    const inset = Math.round(result!.widthPx * 0.05);
+    expect(dark(result!.widthPx - inset, inset)).toBe(true);
+    expect(dark(inset, inset)).toBe(false);
+  });
+
   it("keeps a label with no outer frame in one piece", async () => {
     // Address, barcode and footer blocks with wide white gaps between them,
     // and instructions to the right: the blocks regroup into one 4x6 label.

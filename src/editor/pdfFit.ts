@@ -84,7 +84,9 @@ interface Block extends Rect {
  * outer frame splits into several blocks, and they regroup into one.
  *
  * Only a piece at least 3.5 x 5.5 inches counts, so other kinds of page keep
- * the old behaviour of importing everything on it.
+ * the old behaviour of importing everything on it. Labels printed edge to
+ * edge leave no gap to split on; a block that is a grid of 4x6 cells gives
+ * up its top-left cell (`firstTiledLabel`).
  */
 export function labelBounds(
   data: Uint8ClampedArray,
@@ -107,9 +109,12 @@ export function labelBounds(
 
   let best: Block | null = null;
   for (const seed of blocks) {
-    // Print bigger than a label on its own (two labels touching) can't be one.
-    if (!fitsLabel(seed, dpi)) continue;
-    const group = growGroup(seed, blocks, dpi);
+    // Print bigger than a label on its own may be labels printed edge to
+    // edge, with no white between them to split on. Cut the first one out.
+    const group = fitsLabel(seed, dpi)
+      ? growGroup(seed, blocks, dpi)
+      : firstTiledLabel(ink, width, seed, dpi);
+    if (!group) continue;
     const short = Math.min(group.x1 - group.x0, group.y1 - group.y0) / dpi;
     const long = Math.max(group.x1 - group.x0, group.y1 - group.y0) / dpi;
     if (short < LABEL_MIN_SHORT_IN || long < LABEL_MIN_LONG_IN) continue;
@@ -118,6 +123,39 @@ export function labelBounds(
   }
   if (!best) return all;
   return { x0: best.x0, y0: best.y0, x1: best.x1, y1: best.y1 };
+}
+
+/**
+ * The top-left label of a block that is a grid of labels printed edge to
+ * edge (two 4x6 labels side by side make an 8x6 block), or null when the
+ * block isn't one. The grid is split evenly, so a frame line the labels
+ * share is cut down its middle; anything past the cell's edge is left off.
+ */
+function firstTiledLabel(ink: Uint8Array, width: number, block: Rect, dpi: number): Block | null {
+  const w = (block.x1 - block.x0) / dpi;
+  const h = (block.y1 - block.y0) / dpi;
+  for (const [labelW, labelH] of [
+    [4, 6],
+    [6, 4],
+  ]) {
+    const cols = Math.max(1, Math.round(w / labelW));
+    const rows = Math.max(1, Math.round(h / labelH));
+    if (cols * rows < 2) continue;
+    const cell: Rect = {
+      x0: block.x0,
+      y0: block.y0,
+      x1: block.x0 + Math.round((block.x1 - block.x0) / cols),
+      y1: block.y0 + Math.round((block.y1 - block.y0) / rows),
+    };
+    const cellW = (cell.x1 - cell.x0) / dpi;
+    const cellH = (cell.y1 - cell.y0) / dpi;
+    if (!fitsLabel(cell, dpi)) continue;
+    if (Math.min(cellW, cellH) < LABEL_MIN_SHORT_IN) continue;
+    if (Math.max(cellW, cellH) < LABEL_MIN_LONG_IN) continue;
+    const found = trim(ink, width, cell);
+    if (found.ink > 0) return found;
+  }
+  return null;
 }
 
 /** Whether a rect, in pixels at `dpi`, is no bigger than a label either way round. */
