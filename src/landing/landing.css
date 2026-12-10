@@ -111,6 +111,9 @@ body.why {
   font-weight: 800;
   line-height: 1.04;
   letter-spacing: -0.035em;
+  /* Long compounds (German) on the narrowest phones. */
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .why-lead {
@@ -191,6 +194,26 @@ body.why {
   margin-bottom: 6px;
   font-size: 17px;
   letter-spacing: -0.01em;
+}
+
+/* What it's for: one short block per use, two to a row. */
+.why-uses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 40px;
+}
+
+.why h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.why-sec .why-uses p {
+  margin: 0;
+  font-size: 15px;
 }
 
 .why-faq {
@@ -375,6 +398,7 @@ body.why {
   }
 
   .why-priv,
+  .why-uses,
   .why-faq {
     grid-template-columns: 1fr;
   }

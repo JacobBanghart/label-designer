@@ -6,7 +6,7 @@
     <meta
       name="description"
       data-i18n-content="meta.description"
-      content="Free label maker for thermal printers. Print 4x6 shipping labels from PDF, barcodes and bulk labels from a spreadsheet, straight to Rollo, Zebra and other USB label printers. No account, no ads."
+      content="Free label maker for thermal printers. Print 4x6 shipping labels from PDF, barcodes and bulk labels from a spreadsheet on Rollo, Zebra and more. No account."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -49,10 +49,18 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "No BS Labels",
-        "description": "A free label designer for thermal printers that runs in the browser. Prints over USB, works offline, no account.",
+        "description": "A free label maker for thermal printers that runs in the browser: 4x6 shipping labels from PDF, barcodes, and bulk labels from a spreadsheet. Prints over USB, works offline, no account.",
         "applicationCategory": "DesignApplication",
         "operatingSystem": "Any (web browser)",
         "browserRequirements": "Direct USB printing needs Chrome or Edge.",
+        "featureList": [
+          "4x6 shipping labels from PDF",
+          "Barcodes: Code 128, EAN-13 / UPC-A, Code 39, ITF-14, GS1-128, QR, Data Matrix, PDF417",
+          "Bulk labels from CSV, Excel or OpenDocument spreadsheets",
+          "Direct USB printing to TSPL, ZPL and ESC/POS printers",
+          "Export to PDF, PNG, ZPL and JSON",
+          "Works offline and installs as an app"
+        ],
         "isAccessibleForFree": true,
         "license": "https://opensource.org/licenses/MIT",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -137,6 +145,7 @@
           No BS Labels
         </a>
         <nav class="why-nav" aria-label="On this page" data-i18n-aria-label="nav.label">
+          <a href="#uses" data-i18n="nav.uses">What it&rsquo;s for</a>
           <a href="#get" data-i18n="nav.get">What you get</a>
           <a href="#printers" data-i18n="nav.printers">Printers</a>
           <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
@@ -152,11 +161,11 @@
         <div class="why-hero">
           <div>
             <h1 data-i18n="hero.title">
-              Labels for thermal printers. No account, no ads, no catch.
+              Free label maker for thermal printers. No account, no ads, no catch.
             </h1>
             <p class="why-lead" data-i18n="hero.lead">
-              No BS Labels is a free label designer that runs in your browser and prints straight to
-              your thermal printer. Open it and start.
+              No BS Labels runs in your browser and prints 4x6 shipping labels, barcodes and product
+              labels straight to your thermal printer. Open it and start.
             </p>
             <p class="why-actions">
               <a class="why-button why-button-large" href="/app" data-i18n="cta.open"
@@ -244,6 +253,48 @@
           </div>
         </div>
 
+        <section id="uses" class="why-sec" aria-labelledby="why-uses">
+          <h2 id="why-uses" data-i18n="uses.title">What it&rsquo;s for</h2>
+          <div class="why-uses">
+            <div>
+              <h3 data-i18n="uses.1.title">4x6 shipping labels</h3>
+              <p data-i18n="uses.1.text">
+                Selling on Etsy, eBay or your own shop? Import the PDF you get when you buy postage:
+                a 4x6 page or a letter-size sheet with the label in one corner. The label is cropped
+                out, turned to fit and re-rendered at your printer&rsquo;s 203 or 300 DPI, so the
+                tracking barcode stays sharp.
+              </p>
+            </div>
+            <div>
+              <h3 data-i18n="uses.2.title">Barcodes and product labels</h3>
+              <p data-i18n="uses.2.text">
+                SKU, price, bin and inventory labels with Code 128, EAN-13 / UPC-A, QR, Data Matrix
+                and more. Every bar is a whole number of printer dots, so they scan, and check
+                digits are validated as you type. Add text, shapes and your logo.
+              </p>
+            </div>
+            <div>
+              <h3 data-i18n="uses.3.title">Bulk labels from a spreadsheet</h3>
+              <p data-i18n="uses.3.text">
+                Bind text and barcodes to the columns of a CSV, Excel or OpenDocument file and print
+                one label per row, as many as you need. On an ordinary printer, fill sheets of
+                Avery-style labels from any position, so a half-used sheet isn&rsquo;t wasted.
+              </p>
+            </div>
+            <div>
+              <h3 data-i18n="uses.4.title">Your own copy</h3>
+              <p data-i18n="uses.4.text">
+                It is a static site with no server-side state. Self-host it with one Docker command
+                or on any web server. See the
+                <a
+                  href="https://github.com/JacobBanghart/label-designer/blob/main/docs/self-hosting.md"
+                  >self-hosting guide</a
+                >.
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section id="get" class="why-sec" aria-labelledby="why-get">
           <h2 id="why-get" data-i18n="get.title">What you get</h2>
           <ul class="why-points">
@@ -270,14 +321,13 @@
               print through your printer's driver.
             </li>
             <li data-i18n="get.6">
-              <strong>Shipping labels from PDF.</strong>
-              Drop in a label PDF you bought elsewhere. It is cropped to the label and re-rendered
-              at your printer&rsquo;s exact resolution, so barcodes stay crisp.
+              <strong>Export what you made.</strong>
+              PDF, 1-bit PNG, ZPL or JSON, all from the same renderer that drives the printer.
             </li>
             <li data-i18n="get.7">
-              <strong>Bulk printing from CSV.</strong>
-              Bind text and barcodes to columns, load a CSV and print the whole run. No cap on how
-              many.
+              <strong>Your labels stay put.</strong>
+              Autosaved in your browser, with a label library, &ldquo;Recently deleted&rdquo; and a
+              one-file backup to move everything to another computer.
             </li>
             <li data-i18n="get.8">
               <strong>What you see is what prints.</strong>
@@ -291,10 +341,14 @@
         </section>
 
         <section id="printers" class="why-sec" aria-labelledby="why-printers">
-          <h2 id="why-printers" data-i18n="printers.title">Tested printers</h2>
+          <h2 id="why-printers" data-i18n="printers.title">Printers</h2>
           <div>
             <p data-i18n="printers.intro">
-              What has actually been printed on, and what has only been checked in software.
+              In Chrome or Edge on Linux, macOS and ChromeOS it prints over USB with no driver: to
+              Rollo and other TSPL printers, Zebra and other ZPL printers, and ESC/POS receipt
+              printers. Any other printer, DYMO and Brother included, prints through the
+              browser&rsquo;s print dialog. Here is what has actually been printed on, and what has
+              only been checked in software.
             </p>
             <div class="why-table-wrap">
               <table class="why-table">

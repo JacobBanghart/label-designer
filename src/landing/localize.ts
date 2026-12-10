@@ -8,15 +8,19 @@
  *   data-i18n-<attr>="key"   the value of <attr> on the same element
  *                            (content, aria-label, data-label, ...)
  *
- * plus three keys read from the WebApplication JSON-LD (ld.*). The FAQ's
- * JSON-LD is rebuilt from the translated questions and answers, so the
- * structured data says what the page says.
+ * plus keys read from the WebApplication JSON-LD (ld.*; its featureList as
+ * ld.featureList.1, .2, ...). The FAQ's JSON-LD is rebuilt from the
+ * translated questions and answers, so the structured data says what the
+ * page says.
  *
  * Translations live in src/landing/locales/<locale>.json, key -> text. The
  * build (vite.config.ts) writes /de/index.html etc.; every variant, English
  * included, gets <html lang>, hreflang alternates for all languages plus
  * x-default, a canonical link, og:locale, the language list in the footer,
  * and links to the editor that carry ?lang= so it opens in the same language.
+ * The WebApplication JSON-LD gets inLanguage and, with a known origin, its
+ * url and image, beside a WebSite block that names the site for search
+ * results.
  *
  * Runs in Node (vite.config.ts) and in tests: plain string work, no DOM.
  */
@@ -123,6 +127,9 @@ function attrValue(tag: string, attr: string): string | null {
   return match ? match[1]! : null;
 }
 
+/** The site's name in search results; also the WebApplication's name. */
+const SITE_NAME = "No BS Labels";
+
 function ldBlocks(html: string) {
   return [...html.matchAll(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/g)].map(
     (match) => ({
@@ -159,7 +166,9 @@ export function landingMessages(html: string): Map<string, string> {
     for (const { attr, key } of marked.marks) {
       if (attr === null) {
         const [closeStart] = closingTag(html, marked.name, marked.tagEnd);
-        add(key, collapse(html.slice(marked.tagEnd, closeStart)));
+        // The formatter may break a long link as `<a href="..."\n>text</a\n>`;
+        // the message keeps its tags tight.
+        add(key, collapse(html.slice(marked.tagEnd, closeStart)).replace(/(<[^<>]*?)\s+>/g, "$1>"));
       } else {
         const value = attrValue(marked.tag, attr);
         if (value === null) throw new Error(`${key}: <${marked.name}> has no ${attr}`);
@@ -170,6 +179,24 @@ export function landingMessages(html: string): Map<string, string> {
   for (const block of ldBlocks(html)) {
     if (block.json["@type"] !== "WebApplication") continue;
     for (const [key, field] of Object.entries(LD_KEYS)) add(key, String(block.json[field]));
+    const features = block.json.featureList;
+    if (Array.isArray(features)) {
+      features.forEach((feature, index) => add(`ld.featureList.${index + 1}`, String(feature)));
+    }
+  }
+  return out;
+}
+
+/**
+ * Rewrites the JSON-LD blocks through `edit`, which changes a block's object
+ * in place and returns true, or returns false to leave the block as it is.
+ */
+function editLd(html: string, edit: (json: Record<string, unknown>) => boolean): string {
+  let out = html;
+  for (const block of ldBlocks(html).reverse()) {
+    if (!edit(block.json)) continue;
+    const inner = `${block.indent}  ${JSON.stringify(block.json, null, 2).replace(/\n/g, `\n${block.indent}  `)}`;
+    out = `${out.slice(0, block.start)}${block.open}\n${inner}\n${block.indent}${block.close}${out.slice(block.end)}`;
   }
   return out;
 }
@@ -207,13 +234,19 @@ function translate(html: string, messages: LandingMessages): string {
       text: htmlToText(messages[`faq.${n}.a`] ?? ""),
     });
   }
-  for (const block of ldBlocks(out).reverse()) {
-    const json = block.json;
+  return editLd(out, (json) => {
     if (json["@type"] === "WebApplication") {
       for (const [key, field] of Object.entries(LD_KEYS)) {
         if (messages[key] !== undefined) json[field] = messages[key];
       }
-    } else if (json["@type"] === "FAQPage" && Array.isArray(json.mainEntity)) {
+      if (Array.isArray(json.featureList)) {
+        json.featureList = json.featureList.map(
+          (feature, index) => messages[`ld.featureList.${index + 1}`] ?? feature,
+        );
+      }
+      return true;
+    }
+    if (json["@type"] === "FAQPage" && Array.isArray(json.mainEntity)) {
       json.mainEntity = (json.mainEntity as Record<string, unknown>[]).map((question, index) =>
         faq[index]
           ? {
@@ -226,11 +259,39 @@ function translate(html: string, messages: LandingMessages): string {
             }
           : question,
       );
-    } else {
-      continue;
+      return true;
     }
-    const inner = `${block.indent}  ${JSON.stringify(json, null, 2).replace(/\n/g, `\n${block.indent}  `)}`;
-    out = `${out.slice(0, block.start)}${block.open}\n${inner}\n${block.indent}${block.close}${out.slice(block.end)}`;
+    return false;
+  });
+}
+
+/**
+ * The structured data that depends on the variant: the WebApplication's
+ * language and, with an origin, its address and picture, plus a WebSite
+ * block (search engines take the site's name from it on the home page).
+ */
+function variantLd(html: string, locale: Locale, origin: string): string {
+  let out = editLd(html, (json) => {
+    if (json["@type"] !== "WebApplication") return false;
+    json.inLanguage = locale;
+    if (origin !== "") {
+      json.url = `${origin}${landingPath(locale)}`;
+      json.image = `${origin}/og.png`;
+    }
+    return true;
+  });
+  if (origin !== "") {
+    const site = {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: `${origin}/`,
+    };
+    out = out.replace(/\n(\s*)<\/head>/, (_, indent: string) => {
+      const pad = `${indent}  `;
+      const json = JSON.stringify(site, null, 2).replace(/\n/g, `\n${pad}  `);
+      return `\n${pad}<script type="application/ld+json">\n${pad}  ${json}\n${pad}</script>\n${indent}</head>`;
+    });
   }
   return out;
 }
@@ -254,7 +315,7 @@ export function landingVariant(
   messages: LandingMessages,
   origin: string,
 ): string {
-  let html = locale === "en" ? source : translate(source, messages);
+  let html = variantLd(locale === "en" ? source : translate(source, messages), locale, origin);
   const path = landingPath(locale);
 
   html = html.replace(/<html lang="[^"]*"/, `<html lang="${locale}"`);

@@ -27,7 +27,7 @@ function markup(text: string): string[] {
 describe("landing source", () => {
   it("marks the page's text for translation", () => {
     expect(english.get("hero.title")).toBe(
-      "Labels for thermal printers. No account, no ads, no catch.",
+      "Free label maker for thermal printers. No account, no ads, no catch.",
     );
     expect(english.get("faq.7.q")).toBe("Do I need to install anything or make an account?");
     expect(english.get("meta.description")).toMatch(/^Free label maker/);
@@ -111,7 +111,10 @@ describe("landingVariant", () => {
   it("translates text, attributes and structured data", () => {
     const fake = Object.fromEntries([...english].map(([key, text]) => [key, `[${text}]`]));
     const html = landingVariant(source, "es", fake, origin);
-    expect(html).toContain("[Labels for thermal printers. No account, no ads, no catch.]");
+    expect(html).toContain(
+      "[Free label maker for thermal printers. No account, no ads, no catch.]",
+    );
+    expect(html).toContain('"[4x6 shipping labels from PDF]"');
     expect(html).toContain('content="[Free label maker');
     expect(html).toContain('aria-label="[On this page]"');
     expect(html).toContain('"name": "[Is No BS Labels really free?]"');
