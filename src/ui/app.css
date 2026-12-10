@@ -3534,8 +3534,9 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 /*
- * Move up / Move down beside each Layers and Labels row, on touch only
- * (MoveButtons.tsx): finger-sized, quiet until pressed.
+ * Move up / Move down beside each Layers row on touch, and each Labels row in
+ * Reorder mode (MoveButtons.tsx): finger-sized, quiet until pressed. The
+ * Labels list's own sizes are with its Reorder mode, at the end of this file.
  */
 .move-buttons {
   display: flex;
@@ -3680,24 +3681,6 @@ dialog.modal[data-scroll~="down"]::after {
   .sidebar {
     scroll-padding-top: 96px;
   }
-}
-
-/*
- * A label row with Move up / Move down: in the narrow tablet sidebar the
- * three buttons left the label's name a sliver, so they wrap under it there,
- * kept to the right. A phone's full-width sheet keeps them on the row.
- */
-.library-list li:has(> .move-buttons) {
-  flex-wrap: wrap;
-}
-
-.library-list li:has(> .move-buttons) > .open {
-  flex: 1 1 170px;
-  min-width: 0;
-}
-
-.library-list li > .move-buttons {
-  margin-left: auto;
 }
 
 /* ==========================================================================
@@ -4375,31 +4358,94 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 /*
- * Label list with a mouse: Move up / Move down appear on the hovered row, or
- * the row holding keyboard focus (LibraryPanel.tsx), so a label can be
- * reordered without dragging. Mouse-sized, and on the row, not wrapped under.
+ * The Labels list's Reorder mode (LibraryReorder.tsx). A row ends in one
+ * column: delete while browsing, Move up / Move down while reordering. With a
+ * mouse the two arrows stack in the column delete had, so switching modes
+ * moves no text; nothing appears on hover or focus. Under a finger the arrows
+ * sit side by side at 44px and take the room only while reordering.
  */
-.library-list li:has(> .move-buttons.on-hover) {
-  flex-wrap: nowrap;
-}
-
-.library-list li:has(> .move-buttons.on-hover) > .open {
-  flex: 1 1 auto;
-}
-
-.library-list .move-buttons.on-hover {
-  display: none;
-  align-self: center;
-  margin-left: 0;
-}
-
-.library-list li:is(:hover, :focus-within) > .move-buttons.on-hover {
-  display: flex;
-}
-
-.library-list .move-buttons.on-hover button {
+.library-list li > .remove,
+.library-list li > .move-buttons {
+  flex: none;
   width: 28px;
-  min-width: 28px;
+  min-width: 0;
+}
+
+.library-list li > .remove {
+  padding: 0;
+}
+
+.library-list li > .move-buttons {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.library-list li > .move-buttons button {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  /* WCAG 2.5.8: two 24px targets fit the 50px row, so it never grows. */
+  min-height: 24px;
+  font-size: 13px;
+}
+
+.library-list li > .open {
+  min-width: 0;
+}
+
+@media (pointer: coarse) {
+  .library-list li > .remove {
+    width: 44px;
+  }
+
+  .library-list li > .move-buttons {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .library-list li > .move-buttons button {
+    flex: none;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 17px;
+  }
+}
+
+/* The Labels heading shares its row with Reorder; the row keeps its height
+   when a filter hides the button. */
+.library-head {
   min-height: 28px;
-  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.reorder-toggle {
+  min-height: 24px;
+}
+
+.reorder-toggle[aria-pressed="true"],
+.reorder-toggle[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+/* "Reorder" and "Done" share one cell, so the button keeps the wider width. */
+.reorder-toggle-text {
+  display: inline-grid;
+}
+
+.reorder-toggle-text > * {
+  grid-area: 1 / 1;
+}
+
+.reorder-toggle-text > .off {
+  visibility: hidden;
+}
+
+@media (pointer: coarse) {
+  .library-head {
+    min-height: 44px;
+  }
 }

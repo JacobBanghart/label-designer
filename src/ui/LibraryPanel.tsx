@@ -11,7 +11,7 @@
  * Labels menu) away.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import { useT } from "../i18n/react.ts";
@@ -21,8 +21,8 @@ import { moveItem } from "./rovingIndex.ts";
 import { LibraryThumb } from "./LibraryThumb.tsx";
 import { thumbKey } from "./thumbnails.ts";
 import { useCoarsePointer } from "./useCoarsePointer.ts";
-import { MoveButtons } from "./MoveButtons.tsx";
-import { reorderHint, rowMoves } from "./reorderMoves.ts";
+import { LibraryRowEnd, ReorderToggle } from "./LibraryReorder.tsx";
+import { canReorderLabels, reorderHint, reorderModeKey, rowMoves } from "./reorderMoves.ts";
 import {
   elementCount,
   FILTER_THRESHOLD,
@@ -96,9 +96,35 @@ export function LibraryPanel({
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const trashToggle = useRef<HTMLButtonElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
-  /** Touch: Move up / Move down buttons, since drag and Alt+arrows need a mouse and keyboard. */
+  /** Touch: Reorder is the only way to move a label, since drag and Alt+arrows need a mouse and keyboard. */
   const coarse = useCoarsePointer();
   const order = all.map((e) => e.doc.id);
+  const canReorder = canReorderLabels(all.length, filtering);
+  const [reorderOn, setReorderOn] = useState(false);
+  /** Reorder mode (LibraryReorder.tsx). Leaving the tab unmounts the panel, which ends it. */
+  const reordering = reorderOn && canReorder;
+  const reorderToggle = useRef<HTMLButtonElement>(null);
+
+  // A filter typed in, or labels gone down to one, ends the mode for good:
+  // it should not come back by itself when the filter is cleared.
+  useEffect(() => {
+    if (reorderOn && !canReorder) setReorderOn(false);
+  }, [reorderOn, canReorder]);
+
+  function setReordering(next: boolean, refocusToggle = false) {
+    setReorderOn(next);
+    setAnnouncement(t(next ? "library.panel.reorderOn" : "library.panel.reorderOff"));
+    if (refocusToggle) reorderToggle.current?.focus();
+  }
+
+  /** Escape in the list (or on Done) leaves Reorder mode, back on its button. */
+  function reorderKeyDown(event: KeyboardEvent) {
+    if (reorderModeKey(event.key, reordering) !== "leave") return;
+    event.preventDefault();
+    // Escape would otherwise also clear the canvas selection.
+    event.stopPropagation();
+    setReordering(false, true);
+  }
 
   // Reordering moves the focused button in the DOM, which can drop focus.
   useEffect(() => {
@@ -151,13 +177,24 @@ export function LibraryPanel({
 
   return (
     <div className="library">
-      <h2>{t("library.panel.title")}</h2>
+      <div className="panel-head library-head">
+        <h2>{t("library.panel.title")}</h2>
+        {canReorder && (
+          <ReorderToggle
+            ref={reorderToggle}
+            reordering={reordering}
+            onToggle={() => setReordering(!reordering)}
+            onKeyDown={reorderKeyDown}
+          />
+        )}
+      </div>
 
+      {/* Off while reordering: a new row would land mid-arrangement. */}
       <div className="field-row">
-        <button type="button" onClick={onNew}>
+        <button type="button" onClick={onNew} disabled={reordering}>
           {t("library.panel.new")}
         </button>
-        <button type="button" onClick={onDuplicate}>
+        <button type="button" onClick={onDuplicate} disabled={reordering}>
           {t("library.panel.duplicate")}
         </button>
       </div>
@@ -187,9 +224,10 @@ export function LibraryPanel({
         <p className="hint">{t("library.panel.noMatch", { query: query.trim() })}</p>
       ) : (
         <ul
-          className="library-list"
+          className={reordering ? "library-list reordering" : "library-list"}
           // The held row has done its job once the pointer is elsewhere.
           onPointerLeave={() => setDeleted(null)}
+          onKeyDown={reorderKeyDown}
         >
           {rows.map((row) => {
             if (row.kind === "deleted") {
@@ -270,29 +308,21 @@ export function LibraryPanel({
                     </span>
                   </span>
                 </button>
-                {/* Always shown on touch; with a mouse on hover or keyboard focus,
-                    so reordering never needs a drag (WCAG 2.5.7). */}
-                <MoveButtons
+                {/* Delete while browsing; Move up / Move down in Reorder mode, so
+                    reordering never needs a drag (WCAG 2.5.7). */}
+                <LibraryRowEnd
+                  reordering={reordering}
                   name={doc.name || untitledName()}
                   moves={rowMoves(order, doc.id, filtering)}
                   onMove={(direction) => moveByKeyboard(doc, direction === "up" ? -1 : 1, false)}
-                  onHover={!coarse}
-                />
-                <button
-                  type="button"
-                  className="remove"
-                  aria-label={t("library.panel.deleteNamed", { name: doc.name || untitledName() })}
-                  title={t("library.panel.deleteTitle")}
-                  onClick={(event) => {
+                  onDelete={(event) => {
                     const index = all.findIndex((e) => e.doc.id === doc.id);
                     // The held row takes exactly this row's height.
                     const height = event.currentTarget.parentElement?.offsetHeight;
                     setDeleted({ id: doc.id, name: doc.name || untitledName(), index, height });
                     onDelete(doc.id);
                   }}
-                >
-                  ×
-                </button>
+                />
               </li>
             );
           })}
@@ -300,7 +330,9 @@ export function LibraryPanel({
       )}
       {all.length > 1 && (
         <p className="hint">
-          {filtering ? t("library.panel.clearFilterToReorder") : reorderHint(coarse, "labels")}
+          {filtering
+            ? t("library.panel.clearFilterToReorder")
+            : reorderHint(coarse, "labels", reordering)}
         </p>
       )}
       <div className="visually-hidden" role="status" aria-live="polite">

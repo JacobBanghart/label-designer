@@ -342,12 +342,17 @@ export const inspector = {
   // Spoken name of a layer in a band the printer cannot print.
   "inspector.layers.unprintable": "{name}, where the printer can’t print",
 
-  // Hints under the reorderable Layers and Labels lists.
+  // Hints under the reorderable Layers and Labels lists. "Reorder" and "Done"
+  // are the Labels list's button ("library.panel.reorder", "library.panel.reorderDone"):
+  // use the same words.
   "inspector.reorder.layersTouch": "Tap a row to select it. ↑ and ↓ move it up or down the stack.",
-  "inspector.reorder.labelsTouch": "Use ↑ and ↓ beside a label to reorder.",
+  "inspector.reorder.labelsTouch": "Tap Reorder to change the order.",
   "inspector.reorder.layersMouse":
     "Shift-click to add to the selection. Drag or Alt+↑/↓ to reorder.",
-  "inspector.reorder.labelsMouse": "Drag, or press Alt+↑ / Alt+↓, to reorder.",
+  "inspector.reorder.labelsMouse": "Drag, press Alt+↑ / Alt+↓, or choose Reorder.",
+  // While the Labels list is in Reorder mode.
+  "inspector.reorder.labelsReorderingTouch": "Tap ↑ and ↓ to move labels, then Done.",
+  "inspector.reorder.labelsReorderingMouse": "Use ↑ and ↓, or drag. Done or Esc to finish.",
   // {name} is a row's name.
   "inspector.move.up": "Move {name} up",
   "inspector.move.down": "Move {name} down",

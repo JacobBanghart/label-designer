@@ -43,6 +43,16 @@ export const library = {
   "library.panel.deleted": "Deleted “{name}”",
   "library.panel.undo": "Undo",
   "library.panel.moved": "{name} moved to position {position} of {total}",
+  // Toggle button beside the Labels heading: turns on Reorder mode, where each
+  // label's delete button is swapped for Move up / Move down. Keep it short.
+  "library.panel.reorder": "Reorder",
+  // The same button while Reorder mode is on: ends it. Keep it short.
+  "library.panel.reorderDone": "Done",
+  // Spoken by screen readers when Reorder mode starts.
+  "library.panel.reorderOn":
+    "Reordering labels. Each label has Move up and Move down buttons. Press Done or Escape to finish.",
+  // Spoken by screen readers when Reorder mode ends.
+  "library.panel.reorderOff": "Done reordering labels.",
   "library.panel.clearFilterToReorderLabels": "Clear the filter to reorder labels.",
   "library.panel.clearFilterToReorder": "Clear the filter to reorder.",
   "library.panel.deleteNamed": "Delete {name}",

@@ -1,12 +1,13 @@
 /**
- * A row's Move up / Move down pair, for touch (see reorderMoves.ts), and in
- * the label list for a mouse too, on hover (`onHover`).
+ * A row's Move up / Move down pair: on touch in the Layers list (see
+ * reorderMoves.ts), and in the Labels list's Reorder mode for any pointer.
  *
- * Out of the tab order: a keyboard has Alt+Up / Alt+Down on the row itself,
- * and the list keeps its single tab stop. Screen readers on a phone move by
- * swiping, which reaches them. After a move the button keeps focus, or hands
- * it to its partner when the row reached an end, so the next tap or swipe
- * carries on from where it was.
+ * Out of the tab order unless `tabbable`: a keyboard has Alt+Up / Alt+Down on
+ * the row itself, and the list keeps its single tab stop. Screen readers on a
+ * phone move by swiping, which reaches them. Reorder mode is a deliberate
+ * choice to arrange, so there the buttons are tab stops. After a move the
+ * button keeps focus, or hands it to its partner when the row reached an end,
+ * so the next tap, swipe or Enter carries on from where it was.
  */
 
 import { useEffect, useRef } from "react";
@@ -19,14 +20,11 @@ interface Props {
   name: string;
   moves: Moves;
   onMove: (direction: "up" | "down") => void;
-  /**
-   * Shown only while the row is hovered or holds focus: a mouse's way to
-   * reorder without dragging, out of the way the rest of the time.
-   */
-  onHover?: boolean;
+  /** In the tab order (the Labels list's Reorder mode). */
+  tabbable?: boolean;
 }
 
-export function MoveButtons({ name, moves, onMove, onHover = false }: Props) {
+export function MoveButtons({ name, moves, onMove, tabbable = false }: Props) {
   const up = useRef<HTMLButtonElement>(null);
   const down = useRef<HTMLButtonElement>(null);
   /** The button just pressed, which should still have focus after the move. */
@@ -53,11 +51,11 @@ export function MoveButtons({ name, moves, onMove, onHover = false }: Props) {
   if (!moves.up && !moves.down) return null;
 
   return (
-    <span className={onHover ? "move-buttons on-hover" : "move-buttons"}>
+    <span className="move-buttons">
       <button
         ref={up}
         type="button"
-        tabIndex={-1}
+        tabIndex={tabbable ? 0 : -1}
         aria-label={t("inspector.move.up", { name })}
         disabled={!moves.up}
         onClick={() => press("up")}
@@ -67,7 +65,7 @@ export function MoveButtons({ name, moves, onMove, onHover = false }: Props) {
       <button
         ref={down}
         type="button"
-        tabIndex={-1}
+        tabIndex={tabbable ? 0 : -1}
         aria-label={t("inspector.move.down", { name })}
         disabled={!moves.down}
         onClick={() => press("down")}
