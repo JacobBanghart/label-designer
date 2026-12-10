@@ -1,5 +1,5 @@
 /**
- * Who hosts this copy of the app, for the "Hosting sponsored by" line.
+ * Who hosts this copy of the app, for the "Powered by" credit.
  *
  * The line must only appear where the sponsor really serves the app: not on
  * the Cloudflare deploy, and not on anyone's self-hosted copy. The host says

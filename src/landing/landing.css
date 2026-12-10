@@ -309,6 +309,16 @@ body.why {
   color: var(--muted);
 }
 
+.why-footer #why-sponsor:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.why-footer #why-sponsor a {
+  display: inline-flex;
+}
+
 /* The page in every language: its own row at the foot of the footer. */
 .why-langs {
   display: flex;

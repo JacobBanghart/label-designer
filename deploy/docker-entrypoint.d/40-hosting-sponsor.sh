@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes /hosting.json when HOSTING_SPONSOR is set, so the app can thank
-# whoever hosts this copy ("Hosting sponsored by ..."). Self-hosters leave it
+# whoever hosts this copy ("Powered by ..."). Self-hosters leave it
 # unset and the file is absent (404), so nothing is shown.
 #
 # Runs from the nginx image's entrypoint at every start. The file goes to

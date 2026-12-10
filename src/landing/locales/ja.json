@@ -65,7 +65,7 @@
   "footer.license": "MIT ライセンス",
   "footer.source": "ソースコード",
   "footer.donate": "寄付",
-  "footer.sponsor": "ホスティング提供：{sponsor}",
+  "footer.sponsor": "提供：{sponsor}",
   "langs.label": "言語",
   "ld.description": "ブラウザーで動作する、サーマルプリンター用の無料ラベルデザインツール。USB 印刷対応、オフライン動作、アカウント不要。",
   "ld.operatingSystem": "任意（Web ブラウザー）",

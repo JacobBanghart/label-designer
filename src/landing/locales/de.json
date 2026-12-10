@@ -65,7 +65,7 @@
   "footer.license": "MIT-Lizenz",
   "footer.source": "Quellcode",
   "footer.donate": "Spenden",
-  "footer.sponsor": "Hosting gesponsert von {sponsor}",
+  "footer.sponsor": "Bereitgestellt von {sponsor}",
   "langs.label": "Sprachen",
   "ld.description": "Ein kostenloser Etikettendesigner für Thermodrucker, der im Browser läuft. Druckt per USB, funktioniert offline, ohne Konto.",
   "ld.operatingSystem": "Alle (Webbrowser)",

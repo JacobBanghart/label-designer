@@ -14,7 +14,7 @@ export const DONATE_URL: string = "";
 /** The source code. */
 export const SOURCE_URL = "https://github.com/JacobBanghart/label-designer";
 
-/** The sponsor's site, for the "Hosting sponsored by" line (see hosting.ts). */
+/** The sponsor's site, for the "Powered by" credit (see hosting.ts). */
 export const FERRIX_URL = "https://ferrix.systems";
 
 /**
@@ -32,3 +32,14 @@ export function privacyPage(locale: Locale): string {
 
 /** The translation catalogs, for "fix a translation" links. */
 export const TRANSLATIONS_URL = `${SOURCE_URL}/tree/main/src/i18n/locales`;
+
+/**
+ * Ferrix's own wordmark (their light-background logo, unaltered apart from
+ * size), shown in the "Powered by" credit. The alt text is their brand name.
+ */
+export const FERRIX_LOGO = {
+  src: "/sponsors/ferrix.png",
+  alt: "Ferrix Systems",
+  width: 226,
+  height: 72,
+} as const;

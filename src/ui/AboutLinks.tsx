@@ -7,7 +7,14 @@
  * the open label's undo history.
  */
 
-import { DONATE_URL, FERRIX_URL, privacyPage, SOURCE_URL, landingPage } from "../site/links.ts";
+import {
+  DONATE_URL,
+  FERRIX_LOGO,
+  FERRIX_URL,
+  privacyPage,
+  SOURCE_URL,
+  landingPage,
+} from "../site/links.ts";
 import { rich, useLocale, useT } from "../i18n/react.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
 
@@ -37,15 +44,21 @@ export function AboutLinks() {
   );
 }
 
-/** "Hosting sponsored by Ferrix": a credit, not an ad. Only where Ferrix hosts. */
+/** "Powered by" and Ferrix's logo: a credit, not an ad. Only where Ferrix hosts. */
 export function HostingSponsorLine() {
   const t = useT();
   return (
     <span className="hosting-sponsor">
       {rich(t("app.about.sponsor"), {
-        link: (text) => (
+        link: () => (
           <a href={FERRIX_URL} target="_blank" rel="sponsored noopener">
-            {text}
+            <img
+              className="sponsor-logo"
+              src={FERRIX_LOGO.src}
+              alt={FERRIX_LOGO.alt}
+              width={FERRIX_LOGO.width}
+              height={FERRIX_LOGO.height}
+            />
           </a>
         ),
       })}

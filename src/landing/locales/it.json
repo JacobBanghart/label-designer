@@ -65,7 +65,7 @@
   "footer.license": "Licenza MIT",
   "footer.source": "Codice sorgente",
   "footer.donate": "Dona",
-  "footer.sponsor": "Hosting offerto da {sponsor}",
+  "footer.sponsor": "Offerto da {sponsor}",
   "langs.label": "Lingue",
   "ld.description": "Un designer di etichette gratuito per stampanti termiche che funziona nel browser. Stampa via USB, funziona offline, senza account.",
   "ld.operatingSystem": "Qualsiasi (browser web)",

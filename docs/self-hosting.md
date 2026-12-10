@@ -23,7 +23,7 @@ straight to `/app` (`public/skip-to-app.js`), unless it came from a link on
 the site or the address ends in `?home`.
 
 `/hosting.json` is optional. A host that sponsors the public instance writes
-`{"sponsor":"ferrix"}` there, and the app then shows a "Hosting sponsored by"
+`{"sponsor":"ferrix"}` there, and the app then shows a "Powered by"
 line. Leave it out on your own copy; any 404 means "no sponsor". Donate links
 appear only once `DONATE_URL` in `src/site/links.ts` is set.
 

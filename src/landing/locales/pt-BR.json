@@ -65,7 +65,7 @@
   "footer.license": "Licença MIT",
   "footer.source": "Código-fonte",
   "footer.donate": "Doar",
-  "footer.sponsor": "Hospedagem patrocinada pela {sponsor}",
+  "footer.sponsor": "Com tecnologia {sponsor}",
   "langs.label": "Idiomas",
   "ld.description": "Um designer de etiquetas grátis para impressoras térmicas que roda no navegador. Imprime por USB, funciona offline, sem conta.",
   "ld.operatingSystem": "Qualquer um (navegador web)",

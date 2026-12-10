@@ -4008,13 +4008,21 @@ dialog.modal[data-scroll~="down"]::after {
 }
 
 .hosting-sponsor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.hosting-sponsor a {
+  display: inline-flex;
 }
 
 .about-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 14px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
@@ -4024,6 +4032,14 @@ dialog.modal[data-scroll~="down"]::after {
 
 .about-links .hosting-sponsor {
   font-size: inherit;
+}
+
+/* Ferrix's wordmark in the "Powered by" credit (AboutLinks.tsx, landing). */
+.sponsor-logo {
+  display: inline-block;
+  width: auto;
+  height: 26px;
+  vertical-align: middle;
 }
 
 .language-picker {

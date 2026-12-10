@@ -65,7 +65,7 @@
   "footer.license": "MIT-licentie",
   "footer.source": "Broncode",
   "footer.donate": "Doneren",
-  "footer.sponsor": "Hosting gesponsord door {sponsor}",
+  "footer.sponsor": "Mogelijk gemaakt door {sponsor}",
   "langs.label": "Talen",
   "ld.description": "Een gratis etiketontwerper voor thermische printers die in de browser draait. Print via USB, werkt offline, geen account.",
   "ld.operatingSystem": "Elk (webbrowser)",

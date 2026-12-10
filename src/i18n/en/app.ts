@@ -240,7 +240,8 @@ export const app = {
   "app.about.donate": "Donate",
   "app.about.line": "No BS Labels: free, MIT licensed",
   // Keep the sponsor's name, Ferrix, inside <link>.
-  "app.about.sponsor": "Hosting sponsored by <link>Ferrix</link>",
+  // <link> is Ferrix's logo (an image): keep the tag; only the words around it are shown.
+  "app.about.sponsor": "Powered by <link>Ferrix</link>",
 
   // The phone's More sheet
   "app.more.title": "Label options",

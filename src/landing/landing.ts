@@ -1,7 +1,7 @@
 /**
  * The landing page's script (index.html, and its translations at /de/ etc.).
  * The page is plain HTML and reads fine without it; this only adds what depends on configuration: the donate link
- * (DONATE_URL) and the "Hosting sponsored by" line (hosting.ts). It also
+ * (DONATE_URL) and the "Powered by" credit (hosting.ts). It also
  * registers the service worker, so a first visit that lands here keeps the
  * whole app, this page included, for offline use.
  */
@@ -10,7 +10,7 @@ import "../ui/app.css";
 import "./landing.css";
 
 import { type HostingSponsor, loadHosting, readStoredHosting } from "../site/hosting.ts";
-import { DONATE_URL, FERRIX_URL } from "../site/links.ts";
+import { DONATE_URL, FERRIX_LOGO, FERRIX_URL } from "../site/links.ts";
 
 function link(href: string, text: string, rel?: string): HTMLAnchorElement {
   const a = document.createElement("a");
@@ -35,9 +35,14 @@ function showSponsor(sponsor: HostingSponsor | null) {
   sponsorSlot.hidden = sponsor !== "ferrix";
   if (sponsor === "ferrix") {
     const [before = "", after = ""] = (
-      sponsorSlot.dataset.template ?? "Hosting sponsored by {sponsor}"
+      sponsorSlot.dataset.template ?? "Powered by {sponsor}"
     ).split("{sponsor}");
-    sponsorSlot.append(before, link(FERRIX_URL, "Ferrix", "sponsored noopener"), after);
+    const logo = document.createElement("img");
+    logo.className = "sponsor-logo";
+    Object.assign(logo, FERRIX_LOGO);
+    const credit = link(FERRIX_URL, "", "sponsored noopener");
+    credit.append(logo);
+    sponsorSlot.append(before, credit, after);
   }
 }
 showSponsor(readStoredHosting());

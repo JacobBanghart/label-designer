@@ -65,7 +65,7 @@
   "footer.license": "MIT 许可",
   "footer.source": "源代码",
   "footer.donate": "捐助",
-  "footer.sponsor": "托管由 {sponsor} 赞助",
+  "footer.sponsor": "技术支持：{sponsor}",
   "langs.label": "语言",
   "ld.description": "免费的热敏打印机标签设计工具，在浏览器中运行。支持 USB 打印，可离线使用，无需账号。",
   "ld.operatingSystem": "任意（Web 浏览器）",

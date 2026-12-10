@@ -65,7 +65,7 @@
   "footer.license": "Sous licence MIT",
   "footer.source": "Code source",
   "footer.donate": "Faire un don",
-  "footer.sponsor": "Hébergement offert par {sponsor}",
+  "footer.sponsor": "Propulsé par {sponsor}",
   "langs.label": "Langues",
   "ld.description": "Un créateur d’étiquettes gratuit pour imprimantes thermiques, qui fonctionne dans le navigateur. Impression USB, fonctionne hors ligne, sans compte.",
   "ld.operatingSystem": "Tous (navigateur web)",
