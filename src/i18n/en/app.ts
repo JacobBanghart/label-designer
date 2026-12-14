@@ -127,6 +127,14 @@ export const app = {
     "its merge data is larger than {kb} KB, the most a link can carry. Import the data as a file instead.",
   "app.link.dataWithoutLabel": "it has merge data but no label.",
 
+  // An AI agent running in this browser used one of the editor's agent tools
+  // (WebMCP, docs/agents.md) to change the open label. Shown so the person
+  // always sees it happen; their Undo reverses it.
+  "app.agent.changed": "An AI agent in this browser changed the label. Undo reverses it.",
+  // The same, for the label's merge data.
+  "app.agent.dataSet":
+    "An AI agent in this browser replaced the merge data: {rows, plural, one {# record} other {# records}}.",
+
   // Labels: saving, duplicating, deleting
   "app.saveFailed": "Could not save.",
   // Name given to a duplicated label.

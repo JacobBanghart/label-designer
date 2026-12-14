@@ -93,6 +93,7 @@ import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.t
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
 import { useLabelLink } from "./labelLink.ts";
+import { useWebMcp } from "./useWebMcp.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
@@ -938,22 +939,27 @@ export function App() {
 
   // A label link (/app#label=..., docs/agents.md) opens like an imported file.
   // It never prints: the person checks the label and presses Print.
-  // Its merge data, if any, is read as an imported CSV file is.
-  useLabelLink(
-    (json, csv) => {
-      const failed = (error: string) => t("app.link.failed", { error });
-      if (csv === null) {
-        openLabelJson(json, failed);
-        return;
-      }
-      const table = parseCsv(csv);
-      if (!table.ok) {
-        showStatus("error", failed(t("app.link.badData", { error: table.error })));
-        return;
-      }
-      openLabelJson(json, failed, { names: table.parsed.headers, records: table.parsed.rows });
-    },
-    (reason) => showStatus("error", t("app.link.failed", { error: reason })),
+  /**
+   * Open a label and its merge data (CSV, or null) as a label link carries
+   * them: the data is read as an imported CSV file is. Also how an agent's
+   * open_label tool opens one (src/webmcp).
+   */
+  const openLinkedLabel = (json: string, csv: string | null) => {
+    const failed = (error: string) => t("app.link.failed", { error });
+    if (csv === null) {
+      openLabelJson(json, failed);
+      return;
+    }
+    const table = parseCsv(csv);
+    if (!table.ok) {
+      showStatus("error", failed(t("app.link.badData", { error: table.error })));
+      return;
+    }
+    openLabelJson(json, failed, { names: table.parsed.headers, records: table.parsed.rows });
+  };
+
+  useLabelLink(openLinkedLabel, (reason) =>
+    showStatus("error", t("app.link.failed", { error: reason })),
   );
 
   /**
@@ -1163,6 +1169,21 @@ export function App() {
     },
     ...mergeExport.actions,
   ];
+
+  // Tools for an AI agent in this browser (WebMCP), when the browser has it.
+  // They change the label the way the editor's controls do; none prints.
+  useWebMcp({
+    doc: () => doc,
+    dataset: () => dataset,
+    dispatch,
+    openLabel: openLinkedLabel,
+    setData: (next) => replaceDataset(next, t("app.agent.dataSet", { rows: next.records.length })),
+    exportFile: async (format) => {
+      await exportActions.find((action) => action.id === format)?.run();
+    },
+    notify: () => toast.show({ message: t("app.agent.changed") }),
+    settle: () => new Promise((resolve) => setTimeout(resolve, 50)),
+  });
   /** The PDF export, offered beside the print checklist on phones and tablets. */
   const exportPdfNow = () => void exportActions.find((action) => action.id === "pdf")?.run();
 

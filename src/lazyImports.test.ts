@@ -44,3 +44,14 @@ describe("the spreadsheet reader loads on demand", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("the WebMCP tools load only in a browser that has WebMCP", () => {
+  it("are only ever imported dynamically (or for types), outside their own folder", () => {
+    const pattern = /^\s*import\s+(?!type\b)[^;]*?from\s*["'][^"']*webmcp\/[^"']*["']/m;
+    const offenders = Object.entries(sources)
+      .filter(([path]) => !path.includes("/webmcp/"))
+      .filter(([, source]) => pattern.test(source))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+});

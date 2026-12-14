@@ -84,6 +84,8 @@
   "app.link.badData": "de samenvoeggegevens konden niet worden gelezen ({error}).",
   "app.link.dataTooLarge": "de samenvoeggegevens zijn groter dan {kb} KB, het maximum dat een link kan bevatten. Importeer de gegevens in plaats daarvan als bestand.",
   "app.link.dataWithoutLabel": "de link bevat samenvoeggegevens maar geen etiket.",
+  "app.agent.changed": "Een AI-agent in deze browser heeft het etiket gewijzigd. Ongedaan maken draait het terug.",
+  "app.agent.dataSet": "Een AI-agent in deze browser heeft de samenvoeggegevens vervangen: {rows, plural, one {# record} other {# records}}.",
   "app.saveFailed": "Kan niet opslaan.",
   "app.duplicate.name": "{name} kopie",
   "app.duplicate.selectBarcodes": "{count, plural, one {Barcode selecteren} other {Barcodes selecteren}}",

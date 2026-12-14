@@ -84,6 +84,8 @@
   "app.link.badData": "ses données de fusion sont illisibles ({error}).",
   "app.link.dataTooLarge": "ses données de fusion dépassent {kb} Ko, le maximum qu’un lien peut contenir. Importez plutôt les données comme fichier.",
   "app.link.dataWithoutLabel": "il contient des données de fusion mais aucune étiquette.",
+  "app.agent.changed": "Un agent IA dans ce navigateur a modifié l’étiquette. Annuler rétablit l’état précédent.",
+  "app.agent.dataSet": "Un agent IA dans ce navigateur a remplacé les données de fusion : {rows, plural, one {# enregistrement} other {# enregistrements}}.",
   "app.saveFailed": "Impossible d’enregistrer.",
   "app.duplicate.name": "{name} copie",
   "app.duplicate.selectBarcodes": "{count, plural, one {Sélectionner le code-barres} other {Sélectionner les codes-barres}}",

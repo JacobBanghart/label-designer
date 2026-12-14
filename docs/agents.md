@@ -5,13 +5,16 @@ orders" or "make price tags for these 30 items". This page is for those
 agents, and for people building them: how an agent can make a label in No BS
 Labels without clicking through the editor, and hand it to a person to print.
 
-Three pieces, all static files with no server behind them:
+The pieces, all static, with no server behind them:
 
 1. [`/llms.txt`](#llmstxt), a short description of the app for language
    models.
 2. [A JSON Schema](#the-label-format) for the label format.
 3. [Label links](#label-links), `/app#label=...`, which open a label the
-   agent wrote straight in the person's editor.
+   agent wrote straight in the person's editor, with its merge data if it
+   has any.
+4. [WebMCP tools](#webmcp-tools-in-the-editor) in the editor, for an agent
+   running in the person's browser, where the browser supports it.
 
 What doesn't change: there is no backend and no account, the person's labels
 and data stay in their browser, and **printing is always the person's call**.
@@ -264,12 +267,44 @@ labels or data, or make the page contact another server (the Content Security
 Policy allows only the app's own site).
 Opening the same bad link twice does nothing more than opening it once.
 
+## WebMCP tools in the editor
+
+[WebMCP](https://github.com/webmachinelearning/webmcp) lets a web page offer
+tools to an AI agent running in the same browser. It is a W3C community group
+draft, not a standard, and as of December 2026 only Chrome has it, in an
+origin trial or behind `chrome://flags/#enable-webmcp-testing`. Where the
+browser has it (`document.modelContext`, or the older
+`navigator.modelContext`), the editor registers these tools:
+
+| Tool             | What it does                                                           |
+| ---------------- | ---------------------------------------------------------------------- |
+| `get_label`      | The open label's JSON, size in dots, merge data columns and problems   |
+| `open_label`     | Opens a label JSON (and optional CSV) as a new label, as a link does   |
+| `set_label_size` | Changes the stock (`sizeId` or `customSize`) and orientation           |
+| `add_text`       | Adds a text box, optionally bound to a data column                     |
+| `add_barcode`    | Adds any barcode the app makes; refuses bad check digits or tiny boxes |
+| `add_qr_code`    | Adds a QR code                                                         |
+| `set_merge_data` | Replaces the open label's merge data with CSV                          |
+| `export_file`    | Downloads PNG, PDF, ZPL or JSON, as the Export menu does               |
+
+- **There is no print tool**, on purpose. The person presses Print.
+- **Every change shows on screen and can be undone**: each tool goes through
+  the same editor actions as a click, with a notice saying an agent made the
+  change.
+- **In any other browser it costs nothing**: the tools are a separate file
+  loaded only when the browser has WebMCP.
+- Tool results are JSON text: `{"ok": true, ...}` or
+  `{"ok": false, "error": "..."}`, with a reason the agent can act on.
+
+The tools are in [`src/webmcp/tools.ts`](../src/webmcp/tools.ts). Everything
+that depends on the browser API, which still changes every few Chrome
+releases, is in [`src/webmcp/adapter.ts`](../src/webmcp/adapter.ts).
+
 ## Not built yet
 
 These are open in
 [issue #2](https://github.com/JacobBanghart/label-designer/issues/2):
 
-- **WebMCP** tools in the page, for an agent running in the person's browser.
 - **A command-line tool and MCP server** that render a label file to PNG,
   PDF, ZPL, TSPL or ESC/POS on the person's own machine.
 - Testing all of this with real agents.

@@ -84,6 +84,8 @@
   "app.link.badData": "seine Seriendaten konnten nicht gelesen werden ({error}).",
   "app.link.dataTooLarge": "seine Seriendaten sind größer als {kb} KB, mehr kann ein Link nicht tragen. Importiere die Daten stattdessen als Datei.",
   "app.link.dataWithoutLabel": "er enthält Seriendaten, aber kein Etikett.",
+  "app.agent.changed": "Ein KI-Agent in diesem Browser hat das Etikett geändert. Rückgängig macht es ungeschehen.",
+  "app.agent.dataSet": "Ein KI-Agent in diesem Browser hat die Seriendaten ersetzt: {rows, plural, one {# Datensatz} other {# Datensätze}}.",
   "app.saveFailed": "Speichern fehlgeschlagen.",
   "app.duplicate.name": "{name} Kopie",
   "app.duplicate.selectBarcodes": "{count, plural, one {Barcode auswählen} other {Barcodes auswählen}}",

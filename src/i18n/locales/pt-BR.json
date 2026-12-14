@@ -84,6 +84,8 @@
   "app.link.badData": "não foi possível ler os dados de mesclagem ({error}).",
   "app.link.dataTooLarge": "os dados de mesclagem têm mais de {kb} KB, o máximo que um link comporta. Importe os dados como arquivo no lugar.",
   "app.link.dataWithoutLabel": "ele tem dados de mesclagem, mas nenhuma etiqueta.",
+  "app.agent.changed": "Um agente de IA neste navegador alterou a etiqueta. Desfazer reverte a mudança.",
+  "app.agent.dataSet": "Um agente de IA neste navegador substituiu os dados de mesclagem: {rows, plural, one {# registro} other {# registros}}.",
   "app.saveFailed": "Não foi possível salvar.",
   "app.duplicate.name": "Cópia de {name}",
   "app.duplicate.selectBarcodes": "{count, plural, one {Selecionar código de barras} other {Selecionar códigos de barras}}",

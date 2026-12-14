@@ -84,6 +84,8 @@
   "app.link.badData": "差し込みデータを読み取れませんでした（{error}）。",
   "app.link.dataTooLarge": "差し込みデータが {kb} KB を超えています。リンクで渡せるのはここまでです。代わりにデータをファイルとしてインポートしてください。",
   "app.link.dataWithoutLabel": "差し込みデータはありますが、ラベルがありません。",
+  "app.agent.changed": "このブラウザーの AI エージェントがラベルを変更しました。「元に戻す」で取り消せます。",
+  "app.agent.dataSet": "このブラウザーの AI エージェントが差し込みデータを置き換えました：{rows, plural, other {# 件のレコード}}。",
   "app.saveFailed": "保存できませんでした。",
   "app.duplicate.name": "{name} のコピー",
   "app.duplicate.selectBarcodes": "{count, plural, other {バーコードを選択}}",

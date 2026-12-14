@@ -84,6 +84,8 @@
   "app.link.badData": "无法读取其合并数据（{error}）。",
   "app.link.dataTooLarge": "其合并数据超过 {kb} KB，这是链接能携带的上限。请改为将数据作为文件导入。",
   "app.link.dataWithoutLabel": "它包含合并数据，但没有标签。",
+  "app.agent.changed": "此浏览器中的 AI 代理更改了标签。撤销即可还原。",
+  "app.agent.dataSet": "此浏览器中的 AI 代理替换了合并数据：{rows, plural, other {# 条记录}}。",
   "app.saveFailed": "无法保存。",
   "app.duplicate.name": "{name} 副本",
   "app.duplicate.selectBarcodes": "{count, plural, other {选中条码}}",

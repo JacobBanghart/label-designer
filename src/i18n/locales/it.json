@@ -84,6 +84,8 @@
   "app.link.badData": "impossibile leggere i suoi dati di unione ({error}).",
   "app.link.dataTooLarge": "i suoi dati di unione superano {kb} KB, il massimo che un link può contenere. Importa invece i dati come file.",
   "app.link.dataWithoutLabel": "contiene dati di unione ma nessuna etichetta.",
+  "app.agent.changed": "Un agente IA in questo browser ha modificato l’etichetta. Annulla la ripristina.",
+  "app.agent.dataSet": "Un agente IA in questo browser ha sostituito i dati di unione: {rows, plural, one {# record} other {# record}}.",
   "app.saveFailed": "Impossibile salvare.",
   "app.duplicate.name": "{name} copia",
   "app.duplicate.selectBarcodes": "{count, plural, one {Seleziona il codice a barre} other {Seleziona i codici a barre}}",

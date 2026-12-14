@@ -84,6 +84,8 @@
   "app.link.badData": "no se pudieron leer sus datos de combinación ({error}).",
   "app.link.dataTooLarge": "sus datos de combinación pesan más de {kb} KB, lo máximo que cabe en un enlace. Importa los datos como archivo en su lugar.",
   "app.link.dataWithoutLabel": "tiene datos de combinación pero ninguna etiqueta.",
+  "app.agent.changed": "Un agente de IA en este navegador cambió la etiqueta. Deshacer lo revierte.",
+  "app.agent.dataSet": "Un agente de IA en este navegador reemplazó los datos de combinación: {rows, plural, one {# registro} other {# registros}}.",
   "app.saveFailed": "No se pudo guardar.",
   "app.duplicate.name": "{name} - copia",
   "app.duplicate.selectBarcodes": "{count, plural, one {Seleccionar código de barras} other {Seleccionar códigos de barras}}",
