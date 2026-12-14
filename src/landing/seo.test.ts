@@ -11,12 +11,36 @@ import { describe, expect, it } from "vite-plus/test";
 import source from "../../index.html?raw";
 import { landingPath, LOCALES } from "../i18n/locales.ts";
 import { htmlToText, landingMessages, landingVariant } from "./localize.ts";
-import { robotsTxt, sitemapXml, withNoindex } from "./seo.ts";
+import { liveLink, robotsTxt, sitemapXml, withNoindex, withTestCopyNote } from "./seo.ts";
 
 const origin = "https://labels.example";
 const catalogs = import.meta.glob<Record<string, string>>("./locales/*.json", {
   eager: true,
   import: "default",
+});
+
+describe("SITE_LIVE_ORIGIN", () => {
+  const live = "https://real.example";
+
+  it("shows the test-copy note on every landing variant, linked to the same page", () => {
+    const built = withTestCopyNote(source, live);
+    for (const locale of LOCALES) {
+      const messages = locale === "en" ? {} : (catalogs[`./locales/${locale}.json`] ?? {});
+      const html = liveLink(landingVariant(built, locale, messages, origin), landingPath(locale));
+      const note = /<p class="why-test-copy"[^>]*>[\s\S]*?<\/p>/.exec(html)![0];
+      expect(note, locale).not.toMatch(/\shidden\b/);
+      expect(note, locale).toContain(`<a href="${live}${landingPath(locale)}">real.example</a>`);
+      expect(html, locale).not.toContain("__LIVE_");
+    }
+  });
+
+  it("removes the note and its comment from every other build", () => {
+    const html = withTestCopyNote(source, "");
+    expect(html).not.toContain("why-test-copy");
+    expect(html).not.toContain("__LIVE_");
+    expect(html).not.toContain("SITE_LIVE_ORIGIN");
+    expect(html).toContain("The landing page, served at /.");
+  });
 });
 
 describe("SITE_NOINDEX", () => {

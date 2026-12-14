@@ -29,11 +29,13 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
-# Optional: the copy's public address (canonical links, sitemap) and whether to
-# keep it out of search results. See SITE_ORIGIN and SITE_NOINDEX in
-# vite.config.ts. Unset, the image suits any host.
+# Optional: the copy's public address (canonical links, sitemap), whether to
+# keep it out of search results, and the real site a test copy points to. See
+# SITE_ORIGIN, SITE_NOINDEX and SITE_LIVE_ORIGIN in vite.config.ts. Unset, the
+# image suits any host.
 ARG SITE_ORIGIN=""
 ARG SITE_NOINDEX=""
+ARG SITE_LIVE_ORIGIN=""
 # public/_headers and _redirects are Cloudflare's config for the hosted copy; nginx
 # carries the same rules in deploy/nginx.conf and would otherwise serve the
 # files themselves.

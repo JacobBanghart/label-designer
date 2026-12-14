@@ -8,7 +8,13 @@ import react from "@vitejs/plugin-react";
 
 import { landingPath, LOCALES } from "./src/i18n/locales.ts";
 import { landingVariant, type LandingMessages } from "./src/landing/localize.ts";
-import { robotsTxt, sitemapXml, withNoindex } from "./src/landing/seo.ts";
+import {
+  liveLink,
+  robotsTxt,
+  sitemapXml,
+  withNoindex,
+  withTestCopyNote,
+} from "./src/landing/seo.ts";
 
 /**
  * A new id for every build: the commit when CI builds, plus the time, so two
@@ -105,6 +111,22 @@ function siteNoindex(): boolean {
   throw new Error(`SITE_NOINDEX must be 1 or 0, got ${raw}`);
 }
 
+/**
+ * SITE_LIVE_ORIGIN (e.g. https://labels.example.com) marks this build as a
+ * test copy of the site at that origin: the landing page and the editor say
+ * so and link there (src/landing/seo.ts, src/site/testCopy.ts). The staging
+ * site sets it, along with SITE_NOINDEX.
+ */
+function siteLiveOrigin(): string {
+  const raw = process.env.SITE_LIVE_ORIGIN?.trim() ?? "";
+  if (raw === "") return "";
+  const url = new URL(raw);
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`SITE_LIVE_ORIGIN must be an http(s) origin, got ${raw}`);
+  }
+  return url.origin;
+}
+
 /** A translated landing page's messages (src/landing/locales/<locale>.json). */
 function landingCatalog(locale: string): LandingMessages {
   return JSON.parse(readFileSync(`src/landing/locales/${locale}.json`, "utf8")) as LandingMessages;
@@ -123,6 +145,7 @@ function landingCatalog(locale: string): LandingMessages {
 function seoPlugin(): Plugin {
   const origin = siteOrigin();
   const noindex = siteNoindex();
+  const live = siteLiveOrigin();
   // index.html as built, before the English variant drops the build markers.
   let source = "";
   return {
@@ -140,8 +163,9 @@ function seoPlugin(): Plugin {
             `property="og:image" content="${origin}/`,
           );
         }
+        html = withTestCopyNote(html, live);
         source = html;
-        return landingVariant(html, "en", {}, origin);
+        return liveLink(landingVariant(html, "en", {}, origin), landingPath("en"));
       },
     },
     generateBundle() {
@@ -158,7 +182,10 @@ function seoPlugin(): Plugin {
         this.emitFile({
           type: "asset",
           fileName: `${landingPath(locale).slice(1)}index.html`,
-          source: landingVariant(source, locale, landingCatalog(locale), origin),
+          source: liveLink(
+            landingVariant(source, locale, landingCatalog(locale), origin),
+            landingPath(locale),
+          ),
         });
       }
 
@@ -172,7 +199,10 @@ function seoPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), serviceWorkerPlugin(), seoPlugin()],
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __LIVE_ORIGIN__: JSON.stringify(siteLiveOrigin()),
+  },
   build: {
     // Three pages: the landing page at / (plain HTML, a little JS), the
     // editor at /app, and the not-found page the hosts serve for unknown paths.

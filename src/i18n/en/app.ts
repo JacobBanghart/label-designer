@@ -233,6 +233,15 @@ export const app = {
   // Link to the page saying why this app exists.
   // Name of the app icon at the left of the toolbar, a link to the landing page.
   "app.home": "Home page",
+  // Bar across the top of a test copy of the app (the staging site). Saved
+  // labels live in the browser per site, so they don't follow people to the
+  // real site; the backup file moves them.
+  "app.testCopy.text":
+    "This is a test version. Labels saved here stay here: back them up, then import the file on the real site.",
+  // Button: download every saved label as one backup file. Short.
+  "app.testCopy.backup": "Back up",
+  // Link to the same editor on the real site.
+  "app.testCopy.open": "Go to the real site",
   "app.about.why": "Why",
   "app.about.privacy": "Privacy",
   // Link to the source code.

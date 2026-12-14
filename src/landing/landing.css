@@ -18,6 +18,21 @@ body.why {
   text-decoration-thickness: 1px;
 }
 
+/* Only on a test copy (the staging site; src/landing/seo.ts). */
+.why-test-copy {
+  margin: 0;
+  padding: 8px 24px;
+  background: var(--text);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+}
+
+.why .why-test-copy a {
+  color: #fff;
+  font-weight: 600;
+}
+
 .why-wrap {
   max-width: 1080px;
   margin: 0 auto;

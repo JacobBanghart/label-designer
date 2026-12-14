@@ -9,6 +9,42 @@
   height: 100dvh;
 }
 
+/* ---- test copy (src/ui/TestCopyBar.tsx) ---- */
+
+/* Only on a test copy (the staging site): ink, so it can't pass for part of
+   the editor, and no vermilion, which belongs to Print alone. */
+.test-copy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 16px;
+  background: var(--text);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.test-copy-bar button {
+  padding: 3px 10px;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.test-copy-bar a {
+  color: #fff;
+  text-underline-offset: 3px;
+}
+
+.test-copy-bar :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
 /* ---- toolbar ---- */
 
 .toolbar {

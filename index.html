@@ -138,6 +138,15 @@
       true of the code, so check it when the code changes. src/landing/landing.ts
       adds the donate and sponsor links, which depend on configuration.
     -->
+    <!--
+      Shown only on a test copy built with SITE_LIVE_ORIGIN (the staging site):
+      the build fills in the real site's address and drops `hidden`, or removes
+      the whole note when there is no real site to point to (src/landing/seo.ts).
+    -->
+    <p class="why-test-copy" role="note" hidden>
+      <span data-i18n="testCopy.text">This is a test version. The real site:</span>
+      <a href="__LIVE_PAGE__">__LIVE_HOST__</a>
+    </p>
     <div class="why-wrap">
       <header class="why-top">
         <a class="why-brand" href="/">

@@ -5,7 +5,7 @@ A free label maker for thermal printers that runs in your browser. Design a
 on a Rollo, Zebra, Brother, DYMO or receipt printer. No account, no
 install, no subscription, no ads.
 
-**[Open the editor](https://labels.jacobbanghart.com/app)** ·
+**[Open the editor](https://nobslabels.com/app)** ·
 [Run your own copy](docs/self-hosting.md) ·
 [Contribute](CONTRIBUTING.md)
 

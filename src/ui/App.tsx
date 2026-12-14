@@ -83,6 +83,7 @@ import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
 import { Toast, useToast } from "./Toast.tsx";
 import { useAppUpdate } from "./appUpdate.ts";
+import { TestCopyBar } from "./TestCopyBar.tsx";
 import { UpdateNotice } from "./UpdateNotice.tsx";
 import { IntroCard } from "./IntroCard.tsx";
 import { PreflightWarning, usePreflight } from "./Preflight.tsx";
@@ -1127,6 +1128,7 @@ export function App() {
 
   return (
     <div className="app">
+      <TestCopyBar onBackUp={exportAllLabels} />
       <header className="toolbar">
         <h1 className="visually-hidden">No BS Labels</h1>
         {/* Same tab: the label is already saved, and skip-to-app.js lets a
