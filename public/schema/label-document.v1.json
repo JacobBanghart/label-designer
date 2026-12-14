@@ -1,0 +1,584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nobslabels.com/schema/label-document.v1.json",
+  "title": "No BS Labels label document, format 1",
+  "description": "One label design: what Export → JSON writes and Import (or a /app#label= link) reads. Every position and size is in device pixels at the document's dpi: a 4x6 in label at 203 DPI is 812 x 1218 px portrait. Rendering is 1-bit black on white. See https://github.com/JacobBanghart/label-designer/blob/main/docs/agents.md.",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "The format version. A file with a higher number is refused by this version of the app."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The label's id. Optional: one is made up when absent, and an import that clashes with a different saved label gets a new one."
+    },
+    "name": {
+      "type": "string",
+      "description": "Shown in the label library."
+    },
+    "sizeId": {
+      "enum": [
+        "4x6",
+        "4x4",
+        "4x3",
+        "3x2",
+        "2.25x1.25",
+        "2x1",
+        "1.5x1",
+        "1x1",
+        "round108",
+        "round144",
+        "receipt80",
+        "receipt58",
+        "dymo-30252",
+        "dymo-99010",
+        "dymo-99012",
+        "dymo-30256",
+        "dymo-30323",
+        "dymo-30330",
+        "dymo-30334",
+        "dymo-30336",
+        "dymo-1744907",
+        "brother-dk1201",
+        "brother-dk1208",
+        "brother-dk1209",
+        "brother-dk1202",
+        "brother-dk2205",
+        "brother-dk2210",
+        "1.25x1",
+        "avery-5160",
+        "avery-5161",
+        "avery-5162",
+        "avery-5163",
+        "avery-5164",
+        "avery-5167",
+        "avery-5195",
+        "avery-22806",
+        "avery-l7160",
+        "avery-l7161",
+        "avery-l7163",
+        "avery-l7165",
+        "avery-l7173",
+        "custom"
+      ],
+      "description": "The label stock. \"4x6\" (shipping), \"4x4\", \"4x3\", \"3x2\", \"2.25x1.25\", \"2x1\", \"1.5x1\", \"1x1\" are inches, width across the printhead first; \"round108\"/\"round144\" are round stickers; \"receipt80\"/\"receipt58\" are receipt rolls; the rest are DYMO, Brother DK and Avery sheet stock by part number. \"custom\" requires customSize."
+    },
+    "customSize": {
+      "$ref": "#/$defs/customSize"
+    },
+    "orientation": {
+      "enum": ["portrait", "landscape"],
+      "description": "landscape swaps the stock's width and height: a 4x6 landscape label is 1218 x 812 px at 203 DPI."
+    },
+    "dpi": {
+      "enum": [203, 300],
+      "description": "The printer's resolution, and the unit of every pixel value in the document. Use 203 unless the printer is 300 DPI."
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/element"
+      },
+      "description": "Drawn in order: later elements on top."
+    }
+  },
+  "required": ["schemaVersion", "name", "sizeId", "orientation", "dpi", "elements"],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "sizeId": {
+        "const": "custom"
+      }
+    },
+    "required": ["sizeId"]
+  },
+  "then": {
+    "required": ["customSize"]
+  },
+  "else": {
+    "not": {
+      "required": ["customSize"]
+    }
+  },
+  "$defs": {
+    "customSize": {
+      "type": "object",
+      "description": "Stock dimensions in inches, as it comes off the roll (width across the printhead). Each side 0.5 to 12 in, and the shorter side at most 8 in. A round label has equal width and height.",
+      "properties": {
+        "shape": {
+          "enum": ["rect", "round"]
+        },
+        "widthIn": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 12
+        },
+        "heightIn": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 12
+        },
+        "cornerRadiusIn": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Die-cut corner radius of rectangular stock, at most half the shorter side."
+        }
+      },
+      "required": ["shape", "widthIn", "heightIn"],
+      "additionalProperties": false
+    },
+    "element": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/rect"
+        },
+        {
+          "$ref": "#/$defs/ellipse"
+        },
+        {
+          "$ref": "#/$defs/polyline"
+        },
+        {
+          "$ref": "#/$defs/image"
+        },
+        {
+          "$ref": "#/$defs/barcode"
+        }
+      ]
+    },
+    "text": {
+      "type": "object",
+      "description": "Text, wrapped to the box's width.",
+      "properties": {
+        "kind": {
+          "const": "text"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "text": {
+          "type": "string",
+          "description": "The text. \\n starts a new line."
+        },
+        "fontSizePx": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Font size in device pixels: points x dpi / 72, so 12 pt is about 34 px at 203 DPI."
+        },
+        "fontFamily": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A generic family or one of the bundled fonts. Anything else falls back to sans-serif.",
+          "examples": [
+            "sans-serif",
+            "serif",
+            "monospace",
+            "Inter",
+            "Roboto Condensed",
+            "Roboto Slab",
+            "Nunito",
+            "JetBrains Mono"
+          ]
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "align": {
+          "enum": ["left", "center", "right"]
+        },
+        "verticalAlign": {
+          "enum": ["top", "middle", "bottom"],
+          "description": "Where the lines sit in the box's height. Absent means top."
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Merge variable (a column name of the merge data) that supplies the text. The literal value is then only what shows without data."
+        },
+        "shrinkToFit": {
+          "type": "boolean",
+          "description": "Shrink the type until the text fits the box; fontSizePx is then the largest size."
+        },
+        "autoHeight": {
+          "type": "boolean",
+          "description": "Grow the box downward to fit every wrapped line. Ignored with shrinkToFit."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "text",
+        "fontSizePx",
+        "fontFamily",
+        "bold",
+        "italic",
+        "align"
+      ],
+      "additionalProperties": false
+    },
+    "rect": {
+      "type": "object",
+      "description": "A rectangle, outlined, filled black, or both.",
+      "properties": {
+        "kind": {
+          "const": "rect"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "strokeWidthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Outline thickness in device pixels; 0 for no outline."
+        },
+        "filled": {
+          "type": "boolean"
+        },
+        "cornerRadiusPx": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "strokeWidthPx",
+        "filled",
+        "cornerRadiusPx"
+      ],
+      "additionalProperties": false
+    },
+    "ellipse": {
+      "type": "object",
+      "description": "An ellipse filling the box, outlined, filled black, or both.",
+      "properties": {
+        "kind": {
+          "const": "ellipse"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "strokeWidthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Outline thickness in device pixels; 0 for no outline."
+        },
+        "filled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "strokeWidthPx",
+        "filled"
+      ],
+      "additionalProperties": false
+    },
+    "polyline": {
+      "type": "object",
+      "description": "A line, an arrow (head at the last point) or a freehand stroke.",
+      "properties": {
+        "kind": {
+          "enum": ["line", "arrow", "freehand"]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "strokeWidthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Outline thickness in device pixels; 0 for no outline."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "description": "Flat [x, y, x, y, ...] pairs, each 0 to 1 within the box; at least two points (four numbers) to draw anything. A horizontal line across its box is [0, 0.5, 1, 0.5] with heightPx 0."
+        },
+        "arrowHeadPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Arrowhead length in device pixels; 0 unless kind is arrow."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "strokeWidthPx",
+        "points",
+        "arrowHeadPx"
+      ],
+      "additionalProperties": false
+    },
+    "image": {
+      "type": "object",
+      "description": "A picture, reduced to black and white when printed.",
+      "properties": {
+        "kind": {
+          "const": "image"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "src": {
+          "type": "string",
+          "pattern": "^data:image/png;base64,",
+          "description": "A PNG as a data: URI, at most the label's pixel size. Other URLs are not loaded."
+        },
+        "halftone": {
+          "enum": ["threshold", "dither"],
+          "description": "threshold for logos and line art, dither for photos."
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "Luminance cut for threshold mode; 128 is a good start."
+        },
+        "invert": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string",
+          "description": "The file's name, shown in the layers list."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "src",
+        "halftone",
+        "threshold",
+        "invert"
+      ],
+      "additionalProperties": false
+    },
+    "barcode": {
+      "type": "object",
+      "description": "A 1D or 2D barcode. Bars are drawn a whole number of dots wide, centred in the box; a box too small for the value is an error and will not print. 2 to 3 dots per bar scans well at 203 DPI.",
+      "properties": {
+        "kind": {
+          "const": "barcode"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique within the document. Any string; the app's own are like \"text-3\"."
+        },
+        "x": {
+          "type": "number",
+          "description": "Left edge of the element's box, in device pixels from the label's left edge. May be negative or past the label (it is then clipped)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Top edge of the element's box, in device pixels from the label's top edge."
+        },
+        "widthPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box width in device pixels."
+        },
+        "heightPx": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Box height in device pixels. 0 for a horizontal line."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees about the box's centre. Usually 0."
+        },
+        "symbology": {
+          "enum": ["code128", "ean13", "qr", "code39", "itf14", "gs1_128", "datamatrix", "pdf417"]
+        },
+        "value": {
+          "type": "string",
+          "description": "What the barcode encodes. Check digits are verified, not added: ean13 takes a 13-digit EAN-13 or a 12-digit UPC-A, itf14 takes 14 digits; gs1_128 takes (AI)value pairs such as (01)09501101530003."
+        },
+        "ecc": {
+          "enum": ["L", "M", "Q", "H"],
+          "description": "QR error correction. Required for every symbology; only QR uses it. M is the usual choice."
+        },
+        "showText": {
+          "type": "boolean",
+          "description": "Print the value under a 1D barcode."
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Merge variable (a column name of the merge data) that supplies the value. The literal value is then only what shows without data."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "x",
+        "y",
+        "widthPx",
+        "heightPx",
+        "rotation",
+        "symbology",
+        "value",
+        "ecc",
+        "showText"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

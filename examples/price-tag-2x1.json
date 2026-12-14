@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "example-price-tag",
+  "name": "Price tag (merge)",
+  "sizeId": "2x1",
+  "orientation": "portrait",
+  "dpi": 203,
+  "elements": [
+    {
+      "id": "name",
+      "kind": "text",
+      "rotation": 0,
+      "fontFamily": "sans-serif",
+      "bold": true,
+      "italic": false,
+      "verticalAlign": "top",
+      "x": 12,
+      "y": 10,
+      "widthPx": 250,
+      "heightPx": 64,
+      "fontSizePx": 26,
+      "align": "left",
+      "text": "Ceramic mug\n12 oz, white",
+      "binding": "name",
+      "shrinkToFit": true
+    },
+    {
+      "id": "price",
+      "kind": "text",
+      "rotation": 0,
+      "fontFamily": "sans-serif",
+      "bold": true,
+      "italic": false,
+      "verticalAlign": "top",
+      "x": 262,
+      "y": 10,
+      "widthPx": 132,
+      "heightPx": 50,
+      "fontSizePx": 40,
+      "align": "right",
+      "text": "$9.99",
+      "binding": "price",
+      "shrinkToFit": true
+    },
+    {
+      "id": "sku",
+      "kind": "barcode",
+      "x": 60,
+      "y": 84,
+      "widthPx": 286,
+      "heightPx": 108,
+      "rotation": 0,
+      "symbology": "code128",
+      "value": "SKU-10042",
+      "ecc": "M",
+      "showText": true,
+      "binding": "sku"
+    }
+  ]
+}
