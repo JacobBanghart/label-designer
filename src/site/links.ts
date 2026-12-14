@@ -33,6 +33,9 @@ export function privacyPage(locale: Locale): string {
 /** The printer report form (a GitHub issue form, .github/ISSUE_TEMPLATE/printer-report.yml). */
 export const PRINTER_REPORT_URL = `${SOURCE_URL}/issues/new?template=printer-report.yml`;
 
+/** Every field the anonymous printer stats send, and how to turn them off. */
+export const TELEMETRY_DOC_URL = `${SOURCE_URL}/blob/main/docs/telemetry.md`;
+
 /** The translation catalogs, for "fix a translation" links. */
 export const TRANSLATIONS_URL = `${SOURCE_URL}/tree/main/src/i18n/locales`;
 

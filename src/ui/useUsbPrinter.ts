@@ -7,7 +7,7 @@
  * and the tab can never disagree about which printer is connected.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   forgetDevice,
@@ -41,8 +41,14 @@ export interface UsbPrinter {
   clearError: () => void;
 }
 
-export function useUsbPrinter(): UsbPrinter {
+/**
+ * `onConnected` hears of a printer picked in the chooser (not one already
+ * granted at page load): the printer stats' printer_connected.
+ */
+export function useUsbPrinter(onConnected?: (device: USBDevice) => void): UsbPrinter {
   const [device, setDevice] = useState<USBDevice | null>(null);
+  const connected = useRef(onConnected);
+  connected.current = onConnected;
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const notice = directUsbNotice(
@@ -74,6 +80,7 @@ export function useUsbPrinter(): UsbPrinter {
         return false;
       }
       setDevice(picked);
+      connected.current?.(picked);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

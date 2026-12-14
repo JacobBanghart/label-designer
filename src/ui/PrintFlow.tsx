@@ -28,6 +28,10 @@ import { t } from "../i18n/index.ts";
 import { useT } from "../i18n/react.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { getGrantedDevice } from "../transports/webusb/index.ts";
+import { getGrantedPort, portIdentity } from "../transports/webserial/index.ts";
+import type { DeviceIdentity } from "../transports/webusb/profile.ts";
+import { reportPrint } from "./printerStats.ts";
+import { TELEMETRY_BUILD } from "../site/telemetry.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { layOutSheets, nextStart, slotsPerSheet } from "../editor/sheetLayout.ts";
 import { printAlignmentSheet, printSheets } from "../transports/pdf/sheets.ts";
@@ -95,6 +99,28 @@ export type PrintTarget = "usb" | "serial" | "text" | "dialog";
 /** "Print failed: <why>", for the status line. */
 function printFailed(message: string | undefined): string {
   return t("print.flow.failed", { message: message ?? t("print.flow.unknownError") });
+}
+
+/** Each route's name in the printer stats. */
+const STATS_ROUTE = {
+  usb: "usb",
+  serial: "serial",
+  text: "textqueue",
+  dialog: "dialog",
+} as const satisfies Record<PrintTarget, string>;
+
+/** The printer a direct print went to, for the stats; null for the dialog routes. */
+async function statsDevice(target: PrintTarget): Promise<DeviceIdentity | null> {
+  try {
+    if (target === "usb") return await getGrantedDevice();
+    if (target === "serial") {
+      const port = await getGrantedPort();
+      return port && portIdentity(port);
+    }
+  } catch {
+    // Stats only: an unknown printer is still a count.
+  }
+  return null;
 }
 
 const TRANSPORT_FOR: Record<PrintTarget, string> = {
@@ -181,6 +207,14 @@ export function usePrintFlow(options: Options): {
     const transport = getTransport(TRANSPORT_FOR[target]);
     if (!transport) {
       showStatus("error", t("print.flow.noTransport"));
+      reportPrint({
+        transport: STATS_ROUTE[target],
+        device: null,
+        doc: latest.current.doc,
+        copies: latest.current.copies,
+        records: 1,
+        result: "no_transport",
+      });
       return;
     }
 
@@ -216,6 +250,23 @@ export function usePrintFlow(options: Options): {
 
     const now = latest.current;
     showStatus("info", renderingMessage(plan.run), { sticky: true });
+    // For the printer stats, after the fact: fire-and-forget, never awaited.
+    let reported = false;
+    const report = (result: Parameters<typeof reportPrint>[0]["result"], printed = plan.run) => {
+      if (reported || !TELEMETRY_BUILD) return;
+      reported = true;
+      void statsDevice(target).then((device) =>
+        reportPrint({
+          transport: STATS_ROUTE[target],
+          device,
+          doc: now.doc,
+          copies: printed.copies,
+          records: printed.records,
+          result,
+        }),
+      );
+    };
+    let rendered = false;
     try {
       const docs =
         plan.rows === null
@@ -223,6 +274,7 @@ export function usePrintFlow(options: Options): {
           : plan.rows.map((row) => resolveDocument(now.doc, now.dataset.records[row]!));
       const rasters: MonoRaster[] = [];
       for (const each of docs) rasters.push(await rasterizeDocument(each));
+      rendered = true;
 
       let result;
       let printed = plan.run;
@@ -241,6 +293,7 @@ export function usePrintFlow(options: Options): {
           rememberStart(now.doc.sizeId, nextStart(labels.length, sheet, placement.start));
         }
       } else result = await printAll(transport, rasters, { copies: now.copies });
+      report(result, printed);
       const printer =
         target === "usb"
           ? (await getGrantedDevice())?.productName
@@ -268,6 +321,7 @@ export function usePrintFlow(options: Options): {
       }
     } catch (err) {
       showStatus("error", printFailed(err instanceof Error ? err.message : String(err)));
+      report(rendered ? "unknown" : "render_failed");
     }
   }, []);
 

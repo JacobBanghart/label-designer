@@ -263,6 +263,28 @@ export const app = {
   // <link> is Ferrix's logo (an image): keep the tag; only the words around it are shown.
   "app.about.sponsor": "Powered by <link>Ferrix</link>",
 
+  // Anonymous printer stats (only on the official site). The notice is shown
+  // once on a first visit; the switch is in the Printer tab.
+  "app.stats.heading": "Printer stats",
+  // Checkbox in the Printer tab.
+  "app.stats.toggle": "Share anonymous printer stats",
+  // Under the checkbox. <link> opens the page listing every field sent.
+  "app.stats.hint":
+    "Which printers, printer languages and label sizes are used, and whether printing worked. Never your labels, names or files. <link>What's sent</link>",
+  // Instead of app.stats.hint when the browser has Global Privacy Control on.
+  "app.stats.gpc":
+    "Off: your browser asks sites not to share your data (Global Privacy Control), so nothing is sent.",
+  "app.stats.noticeLabel": "About printer stats",
+  "app.stats.notice":
+    "This site counts anonymous printer stats, to learn which printers and settings work. Never your labels, names or files.",
+  // Link: the page listing every field sent.
+  "app.stats.whatsSent": "What's sent",
+  // Button in the notice: turns the stats off.
+  "app.stats.turnOff": "Turn off",
+  "app.stats.close": "Close the note about printer stats",
+  // Shown after Turn off.
+  "app.stats.turnedOff": "Printer stats are off. The switch is in the Printer tab.",
+
   // The phone's More sheet
   "app.more.title": "Label options",
   "app.more.name": "Name",

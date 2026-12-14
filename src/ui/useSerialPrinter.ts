@@ -4,7 +4,7 @@
  * browser has no Web Serial, and then nothing about serial is shown.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   forgetPort,
@@ -29,8 +29,11 @@ export interface SerialPrinter {
   clearError: () => void;
 }
 
-export function useSerialPrinter(): SerialPrinter {
+/** `onConnected` hears of a port picked in the chooser, as in useUsbPrinter. */
+export function useSerialPrinter(onConnected?: (port: SerialPortLike) => void): SerialPrinter {
   const [port, setPort] = useState<SerialPortLike | null>(null);
+  const connected = useRef(onConnected);
+  connected.current = onConnected;
   const [error, setError] = useState<string | null>(null);
   const supported = isWebSerialSupported();
 
@@ -40,7 +43,10 @@ export function useSerialPrinter(): SerialPrinter {
     setError(null);
     try {
       const picked = await requestPort();
-      if (picked) setPort(picked);
+      if (picked) {
+        setPort(picked);
+        connected.current?.(picked);
+      }
       return picked !== null;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

@@ -135,7 +135,11 @@ import { SerialPanel } from "./SerialPanel.tsx";
 import { TextQueuePanel } from "./TextQueueSetup.tsx";
 import { useSerialPrinter } from "./useSerialPrinter.ts";
 import { WindowsPrintHelp } from "./WindowsPrintHelp.tsx";
-import { isTextQueueEnabled } from "../transports/textqueue/index.ts";
+import { isTextQueueEnabled, TEXT_QUEUE_PRINTER } from "../transports/textqueue/index.ts";
+import { portIdentity } from "../transports/webserial/index.ts";
+import { isReceiptDoc, reportConnected, reportTestPrint } from "./printerStats.ts";
+import { PrinterStatsNotice, PrinterStatsSetting, useTelemetryChoice } from "./PrinterStats.tsx";
+import { TELEMETRY_BUILD } from "../site/telemetry.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { importPdfFile } from "./pdfImport.ts";
@@ -186,6 +190,14 @@ const TOOL_KEYS: Record<string, Tool> = {
 /** Used for the first paint, before the ResizeObserver has measured. */
 const FALLBACK_SCALE = 0.4;
 
+/** The transports a Printer tab section's Test print goes through, by stats name. */
+const TEST_ROUTES = {
+  webusb: "usb",
+  webserial: "serial",
+  "zpl-text": "textqueue",
+} as const;
+type TestRoute = keyof typeof TEST_ROUTES;
+
 export function App() {
   const t = useT();
   const locale = useLocale();
@@ -229,14 +241,17 @@ export function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [unit, setUnit] = useDisplayUnit();
-  const usb = useUsbPrinter();
+  // Printer stats (docs/telemetry.md): which printer was picked, never a label.
+  const usb = useUsbPrinter((device) => reportConnected("usb", device, isReceiptDoc(doc)));
   const usbConnected = usb.device !== null;
   /**
    * ZPL exports use the settings USB printing would: the plugged-in printer's,
    * if any, and the toolbar's Copies as each label's ^PQ quantity.
    */
   const zplSettings = () => ({ ...loadProfile(usb.device).zpl, copies });
-  const serial = useSerialPrinter();
+  const serial = useSerialPrinter((port) =>
+    reportConnected("serial", portIdentity(port), isReceiptDoc(doc)),
+  );
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
   /** The Windows options, opened when Windows refuses a USB printer at print time. */
   const [windowsHelpOpen, setWindowsHelpOpen] = useState(false);
@@ -312,6 +327,7 @@ export function App() {
     useCallback(() => toast.show({ message: t("app.offlineReady") }), [toast.show, t]),
   );
   const userTemplates = useUserTemplates(toast.show);
+  const stats = useTelemetryChoice();
   const confirm = useConfirm();
   /** The open document, for an Undo pressed seconds after the action it undoes. */
   const docRef = useRef(doc);
@@ -1037,14 +1053,32 @@ export function App() {
   const handlePrint = printFlow.print;
 
   /** Print the calibration label through one transport; resolves to an error, or null. */
-  const testPrintVia = async (id: string): Promise<string | null> => {
+  const testPrintVia = async (id: TestRoute): Promise<string | null> => {
+    const route = TEST_ROUTES[id];
+    const device =
+      route === "usb"
+        ? usb.device
+        : route === "serial"
+          ? serial.port && portIdentity(serial.port)
+          : TEXT_QUEUE_PRINTER;
     const transport = getTransport(id);
-    if (!transport) return t("app.print.routeUnavailable");
+    if (!transport) {
+      reportTestPrint(route, device, doc, "no_transport");
+      return t("app.print.routeUnavailable");
+    }
+    let raster;
     try {
-      const raster = await rasterizeDocument(createAlignmentDoc(doc));
+      raster = await rasterizeDocument(createAlignmentDoc(doc));
+    } catch (err) {
+      reportTestPrint(route, device, doc, "render_failed");
+      return err instanceof Error ? err.message : String(err);
+    }
+    try {
       const result = await transport.print(raster, { copies: 1 });
+      reportTestPrint(route, device, doc, result);
       return result.ok ? null : (result.message ?? t("app.print.testFailed"));
     } catch (err) {
+      reportTestPrint(route, device, doc, "unknown");
       return err instanceof Error ? err.message : String(err);
     }
   };
@@ -1693,6 +1727,17 @@ export function App() {
             <Toast toast={toast.toast} dismiss={toast.dismiss} />
             <UpdateNotice update={appUpdate} />
             <IntroCard />
+            {TELEMETRY_BUILD && (
+              <PrinterStatsNotice
+                choice={stats}
+                onTurnedOff={() =>
+                  toast.show({
+                    message: t("app.stats.turnedOff"),
+                    action: { label: t("app.undo"), run: () => stats.setOn(true) },
+                  })
+                }
+              />
+            )}
           </div>
         </main>
 
@@ -1935,6 +1980,7 @@ export function App() {
                   onReminderChange={printReminder.setEnabled}
                   onExportPdf={() => exportPdfNow()}
                 />
+                {TELEMETRY_BUILD && <PrinterStatsSetting choice={stats} />}
                 <div className="printer-panel">
                   <h2>{t("app.diagnostics")}</h2>
                   <button
