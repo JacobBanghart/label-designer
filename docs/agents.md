@@ -15,6 +15,8 @@ The pieces, all static, with no server behind them:
    has any.
 4. [WebMCP tools](#webmcp-tools-in-the-editor) in the editor, for an agent
    running in the person's browser, where the browser supports it.
+5. [A command-line tool and MCP server](#command-line-and-mcp-server) that
+   check and render labels to files on the person's own machine.
 
 What doesn't change: there is no backend and no account, the person's labels
 and data stay in their browser, and **printing is always the person's call**.
@@ -300,11 +302,19 @@ The tools are in [`src/webmcp/tools.ts`](../src/webmcp/tools.ts). Everything
 that depends on the browser API, which still changes every few Chrome
 releases, is in [`src/webmcp/adapter.ts`](../src/webmcp/adapter.ts).
 
-## Not built yet
+## Command line and MCP server
 
-These are open in
-[issue #2](https://github.com/JacobBanghart/label-designer/issues/2):
+For an agent running on the person's own machine, [`cli/`](../cli/README.md)
+has a command-line tool and a stdio MCP server built on the editor's own
+code. From a checkout of this repository:
 
-- **A command-line tool and MCP server** that render a label file to PNG,
-  PDF, ZPL, TSPL or ESC/POS on the person's own machine.
-- Testing all of this with real agents.
+```sh
+node cli/label.mjs validate label.json --data data.csv
+node cli/label.mjs render label.json --data data.csv --format zpl --out labels.zpl
+node cli/label.mjs link label.json --data data.csv
+node cli/label.mjs mcp
+```
+
+It renders PNG, PDF, ZPL, TSPL and ESC/POS files and makes label links. It
+only writes files: it never prints, never opens a network connection and
+never overwrites a file unless told to.
