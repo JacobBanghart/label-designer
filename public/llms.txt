@@ -24,7 +24,7 @@ Links below are relative to this site. The source is MIT-licensed at https://git
 3. Give the person the link. Opening it adds the label to their library as a new label and opens it; it never replaces a label they have (if one with the same `id` is already there and unchanged, that one opens instead of a duplicate). The payload is removed from the address bar, so a reload does not add it twice. Nothing after `#` is sent to the server. The app checks the label the same way as an imported file and shows an error instead if it is invalid.
 4. The person checks the label and presses Print themselves. A link never prints, and there is no way to make it.
 
-For a run of labels from data (price tags from a spreadsheet), bind text or barcode elements to column names with `binding`, send the template as a link, and have the person import the CSV or spreadsheet in the editor (Import, then the Data tab). Merge data cannot travel in a link. Examples: https://github.com/JacobBanghart/label-designer/tree/main/examples
+For a run of labels from data (price tags from a spreadsheet), bind text or barcode elements to column names with `binding` (the element's own `text` or `value` shows without data), and send the data in the same link as CSV: append `&data=` and the CSV text encoded the same way as the label (header row of column names, then one row per label; at most 256 KB decoded). The editor reads it like an imported CSV file and opens the label with that data in its Data tab; Print then prints one label per row. If either part is invalid nothing opens. A large dataset is better sent as a CSV file the person imports. Examples: https://github.com/JacobBanghart/label-designer/tree/main/examples
 
 ## Optional
 

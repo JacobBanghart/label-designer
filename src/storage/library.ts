@@ -359,16 +359,28 @@ export function uniqueName(library: Library, base: string): string {
  * Importing used to load the file under its own id, so the next autosave
  * silently replaced the saved label of that id -- even the one open -- with
  * whatever the file held. Nothing is ever overwritten now.
+ *
+ * `sameData`, given when the import brings merge data (a label link with
+ * data), says whether the saved label of that id already has exactly that
+ * data. If not, an identical design still comes in as a copy, so the saved
+ * label's own data is never replaced.
  */
 export type ImportPlan =
   | { kind: "new"; doc: LabelDocument }
   | { kind: "same"; doc: LabelDocument }
   | { kind: "copy"; doc: LabelDocument; clashesWith: string };
 
-export function planImport(library: Library, incoming: LabelDocument): ImportPlan {
+export function planImport(
+  library: Library,
+  incoming: LabelDocument,
+  sameData?: (id: string) => boolean,
+): ImportPlan {
   const existing = library[incoming.id];
   if (!existing) return { kind: "new", doc: incoming };
-  if (JSON.stringify(existing.doc) === JSON.stringify(incoming)) {
+  if (
+    JSON.stringify(existing.doc) === JSON.stringify(incoming) &&
+    (sameData === undefined || sameData(incoming.id))
+  ) {
     return { kind: "same", doc: existing.doc };
   }
   return {

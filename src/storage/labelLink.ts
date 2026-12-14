@@ -18,11 +18,20 @@
  *
  * Decoding only yields JSON text. Whether it is a label design is decided by
  * parseLabelFile, the same check an imported .json file goes through.
+ *
+ * A link may also carry merge data for the label: `#label=...&data=...`,
+ * where the data payload is encoded the same way and holds CSV text, read by
+ * the same parser (and so held to the same rules) as an imported .csv file.
+ * It has its own cap of MAX_LINK_JSON_BYTES. Data without a label is refused.
+ *
  * docs/agents.md documents the format for people writing links.
  */
 
 /** The fragment parameter a label link uses: `#label=...`. */
 export const LINK_PARAM = "label";
+
+/** The fragment parameter for a label link's merge data, as CSV: `&data=...`. */
+export const DATA_PARAM = "data";
 
 /** Marks a compressed payload. */
 export const COMPRESSED_PREFIX = "z.";
@@ -57,10 +66,23 @@ export function labelLinkPayload(hash: string): string | null {
   return params.get(LINK_PARAM);
 }
 
-/** The fragment with the label link's parameter removed (others kept), with its `#`, or "". */
+/**
+ * The payload of a label link's merge data (`&data=...`), or null when it has
+ * none. Only meaningful alongside a label: see labelLinkPayload.
+ */
+export function labelLinkData(hash: string): string | null {
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  return params.get(DATA_PARAM);
+}
+
+/**
+ * The fragment with the label link's parameters (the label and its data)
+ * removed, others kept, with its `#`, or "".
+ */
 export function withoutLabelLink(hash: string): string {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   params.delete(LINK_PARAM);
+  params.delete(DATA_PARAM);
   const rest = params.toString();
   return rest === "" ? "" : `#${rest}`;
 }
@@ -126,7 +148,10 @@ async function inflate(
   return out;
 }
 
-/** Turns a label link's payload back into the JSON it carries. Never throws. */
+/**
+ * Turns a label link's payload back into the text it carries: the label's
+ * JSON, or the CSV of its data. Never throws.
+ */
 export async function decodeLabelPayload(payload: string): Promise<LinkPayloadResult> {
   if (payload.length > MAX_PAYLOAD_CHARS) return { ok: false, problem: "tooLarge" };
   const compressed = payload.startsWith(COMPRESSED_PREFIX);
@@ -151,8 +176,8 @@ export async function decodeLabelPayload(payload: string): Promise<LinkPayloadRe
 }
 
 /**
- * The payload for a design's JSON, compressed unless `compress` is false.
- * Refuses JSON over the cap, which no link could open.
+ * The payload for a design's JSON (or its data's CSV), compressed unless
+ * `compress` is false. Refuses text over the cap, which no link could open.
  */
 export async function encodeLabelPayload(json: string, compress = true): Promise<string> {
   const bytes = new TextEncoder().encode(json);
@@ -165,4 +190,31 @@ export async function encodeLabelPayload(json: string, compress = true): Promise
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
   const deflated = new Uint8Array(await new Response(stream).arrayBuffer());
   return COMPRESSED_PREFIX + toBase64Url(deflated);
+}
+
+/** Which part of a link a problem is with: its label or its merge data. */
+export type LinkPart = "label" | "data";
+
+export type LabelLinkResult =
+  | { ok: true; json: string; csv: string | null }
+  | { ok: false; part: LinkPart; problem: LinkProblem }
+  | { ok: false; part: "data"; problem: "withoutLabel" };
+
+/**
+ * Decodes a whole label link from its fragment: the label's JSON and, when the
+ * link has any, its data's CSV. Null when the fragment is not a label link.
+ * A link is all or nothing: if either part cannot be read, neither is used.
+ * Never throws.
+ */
+export async function decodeLabelLink(hash: string): Promise<LabelLinkResult | null> {
+  const label = labelLinkPayload(hash);
+  const data = labelLinkData(hash);
+  if (label === null && data === null) return null;
+  if (label === null) return { ok: false, part: "data", problem: "withoutLabel" };
+  const json = await decodeLabelPayload(label);
+  if (!json.ok) return { ok: false, part: "label", problem: json.problem };
+  if (data === null) return { ok: true, json: json.json, csv: null };
+  const csv = await decodeLabelPayload(data);
+  if (!csv.ok) return { ok: false, part: "data", problem: csv.problem };
+  return { ok: true, json: json.json, csv: csv.json };
 }

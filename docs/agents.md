@@ -128,11 +128,11 @@ barcodes and fonts are the code's own.
 
 Text and barcode elements can take their value from a column of merge data
 with `"binding": "<column name>"`; the element's own `text` or `value` is what
-shows without data. The data itself is not part of the label: the person
-loads a CSV, Excel or OpenDocument file with **Import** (it appears in the
-**Data** tab), and Print prints a label per row. So an agent sends the
-template as a link and the data as a file. Merge data can't travel in a link
-yet.
+shows without data. The data itself is not part of the label: it travels next to it. Either
+send the CSV in the same link (see [Merge data in a link](#merge-data-in-a-link)),
+or send the template as a link and the data as a file the person loads with
+**Import** (CSV, Excel or OpenDocument; it appears in the **Data** tab). Print
+prints a label per row.
 
 ## Label links
 
@@ -181,6 +181,32 @@ Keep links short anyway. Browsers accept very long addresses, but chat apps,
 mail clients and QR codes do not, and a label with large images belongs in a
 file.
 
+### Merge data in a link
+
+A link can carry the label's merge data as well, as CSV:
+
+```
+https://nobslabels.com/app#label=<payload>&data=<payload>
+```
+
+- **`data`** is encoded exactly like `label` (`z.` + base64url of raw
+  DEFLATE, or plain base64url), but holds **CSV text** in UTF-8: a header
+  row of column names, then one row per label. Comma, semicolon or tab
+  separated; quote fields with `"` as usual.
+- **It is read like an imported CSV file**, by the same parser, so the same
+  rules apply: blank or duplicate headers are renamed, and a file with headers
+  but no rows is refused. Column names match `binding` ignoring case and
+  surrounding spaces.
+- **Its own cap is 256 KB** once decoded, inflated as a stream like the label.
+- **All or nothing.** If either part is damaged, too large or invalid, nothing
+  opens and an error says which part. Data without a label is refused.
+- **It never replaces data.** The label opens as a new label with this data.
+  If the same label is already saved with different data, the link's label
+  is added as a copy and the saved one keeps its data.
+
+The 2x1 price-tag example with its 3-row CSV makes a link of about 700
+characters. Data with hundreds of rows is better sent as a file.
+
 ### Making a link
 
 From this repository, with Node 18 or later:
@@ -189,18 +215,21 @@ From this repository, with Node 18 or later:
 node scripts/label-link.mjs examples/order-label.json
 node scripts/label-link.mjs - < label.json
 node scripts/label-link.mjs label.json --origin https://labels.example.com --plain
+node scripts/label-link.mjs examples/price-tag-2x1.json --data examples/price-tags.csv
 ```
 
 `--origin` points the link at another copy of the app (a self-hosted one);
-`--plain` skips compression.
+`--plain` skips compression; `--data` adds a CSV of merge data and warns when
+a `binding` names no column in it.
 
 Without the repository:
 
 ```js
 // Node
 const zlib = require("node:zlib");
-const data = Buffer.from(JSON.stringify(label));
-const link = `https://nobslabels.com/app#label=z.${zlib.deflateRawSync(data).toString("base64url")}`;
+const pack = (text) => "z." + zlib.deflateRawSync(Buffer.from(text)).toString("base64url");
+const link = `https://nobslabels.com/app#label=${pack(JSON.stringify(label))}`;
+// With merge data: link + `&data=${pack(csvText)}`
 ```
 
 ```python
@@ -229,8 +258,8 @@ The editor's own encoder and decoder are in
 ### What a crafted link can do
 
 A link is a label from whoever sent it, so the person should look before they
-print, as with any file. Beyond that, a link can only add one label to the
-library: it can't overwrite or delete a label, print, read the person's other
+print, as with any file. Beyond that, a link can only add one label (and its
+data) to the library: it can't overwrite or delete a label, print, read the person's other
 labels or data, or make the page contact another server (the Content Security
 Policy allows only the app's own site).
 Opening the same bad link twice does nothing more than opening it once.
@@ -243,4 +272,4 @@ These are open in
 - **WebMCP** tools in the page, for an agent running in the person's browser.
 - **A command-line tool and MCP server** that render a label file to PNG,
   PDF, ZPL, TSPL or ESC/POS on the person's own machine.
-- **Merge data in links**, and testing all of this with real agents.
+- Testing all of this with real agents.

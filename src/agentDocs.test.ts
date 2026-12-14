@@ -14,7 +14,12 @@ import { SYMBOLOGIES } from "./core/barcode/index.ts";
 import { documentGeometry } from "./core/label.ts";
 import { createDocument } from "./editor/operations.ts";
 import { sitemapXml } from "./landing/seo.ts";
-import { COMPRESSED_PREFIX, LINK_PARAM, MAX_LINK_JSON_BYTES } from "./storage/labelLink.ts";
+import {
+  COMPRESSED_PREFIX,
+  DATA_PARAM,
+  LINK_PARAM,
+  MAX_LINK_JSON_BYTES,
+} from "./storage/labelLink.ts";
 
 const docs = [
   ["public/llms.txt", llms],
@@ -31,6 +36,7 @@ describe("agent docs", () => {
 
   it.each(docs)("%s gives the link format and cap the code uses", (_, text) => {
     expect(text).toContain(`/app#${LINK_PARAM}=`);
+    expect(text).toContain(`&${DATA_PARAM}=`);
     expect(text).toContain(`\`${COMPRESSED_PREFIX}\``);
     expect(text).toContain(`${MAX_LINK_JSON_BYTES / 1024} KB`);
   });

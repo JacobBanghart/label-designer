@@ -116,6 +116,16 @@ export const app = {
     "its label is larger than {kb} KB, the most a link can carry. Use a .json file and Import instead.",
   "app.link.unsupported":
     "this browser cannot read compressed label links. Update it, or use a .json file and Import instead.",
+  // A label link can carry merge data (CSV) for its label: "&data=...".
+  // {opened}: what opening the label did, e.g. "Imported “Price tag”."
+  "app.link.dataLoaded":
+    "{opened} {rows, plural, one {Its merge data came too: # record, in the Data tab.} other {Its merge data came too: # records, in the Data tab.}}",
+  // {error}: what is wrong with the CSV, e.g. "The file has headers but no rows".
+  "app.link.badData": "its merge data could not be read ({error}).",
+  // {kb}: the size limit in kilobytes, e.g. 256.
+  "app.link.dataTooLarge":
+    "its merge data is larger than {kb} KB, the most a link can carry. Import the data as a file instead.",
+  "app.link.dataWithoutLabel": "it has merge data but no label.",
 
   // Labels: saving, duplicating, deleting
   "app.saveFailed": "Could not save.",
