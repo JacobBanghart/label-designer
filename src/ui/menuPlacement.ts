@@ -25,11 +25,19 @@ export interface MenuPlacement {
 /** Gap between the button and the menu. */
 const GAP_PX = 4;
 
+/**
+ * `minBelow` is how much room below is enough to open downward and scroll,
+ * rather than flip above. By default a menu flips whenever it does not fit
+ * below and there is more room above: right for a short menu at the pointer.
+ * A long list (the font picker) flipped up over the toolbar from mid-panel;
+ * with a `minBelow` it opens downward, as a list is read, and scrolls.
+ */
 export function placeMenu(
   anchor: Rect,
   menu: { width: number; height: number },
   viewport: { width: number; height: number },
   margin = 8,
+  minBelow = Infinity,
 ): MenuPlacement {
   // Right-aligned to its button, as before, then pulled back onto the screen.
   // The left edge wins when the menu is wider than the viewport.
@@ -39,8 +47,10 @@ export function placeMenu(
   const below = viewport.height - margin - (anchor.bottom + GAP_PX);
   const above = anchor.top - GAP_PX - margin;
 
-  // Below unless it does not fit there and there is more room above.
-  if (menu.height > below && above > below) {
+  // Below if it fits there, or there is at least `minBelow` to scroll in;
+  // otherwise whichever side has more room.
+  const enoughBelow = below >= Math.min(menu.height, minBelow);
+  if (!enoughBelow && above > below) {
     const height = Math.min(menu.height, above);
     return { left, top: anchor.top - GAP_PX - height, maxHeight: above };
   }
