@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vite-plus/test";
 
+import agentsGuide from "../../docs/agents.md?raw";
 import schemaText from "../../public/schema/label-document.v1.json?raw";
 import { layoutBarcode, SYMBOLOGIES } from "../core/barcode/index.ts";
 import { isBarcodeElement, SCHEMA_VERSION, type LabelDocument } from "../core/document.ts";
@@ -164,6 +165,15 @@ function expectValid(doc: unknown, what: string): void {
   expect(imported.ok, `${what}: ${imported.ok ? "" : imported.reason}`).toBe(true);
 }
 
+/** Everything on the label, and every barcode encodes in its box. */
+function expectPrints(doc: LabelDocument, what: string): void {
+  expect(outOfBoundsIds(doc), what).toEqual([]);
+  for (const el of doc.elements.filter(isBarcodeElement)) {
+    const spec = { symbology: el.symbology, value: el.value, ecc: el.ecc };
+    expect(layoutBarcode(spec, el).ok, `${what}: ${el.value}`).toBe(true);
+  }
+}
+
 const examples = import.meta.glob<string>("../../examples/*.json", {
   eager: true,
   query: "?raw",
@@ -220,12 +230,7 @@ describe("the published label schema", () => {
   });
 
   it.each(Object.entries(examples))("%s is a label that prints as it is", (path, text) => {
-    const doc = JSON.parse(text) as LabelDocument;
-    expect(outOfBoundsIds(doc), path).toEqual([]);
-    for (const el of doc.elements.filter(isBarcodeElement)) {
-      const spec = { symbology: el.symbology, value: el.value, ecc: el.ecc };
-      expect(layoutBarcode(spec, el).ok, `${path}: ${el.value}`).toBe(true);
-    }
+    expectPrints(JSON.parse(text) as LabelDocument, path);
   });
 
   it.each(TEMPLATES.map((template) => [template.id, template] as const))(
@@ -234,6 +239,15 @@ describe("the published label schema", () => {
       expectValid(template.build(), template.id);
     },
   );
+
+  it("accepts the label in docs/agents.md, as Import does", () => {
+    const blocks = [...agentsGuide.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1]!);
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expectValid(JSON.parse(block), "docs/agents.md");
+      expectPrints(JSON.parse(block) as LabelDocument, "docs/agents.md");
+    }
+  });
 
   it("accepts every element kind as the editor makes it", () => {
     const doc = everyKind();

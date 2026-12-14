@@ -1,0 +1,32 @@
+# No BS Labels
+
+> A free label editor for thermal printers that runs entirely in the browser: 4x6 shipping labels, barcodes, price tags and sheets of labels, printed on Rollo, Zebra, Brother, DYMO and receipt printers. No account, no backend and no tracking; labels are stored in the person's browser. An agent can write a label as JSON and give the person a link that opens it in the editor, where the person checks it and presses Print.
+
+Links below are relative to this site. The source is MIT-licensed at https://github.com/JacobBanghart/label-designer.
+
+## Pages
+
+- [Landing page](/): what the app does, in nine languages
+- [Editor](/app): the label editor; works offline after the first visit
+- [Label document schema](/schema/label-document.v1.json): JSON Schema 2020-12 for the label format
+
+## Docs
+
+- [Agents guide](https://github.com/JacobBanghart/label-designer/blob/main/docs/agents.md): the label format, label links and examples, in full
+- [README](https://github.com/JacobBanghart/label-designer/blob/main/README.md): features, printers, privacy
+- [Direct USB printing](https://github.com/JacobBanghart/label-designer/blob/main/docs/direct-usb.md): printing without a driver from Chrome and Edge
+- [Keyboard shortcuts](https://github.com/JacobBanghart/label-designer/blob/main/docs/keyboard.md)
+
+## How an agent makes a label
+
+1. Write the label as JSON that validates against [the schema](/schema/label-document.v1.json): `schemaVersion` 1, a `name`, a `sizeId` such as "4x6" (shipping), "2x1" (price tag) or "custom" with `customSize` in inches, an `orientation`, a `dpi` (203 unless the printer is 300 DPI) and a list of `elements` (text, rect, ellipse, line, arrow, freehand, image, barcode). Every position and size is in printer dots at that DPI: a 4x6 label at 203 DPI is 812 x 1218, a 2x1 is 406 x 203. Barcodes are code128, ean13, qr, code39, itf14, gs1_128, datamatrix or pdf417; check digits are verified, not added.
+2. Turn it into a label link: `/app#label=` followed by the payload, where the payload is `z.` plus the base64url (RFC 4648 section 5, no padding needed) of the JSON compressed with raw DEFLATE (zlib deflateRaw, `CompressionStream("deflate-raw")`), or, without compression, just the base64url of the JSON. The decoded JSON may be at most 256 KB. With `data` the JSON's UTF-8 bytes, in Node: `"z." + zlib.deflateRawSync(data).toString("base64url")`; in Python: `"z." + base64.urlsafe_b64encode(zlib.compress(data, 9)[2:-4]).decode().rstrip("=")`.
+3. Give the person the link. Opening it adds the label to their library as a new label and opens it; it never replaces a label they have (if one with the same `id` is already there and unchanged, that one opens instead of a duplicate). The payload is removed from the address bar, so a reload does not add it twice. Nothing after `#` is sent to the server. The app checks the label the same way as an imported file and shows an error instead if it is invalid.
+4. The person checks the label and presses Print themselves. A link never prints, and there is no way to make it.
+
+For a run of labels from data (price tags from a spreadsheet), bind text or barcode elements to column names with `binding`, send the template as a link, and have the person import the CSV or spreadsheet in the editor (Import, then the Data tab). Merge data cannot travel in a link. Examples: https://github.com/JacobBanghart/label-designer/tree/main/examples
+
+## Optional
+
+- [Self-hosting](https://github.com/JacobBanghart/label-designer/blob/main/docs/self-hosting.md): run your own copy (Docker, static hosting)
+- [Architecture](https://github.com/JacobBanghart/label-designer/blob/main/docs/architecture.md): how a label becomes printer output

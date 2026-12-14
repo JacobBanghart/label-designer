@@ -30,9 +30,8 @@ export const COMPRESSED_PREFIX = "z.";
 /**
  * The most decoded JSON a link may carry: 256 KB. Plenty for a design of
  * text, shapes and barcodes (the 4x6 example is 3 KB, and its compressed
- * link under 1 KB); a design with large
- * images belongs in a file. Links that long already stop working in many
- * chat apps and mail clients.
+ * link under 1 KB); a design with large images belongs in a file. Links that
+ * long already stop working in many chat apps and mail clients.
  */
 export const MAX_LINK_JSON_BYTES = 256 * 1024;
 
