@@ -317,8 +317,8 @@
             </li>
             <!--
               Which of each pair of data-telemetry items is kept depends on
-              the build: "on" where it sends the anonymous printer stats
-              (SITE_TELEMETRY, src/landing/seo.ts withTelemetryCopy), "off"
+              the build: "on" where it sends the anonymous printer stats and
+              crash reports (SITE_TELEMETRY, src/landing/seo.ts withTelemetryCopy), "off"
               everywhere else.
             -->
             <li data-i18n="get.3" data-telemetry="off">
@@ -327,8 +327,9 @@
             </li>
             <li data-i18n="get.3.stats" data-telemetry="on">
               <strong>No ads, no trackers.</strong>
-              No third-party scripts. Only anonymous printer stats (which printers and settings
-              work, never your labels), and you can turn them off. <a href="#privacy">Privacy</a>
+              No third-party scripts. Only anonymous printer stats and crash reports (which printers
+              and settings work, where the app fails, never your labels), and you can turn them off.
+              <a href="#privacy">Privacy</a>
             </li>
             <li data-i18n="get.4">
               <strong>Works offline.</strong>
@@ -444,19 +445,22 @@
                 blocks connections to any other site.
               </li>
               <li data-i18n="privacy.3.stats" data-telemetry="on">
-                <strong>No requests beyond the app and its printer stats.</strong> It only fetches
-                its own files from the server it came from, plus, once per visit, a small file
-                saying who hosts this copy, and sends the printer stats below to that same server.
-                Nothing you make is sent anywhere. The page&rsquo;s security policy blocks
+                <strong>No requests beyond the app and its stats.</strong> It only fetches its own
+                files from the server it came from, plus, once per visit, a small file saying who
+                hosts this copy, and sends the printer stats and crash reports below to that same
+                server. Nothing you make is sent anywhere. The page&rsquo;s security policy blocks
                 connections to any other site.
               </li>
               <li data-i18n="privacy.stats" data-telemetry="on">
-                <strong>Anonymous printer stats, which you can turn off.</strong> When you connect a
-                printer or print, this site counts the printer&rsquo;s model ID, its language and
-                connection, the label size or preset, a range for the number of copies, whether it
-                worked and an error code, and your browser, operating system and app version. Never
-                label content, file names, your IP address or a profile. Turn them off in the
-                editor&rsquo;s Printer tab; a browser with Global Privacy Control sends nothing.
+                <strong>Anonymous printer stats and crash reports, which you can turn off.</strong>
+                When you connect a printer or print, this site counts the printer&rsquo;s model ID,
+                its language and connection, the label size or preset, a range for the number of
+                copies, whether it worked and an error code. When the editor hits an error, it sends
+                the error&rsquo;s type, where in this site&rsquo;s own code it happened and whether
+                a print was running, never the error&rsquo;s message. Both carry your browser,
+                operating system and app version. Never label content, file names, links, your IP
+                address or a profile. Turn them off in the editor&rsquo;s Printer tab; a browser
+                with Global Privacy Control sends nothing.
                 <a
                   href="https://github.com/JacobBanghart/label-designer/blob/main/docs/telemetry.md"
                   >Every field sent</a
