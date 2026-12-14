@@ -77,14 +77,20 @@ jobs:
       #
       # The real site goes first, so a failure there stops the run before
       # staging moves ahead of it.
+      #
+      # SITE_TELEMETRY turns on the anonymous printer stats (docs/telemetry.md)
+      # for this build only: staging and the container image are built
+      # without it and send nothing. The Worker forwards them with the
+      # production Worker's POSTHOG_KEY secret, set outside this workflow.
       - name: Build the real site
         run: node node_modules/vite-plus/bin/vp build
         env:
           SITE_ORIGIN: https://nobslabels.com
+          SITE_TELEMETRY: "1"
 
-      # Static assets only, configured in wrangler.jsonc. Wrangler is pinned
-      # here rather than added as a dependency: it is a deploy tool, not part
-      # of the app. The token can deploy Workers and manage Workers routes on
+      # Static assets, plus the small /ingest script, configured in
+      # wrangler.jsonc. Wrangler is pinned here rather than added as a
+      # dependency: it is a deploy tool, not part of the app. The token can deploy Workers and manage Workers routes on
       # the two sites' zones, nothing else.
       - name: Deploy the real site
         run: bunx wrangler@4.168.0 deploy --env production

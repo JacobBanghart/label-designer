@@ -66,6 +66,22 @@ export function withTestCopyNote(html: string, live: string): string {
   );
 }
 
+/**
+ * The landing page's items about the anonymous printer stats come in pairs:
+ * `data-telemetry="on"` says what is sent and how to turn it off,
+ * `data-telemetry="off"` says nothing is. Keeps the ones for this build
+ * (SITE_TELEMETRY) and drops the others, so no copy of the site claims to
+ * send stats it doesn't, or claims to send none when it does. Neither names
+ * the official site: a self-hoster who turns the stats on is "this site".
+ */
+export function withTelemetryCopy(html: string, on: boolean): string {
+  return html.replace(
+    /\n[ \t]*<(li|p)\b([^>]*?)\sdata-telemetry="(on|off)"([^>]*)>[\s\S]*?<\/\1>/g,
+    (whole, _tag: string, _before: string, which: string) =>
+      (which === "on") === on ? whole.replace(/\sdata-telemetry="(?:on|off)"/, "") : "",
+  );
+}
+
 /** Points a variant's test-copy link at the same page, in the same language, on the real site. */
 export function liveLink(html: string, path: string): string {
   return html.replaceAll(LIVE_PAGE, path);

@@ -7,12 +7,14 @@ import { defineConfig, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 
 import { landingPath, LOCALES } from "./src/i18n/locales.ts";
+import { telemetryFlag } from "./src/site/buildFlags.ts";
 import { landingVariant, type LandingMessages } from "./src/landing/localize.ts";
 import {
   liveLink,
   robotsTxt,
   sitemapXml,
   withNoindex,
+  withTelemetryCopy,
   withTestCopyNote,
 } from "./src/landing/seo.ts";
 
@@ -136,20 +138,6 @@ function siteLiveOrigin(): string {
   return url.origin;
 }
 
-/**
- * SITE_TELEMETRY=1 turns on the anonymous printer stats (src/site/telemetry.ts):
- * the first-visit notice, the switch in the Printer tab, and the events sent
- * to /ingest, which only the official site's Worker answers (src/worker).
- * Only the official site's build sets it; staging, local builds and the Docker
- * image leave it out, and then the code is compiled out and nothing is sent.
- */
-function siteTelemetry(): boolean {
-  const raw = process.env.SITE_TELEMETRY?.trim() ?? "";
-  if (raw === "" || raw === "0") return false;
-  if (raw === "1") return true;
-  throw new Error(`SITE_TELEMETRY must be 1 or 0, got ${raw}`);
-}
-
 /** A translated landing page's messages (src/landing/locales/<locale>.json). */
 function landingCatalog(locale: string): LandingMessages {
   return JSON.parse(readFileSync(`src/landing/locales/${locale}.json`, "utf8")) as LandingMessages;
@@ -220,12 +208,30 @@ function seoPlugin(): Plugin {
   };
 }
 
+/** SITE_TELEMETRY: whether this build sends the anonymous printer stats (src/site/buildFlags.ts). */
+const TELEMETRY = telemetryFlag(process.env.SITE_TELEMETRY);
+
+/**
+ * Keeps the landing page's printer-stats copy that fits this build
+ * (withTelemetryCopy), in the dev server too. Runs before the SEO plugin, so
+ * every translation is made from the page as this build shows it.
+ */
+function telemetryCopyPlugin(): Plugin {
+  return {
+    name: "label-designer:telemetry-copy",
+    transformIndexHtml: {
+      order: "pre",
+      handler: (html) => withTelemetryCopy(html, TELEMETRY),
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorkerPlugin(), seoPlugin()],
+  plugins: [react(), serviceWorkerPlugin(), telemetryCopyPlugin(), seoPlugin()],
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __LIVE_ORIGIN__: JSON.stringify(siteLiveOrigin()),
-    __TELEMETRY__: JSON.stringify(siteTelemetry()),
+    __TELEMETRY__: JSON.stringify(TELEMETRY),
   },
   build: {
     // Three pages: the landing page at / (plain HTML, a little JS), the

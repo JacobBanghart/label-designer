@@ -1,0 +1,62 @@
+/**
+ * Only the official site's build sends printer stats. Every other build
+ * (staging, local, the Docker image) leaves SITE_TELEMETRY unset.
+ */
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vite-plus/test";
+
+import { telemetryFlag } from "./site/buildFlags.ts";
+import { TELEMETRY_BUILD } from "./site/telemetry.ts";
+
+/** A config file without its comment lines: what it actually sets. */
+function settings(file: string): string {
+  return readFileSync(file, "utf8").replace(/^\s*(#|\/\/).*$/gm, "");
+}
+
+/** publish.yml's steps: each one's name and its text, comments left out. */
+function workflowSteps(): { name: string; text: string }[] {
+  const yml = settings(".github/workflows/publish.yml");
+  return yml
+    .split(/\n(?=\s*- (?:name|uses|run|id):)/)
+    .map((text) => ({ name: /- name:\s*(.+)/.exec(text)?.[1]?.trim() ?? "", text }));
+}
+
+describe("SITE_TELEMETRY", () => {
+  it("is off unless set to 1", () => {
+    expect(telemetryFlag(undefined)).toBe(false);
+    expect(telemetryFlag("")).toBe(false);
+    expect(telemetryFlag(" 0 ")).toBe(false);
+    expect(telemetryFlag("1")).toBe(true);
+    expect(() => telemetryFlag("yes")).toThrow(/SITE_TELEMETRY/);
+    // This test run is a build without it.
+    expect(TELEMETRY_BUILD).toBe(false);
+  });
+
+  it("is set by the real site's build step in CI, and nowhere else", () => {
+    const steps = workflowSteps().filter(({ text }) => text.includes("SITE_TELEMETRY"));
+    expect(steps.map(({ name }) => name)).toEqual(["Build the real site"]);
+    const real = steps[0]!;
+    expect(real.text).toMatch(/SITE_TELEMETRY:\s*"1"/);
+    expect(real.text).toContain("SITE_ORIGIN: https://nobslabels.com");
+    const staging = workflowSteps().find(({ name }) => name === "Build staging")!;
+    expect(staging.text).not.toContain("SITE_TELEMETRY");
+  });
+
+  it("is off in the Docker image and every self-hosting setup", () => {
+    const dockerfile = settings("Dockerfile");
+    expect(dockerfile).toMatch(/^ARG SITE_TELEMETRY=""$/m);
+    expect(dockerfile).not.toMatch(/SITE_TELEMETRY=1|POSTHOG_KEY/);
+    const deployFiles = readdirSync("deploy", { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name));
+    for (const file of [...deployFiles, "wrangler.jsonc"]) {
+      const text = settings(file);
+      expect(text, file).not.toMatch(/SITE_TELEMETRY\s*[:=]\s*"?1/);
+      // No PostHog key anywhere: an operator brings their own.
+      expect(text, file).not.toMatch(/phc_[A-Za-z0-9]{8,}/);
+    }
+  });
+});

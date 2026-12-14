@@ -28,8 +28,20 @@ export interface TelemetryChoice {
   blocked: boolean;
 }
 
-/** The choice, shared by the notice and the switch so they never disagree. */
+const NEVER: TelemetryChoice = { on: false, setOn: () => {}, blocked: true };
+
+/**
+ * The choice, shared by the notice and the switch so they never disagree. In
+ * a build without stats it is a constant "off" that reads nothing; the
+ * condition is the same on every render, so the hooks below always run, or
+ * never, as React requires.
+ */
 export function useTelemetryChoice(): TelemetryChoice {
+  if (!__TELEMETRY__) return NEVER;
+  return useStoredChoice();
+}
+
+function useStoredChoice(): TelemetryChoice {
   const [on, setOnState] = useState(readTelemetryChoice);
   const setOn = useCallback((next: boolean) => {
     setOnState(next);

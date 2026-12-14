@@ -11,12 +11,57 @@ import { describe, expect, it } from "vite-plus/test";
 import source from "../../index.html?raw";
 import { landingPath, LOCALES } from "../i18n/locales.ts";
 import { htmlToText, landingMessages, landingVariant } from "./localize.ts";
-import { liveLink, robotsTxt, sitemapXml, withNoindex, withTestCopyNote } from "./seo.ts";
+import {
+  liveLink,
+  robotsTxt,
+  sitemapXml,
+  withNoindex,
+  withTelemetryCopy,
+  withTestCopyNote,
+} from "./seo.ts";
 
 const origin = "https://labels.example";
 const catalogs = import.meta.glob<Record<string, string>>("./locales/*.json", {
   eager: true,
   import: "default",
+});
+
+describe("SITE_TELEMETRY", () => {
+  const english = landingMessages(source);
+  const ON = ["get.3.stats", "privacy.2.stats", "privacy.3.stats", "privacy.stats"];
+  const OFF = ["get.3", "privacy.2", "privacy.3"];
+
+  /** A message as it appears in the built page. */
+  const shown = (messages: Record<string, string>, key: string) =>
+    htmlToText(messages[key] ?? english.get(key)!).slice(0, 40);
+
+  for (const on of [true, false]) {
+    it(`says ${on ? "what is sent" : "nothing is sent"} on every landing variant`, () => {
+      const built = withTelemetryCopy(source, on);
+      expect(built).not.toContain('data-telemetry="');
+      for (const locale of LOCALES) {
+        const messages = locale === "en" ? {} : (catalogs[`./locales/${locale}.json`] ?? {});
+        const text = htmlToText(landingVariant(built, locale, messages, origin));
+        for (const key of on ? ON : OFF)
+          expect(text, `${locale} ${key}`).toContain(shown(messages, key));
+        for (const key of on ? OFF : ON) {
+          expect(text, `${locale} ${key}`).not.toContain(shown(messages, key));
+        }
+      }
+    });
+  }
+
+  it("never names the official site as the recipient", () => {
+    for (const key of ON) expect(english.get(key)).not.toMatch(/nobslabels/i);
+    for (const catalog of Object.values(catalogs)) {
+      for (const key of ON) expect(catalog[key]).not.toMatch(/nobslabels/i);
+    }
+  });
+
+  it("claims no analytics only where none are sent", () => {
+    expect(htmlToText(withTelemetryCopy(source, false))).toMatch(/No analytics/);
+    expect(htmlToText(withTelemetryCopy(source, true))).not.toMatch(/analytics/i);
+  });
 });
 
 describe("SITE_LIVE_ORIGIN", () => {
