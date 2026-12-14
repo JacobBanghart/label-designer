@@ -86,5 +86,7 @@
   "ld.featureList.3": "从 CSV、Excel 或 OpenDocument 电子表格批量打印标签",
   "ld.featureList.4": "通过 USB 直接打印到 TSPL、ZPL 和 ESC/POS 打印机",
   "ld.featureList.5": "导出为 PDF、PNG、ZPL 和 JSON",
-  "ld.featureList.6": "可离线使用，可作为应用安装"
+  "ld.featureList.6": "可离线使用，可作为应用安装",
+  "langs.note": "本页由 AI 翻译，部分措辞可能不够准确。",
+  "langs.fix": "帮助改进"
 }

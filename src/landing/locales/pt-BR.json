@@ -86,5 +86,7 @@
   "ld.featureList.3": "Etiquetas em lote de planilhas CSV, Excel ou OpenDocument",
   "ld.featureList.4": "Impressão USB direta em impressoras TSPL, ZPL e ESC/POS",
   "ld.featureList.5": "Exporta para PDF, PNG, ZPL e JSON",
-  "ld.featureList.6": "Funciona offline e pode ser instalado como app"
+  "ld.featureList.6": "Funciona offline e pode ser instalado como app",
+  "langs.note": "Esta página foi traduzida por IA, então algumas frases podem não estar exatas.",
+  "langs.fix": "Ajude a corrigir"
 }

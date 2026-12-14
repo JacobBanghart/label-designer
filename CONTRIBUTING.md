@@ -85,7 +85,7 @@ snapshots, so never change a document, element or nested value in place.
 
 The app is in English, German, French, Spanish (Latin American), Italian,
 Dutch, Brazilian Portuguese, Japanese and Simplified Chinese. The translations
-were machine-made, so native-speaker fixes are welcome.
+were made by AI, so native-speaker fixes are welcome.
 
 - **Editor:** `src/i18n/locales/<language>.json`. English, the source, is in
   `src/i18n/en/*.ts`, where comments give translators context.

@@ -1,7 +1,7 @@
 {
   "common.language": "Taal",
   "common.language.auto": "Automatisch ({name})",
-  "common.language.note": "Vertalingen zijn machinaal gemaakt en kunnen fouten bevatten.",
+  "common.language.note": "Vertaald door AI, dus sommige zinnen kloppen misschien niet helemaal.",
   "common.language.fix": "Verbeter ze op GitHub",
   "common.mixed": "Gemengd",
   "app.untitled": "Naamloos etiket",

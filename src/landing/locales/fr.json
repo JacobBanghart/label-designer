@@ -86,5 +86,7 @@
   "ld.featureList.3": "Étiquettes en série depuis un tableur CSV, Excel ou OpenDocument",
   "ld.featureList.4": "Impression USB directe sur imprimantes TSPL, ZPL et ESC/POS",
   "ld.featureList.5": "Export en PDF, PNG, ZPL et JSON",
-  "ld.featureList.6": "Fonctionne hors ligne et s’installe comme une application"
+  "ld.featureList.6": "Fonctionne hors ligne et s’installe comme une application",
+  "langs.note": "Cette page a été traduite par une IA : certaines formulations peuvent être imprécises.",
+  "langs.fix": "Aidez à la corriger"
 }

@@ -86,5 +86,7 @@
   "ld.featureList.3": "Bulketiketten uit CSV-, Excel- of OpenDocument-spreadsheets",
   "ld.featureList.4": "Direct printen via USB naar TSPL-, ZPL- en ESC/POS-printers",
   "ld.featureList.5": "Exporteren naar PDF, PNG, ZPL en JSON",
-  "ld.featureList.6": "Werkt offline en is als app te installeren"
+  "ld.featureList.6": "Werkt offline en is als app te installeren",
+  "langs.note": "Deze pagina is door AI vertaald, dus sommige zinnen kloppen misschien niet helemaal.",
+  "langs.fix": "Help het te verbeteren"
 }

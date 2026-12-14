@@ -1,7 +1,7 @@
 {
   "common.language": "Sprache",
   "common.language.auto": "Automatisch ({name})",
-  "common.language.note": "Die Übersetzungen sind maschinell erstellt und können Fehler enthalten.",
+  "common.language.note": "Von einer KI übersetzt, daher kann manches holprig sein.",
   "common.language.fix": "Auf GitHub korrigieren",
   "common.mixed": "Gemischt",
   "app.untitled": "Unbenanntes Etikett",

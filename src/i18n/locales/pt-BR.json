@@ -1,7 +1,7 @@
 {
   "common.language": "Idioma",
   "common.language.auto": "Automático ({name})",
-  "common.language.note": "As traduções são feitas por máquina e podem ter erros.",
+  "common.language.note": "Traduzido por IA, então algumas frases podem não estar exatas.",
   "common.language.fix": "Corrija no GitHub",
   "common.mixed": "Misto",
   "app.untitled": "Etiqueta sem nome",

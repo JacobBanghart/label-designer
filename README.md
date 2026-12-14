@@ -89,7 +89,7 @@ and plain static hosting are covered in [docs/self-hosting.md](docs/self-hosting
 - **Round label sizes are unverified.** The 1.08" and 1.44" round sizes are
   read from the Rollo driver's option names, not measured. Check them against
   your stock before a real run.
-- **Translations are machine-made.** Fixes from native speakers are very
+- **Translations are made by AI.** Fixes from native speakers are very
   welcome; see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 - **Storage is per browser.** Browsers cap it at about 5 MB, and labels don't
   follow you to another browser or address unless you use Labels → Backup.

@@ -1,7 +1,7 @@
 {
   "common.language": "语言",
   "common.language.auto": "自动（{name}）",
-  "common.language.note": "译文由机器生成，可能有错误。",
+  "common.language.note": "由 AI 翻译，部分措辞可能不够准确。",
   "common.language.fix": "在 GitHub 上修正",
   "common.mixed": "混合",
   "app.untitled": "未命名标签",

@@ -86,5 +86,7 @@
   "ld.featureList.3": "CSV、Excel、OpenDocument のスプレッドシートから大量ラベル",
   "ld.featureList.4": "TSPL、ZPL、ESC/POS プリンターへの USB 直接印刷",
   "ld.featureList.5": "PDF、PNG、ZPL、JSON へのエクスポート",
-  "ld.featureList.6": "オフラインで動作し、アプリとしてインストール可能"
+  "ld.featureList.6": "オフラインで動作し、アプリとしてインストール可能",
+  "langs.note": "このページはAIが翻訳したため、不自然な表現があるかもしれません。",
+  "langs.fix": "修正に協力する"
 }

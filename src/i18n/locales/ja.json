@@ -1,7 +1,7 @@
 {
   "common.language": "言語",
   "common.language.auto": "自動（{name}）",
-  "common.language.note": "翻訳は機械によるもので、誤りが含まれる場合があります。",
+  "common.language.note": "AIによる翻訳のため、不自然な表現があるかもしれません。",
   "common.language.fix": "GitHub で修正する",
   "common.mixed": "混在",
   "app.untitled": "無題のラベル",

@@ -2,7 +2,7 @@
 export const common = {
   "common.language": "Language",
   "common.language.auto": "Automatic ({name})",
-  "common.language.note": "Translations are machine-made and may have mistakes.",
+  "common.language.note": "Translated by AI, so some wording may be off.",
   "common.language.fix": "Fix them on GitHub",
   // Placeholder of a field whose selected elements have different values.
   "common.mixed": "Mixed",

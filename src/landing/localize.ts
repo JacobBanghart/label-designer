@@ -319,6 +319,13 @@ export function landingVariant(
   const path = landingPath(locale);
 
   html = html.replace(/<html lang="[^"]*"/, `<html lang="${locale}"`);
+  // "Translated by AI" belongs on the translations only.
+  if (locale === "en") {
+    html = html.replace(
+      /\n[ \t]*<!--[^>]*?drops it[^>]*?-->\s*<p class="why-langs-note">[\s\S]*?<\/p>/,
+      "",
+    );
+  }
   // The editor opens in the language of the page it was opened from.
   if (locale !== "en") {
     html = html.replace(/href="\/app"/g, `href="/app?lang=${locale}"`);

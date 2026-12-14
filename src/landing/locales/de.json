@@ -86,5 +86,7 @@
   "ld.featureList.3": "Serienetiketten aus CSV-, Excel- oder OpenDocument-Tabellen",
   "ld.featureList.4": "Direkter USB-Druck auf TSPL-, ZPL- und ESC/POS-Drucker",
   "ld.featureList.5": "Export als PDF, PNG, ZPL und JSON",
-  "ld.featureList.6": "Funktioniert offline und lässt sich als App installieren"
+  "ld.featureList.6": "Funktioniert offline und lässt sich als App installieren",
+  "langs.note": "Diese Seite wurde von einer KI übersetzt, daher kann manches holprig sein.",
+  "langs.fix": "Hilf beim Verbessern"
 }

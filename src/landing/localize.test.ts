@@ -93,6 +93,13 @@ describe("landingVariant", () => {
     expect(page("en")).toContain('href="/app"');
   });
 
+  it("says a translated page was translated by AI, and the English page doesn't", () => {
+    expect(landingVariant(source, "en", {}, origin)).not.toMatch(/why-langs-note|translated by AI/);
+    const german = landingVariant(source, "de", catalogs.get("de")!, origin);
+    expect(german).toContain('<p class="why-langs-note">');
+    expect(german).toContain(catalogs.get("de")!["langs.note"]);
+  });
+
   it("leaves no build markers behind", () => {
     for (const locale of ["en", "fr"] as const) expect(page(locale)).not.toContain("data-i18n");
   });
