@@ -106,6 +106,17 @@ export const app = {
   "app.import.asCopy": "Imported as “{name}”. “{other}” was left as it was.",
   "app.import.done": "Imported “{name}”.",
 
+  // Label links: /app#label=..., which open a label made elsewhere, often by
+  // an AI agent (docs/agents.md). {error} is one of the "app.link.*"
+  // problems below or a "library.file.*" one.
+  "app.link.failed": "Could not open the label in this link: {error}",
+  "app.link.damaged": "the link is damaged or cut short. Ask for the link again.",
+  // {kb}: the size limit in kilobytes, e.g. 256.
+  "app.link.tooLarge":
+    "its label is larger than {kb} KB, the most a link can carry. Use a .json file and Import instead.",
+  "app.link.unsupported":
+    "this browser cannot read compressed label links. Update it, or use a .json file and Import instead.",
+
   // Labels: saving, duplicating, deleting
   "app.saveFailed": "Could not save.",
   // Name given to a duplicated label.

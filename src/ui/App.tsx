@@ -91,6 +91,7 @@ import { ConfirmDialog, useConfirm } from "./ConfirmDialog.tsx";
 import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.tsx";
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
+import { useLabelLink } from "./labelLink.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
@@ -866,18 +867,15 @@ export function App() {
     ],
   );
 
-  /** Open a .json label design as a label of its own, never over an existing one. */
-  const importLabelFile = useCallback(
-    async (file: File) => {
-      const text = await file.text();
-      // A whole-library backup picked here instead of under Labels → Backup.
-      if (isBackupText(text)) {
-        importBackupText(file.name, text);
-        return;
-      }
+  /**
+   * Open a label design's JSON (a .json file, or a label link) as a label of
+   * its own, never over an existing one. `failed` words a refusal's reason.
+   */
+  const openLabelJson = useCallback(
+    (text: string, failed: (error: string) => string) => {
       const parsed = parseLabelFile(text);
       if (!parsed.ok) {
-        showStatus("error", t("app.import.failed", { file: file.name, error: parsed.reason }));
+        showStatus("error", failed(parsed.reason));
         return;
       }
       if (!flushAutosave()) return;
@@ -897,17 +895,27 @@ export function App() {
               : t("app.import.done", { name: plan.doc.name }),
       });
     },
-    [
-      createAndOpen,
-      flushAutosave,
-      handleOpen,
-      blankId,
-      toast.show,
-      showStatus,
-      clearStatus,
-      importBackupText,
-      t,
-    ],
+    [createAndOpen, flushAutosave, handleOpen, blankId, toast.show, showStatus, clearStatus, t],
+  );
+
+  const importLabelFile = useCallback(
+    async (file: File) => {
+      const text = await file.text();
+      // A whole-library backup picked here instead of under Labels → Backup.
+      if (isBackupText(text)) {
+        importBackupText(file.name, text);
+        return;
+      }
+      openLabelJson(text, (error) => t("app.import.failed", { file: file.name, error }));
+    },
+    [importBackupText, openLabelJson, t],
+  );
+
+  // A label link (/app#label=..., docs/agents.md) opens like an imported file.
+  // It never prints: the person checks the label and presses Print.
+  useLabelLink(
+    (json) => openLabelJson(json, (error) => t("app.link.failed", { error })),
+    (reason) => showStatus("error", t("app.link.failed", { error: reason })),
   );
 
   /**
