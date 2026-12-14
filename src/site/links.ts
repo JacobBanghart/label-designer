@@ -9,7 +9,7 @@ import { landingPath, type Locale } from "../i18n/locales.ts";
  * Where "Donate" links go. Empty means no donation page exists yet, and then
  * no donate link or button is drawn anywhere: set it to turn them all on.
  */
-export const DONATE_URL: string = "";
+export const DONATE_URL: string = "https://github.com/sponsors/JacobBanghart";
 
 /** The source code. */
 export const SOURCE_URL = "https://github.com/JacobBanghart/label-designer";
