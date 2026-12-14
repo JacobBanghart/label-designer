@@ -736,6 +736,7 @@
   "print.device.testPrint": "打印测试标签",
   "print.device.testHintReceipt": "打印一张顶部印有 TOP、箭头指向右侧的标签，用于检查小票是否居中、完整。",
   "print.device.testHint": "打印一张顶部印有 TOP、箭头指向右侧的标签。如果 TOP 在底部，请切换“方向”。如果四角的刻度线不对称，请调整偏移。",
+  "print.device.report": "打印效果如何？<link>提交打印机报告</link>（在 GitHub 上）。这能帮助使用同款打印机的下一个人。",
   "print.device.resetDone": "{language} 设置已恢复默认。",
   "print.device.undo": "撤销",
   "print.device.reset": "恢复默认",

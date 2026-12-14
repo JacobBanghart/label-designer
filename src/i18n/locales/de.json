@@ -736,6 +736,7 @@
   "print.device.testPrint": "Testetikett drucken",
   "print.device.testHintReceipt": "Druckt ein Etikett mit TOP oben und einem Pfeil nach rechts, um zu prüfen, ob der Bon mittig und vollständig ist.",
   "print.device.testHint": "Druckt ein Etikett mit TOP oben und einem Pfeil nach rechts. Steht TOP unten, ändere die Richtung. Sitzen die Eckmarken ungleichmäßig, passe den Versatz an.",
+  "print.device.report": "Wie war der Druck? <link>Druckerbericht senden</link> (auf GitHub). Das hilft der nächsten Person mit demselben Drucker.",
   "print.device.resetDone": "{language}-Einstellungen auf Standard zurückgesetzt.",
   "print.device.undo": "Rückgängig",
   "print.device.reset": "Auf Standard zurücksetzen",

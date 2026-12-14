@@ -736,6 +736,7 @@
   "print.device.testPrint": "Imprimir etiqueta de prueba",
   "print.device.testHintReceipt": "Imprime una etiqueta con TOP arriba y una flecha que apunta a la derecha, para verificar que el recibo esté centrado y completo.",
   "print.device.testHint": "Imprime una etiqueta con TOP arriba y una flecha que apunta a la derecha. Si TOP queda abajo, cambia Dirección. Si las marcas de las esquinas quedan disparejas, ajusta los desplazamientos.",
+  "print.device.report": "¿Cómo salió la impresión? <link>Envía un informe de impresora</link> (en GitHub). Ayuda a la próxima persona con la misma impresora.",
   "print.device.resetDone": "Se restablecieron los ajustes de {language}.",
   "print.device.undo": "Deshacer",
   "print.device.reset": "Restablecer valores",

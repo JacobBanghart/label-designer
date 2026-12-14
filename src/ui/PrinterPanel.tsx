@@ -27,6 +27,7 @@ import {
   type PrinterLanguage,
   type PrinterProfile,
 } from "../transports/webusb/profile.ts";
+import { PRINTER_REPORT_URL } from "../site/links.ts";
 import type { ToastOptions } from "./Toast.tsx";
 import type { UsbPrinter } from "./useUsbPrinter.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
@@ -365,6 +366,15 @@ export function DeviceSettings({
       </button>
       <p className="hint">
         {language === "escpos" ? t("print.device.testHintReceipt") : t("print.device.testHint")}
+      </p>
+      <p className="hint">
+        {rich(t("print.device.report"), {
+          link: (text) => (
+            <a href={PRINTER_REPORT_URL} target="_blank" rel="noopener">
+              {text}
+            </a>
+          ),
+        })}
       </p>
 
       <button

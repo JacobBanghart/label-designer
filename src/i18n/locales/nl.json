@@ -736,6 +736,7 @@
   "print.device.testPrint": "Testetiket afdrukken",
   "print.device.testHintReceipt": "Drukt een etiket af met TOP bovenaan en een pijl naar rechts, om te controleren of de bon gecentreerd en compleet is.",
   "print.device.testHint": "Drukt een etiket af met TOP bovenaan en een pijl naar rechts. Staat TOP onderaan, wijzig dan Richting. Staan de hoekstreepjes ongelijk, pas dan de verschuivingen aan.",
+  "print.device.report": "Hoe ging het printen? <link>Stuur een printerrapport</link> (op GitHub). Dat helpt de volgende met dezelfde printer.",
   "print.device.resetDone": "{language}-instellingen teruggezet naar de standaardwaarden.",
   "print.device.undo": "Ongedaan maken",
   "print.device.reset": "Standaardwaarden herstellen",

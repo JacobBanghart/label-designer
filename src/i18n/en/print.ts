@@ -185,6 +185,10 @@ export const print = {
     "Prints a label with TOP at the top and an arrow pointing right, to check the receipt is centred and complete.",
   "print.device.testHint":
     "Prints a label with TOP at the top and an arrow pointing right. If TOP is at the bottom, switch Direction. If the corner ticks sit unevenly, adjust the offsets.",
+  // Below the test label button. <link> opens the printer report form on
+  // GitHub (an issue form), so keep "GitHub" in the sentence.
+  "print.device.report":
+    "How did it print? <link>Send a printer report</link> (on GitHub). It helps the next person with the same printer.",
   // {language} is TSPL, ZPL or ESC/POS.
   "print.device.resetDone": "{language} settings reset to defaults.",
   "print.device.undo": "Undo",

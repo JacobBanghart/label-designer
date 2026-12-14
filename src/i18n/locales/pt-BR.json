@@ -736,6 +736,7 @@
   "print.device.testPrint": "Imprimir etiqueta de teste",
   "print.device.testHintReceipt": "Imprime uma etiqueta com TOP no topo e uma seta para a direita, para conferir se o recibo está centralizado e completo.",
   "print.device.testHint": "Imprime uma etiqueta com TOP no topo e uma seta para a direita. Se TOP sair embaixo, troque a Direção. Se as marcas dos cantos ficarem desiguais, ajuste os deslocamentos.",
+  "print.device.report": "Como saiu a impressão? <link>Envie um relatório da impressora</link> (no GitHub). Isso ajuda a próxima pessoa com a mesma impressora.",
   "print.device.resetDone": "Configurações de {language} restauradas para o padrão.",
   "print.device.undo": "Desfazer",
   "print.device.reset": "Restaurar padrão",

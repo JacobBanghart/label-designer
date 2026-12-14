@@ -736,6 +736,7 @@
   "print.device.testPrint": "Stampa etichetta di prova",
   "print.device.testHintReceipt": "Stampa un'etichetta con TOP in alto e una freccia verso destra, per verificare che lo scontrino sia centrato e completo.",
   "print.device.testHint": "Stampa un'etichetta con TOP in alto e una freccia verso destra. Se TOP è in basso, cambia Direzione. Se i segni agli angoli non sono uniformi, regola gli offset.",
+  "print.device.report": "Com'è venuta la stampa? <link>Invia un resoconto della stampante</link> (su GitHub). Aiuta chi ha la tua stessa stampante.",
   "print.device.resetDone": "Impostazioni {language} ripristinate ai valori predefiniti.",
   "print.device.undo": "Annulla",
   "print.device.reset": "Ripristina predefiniti",

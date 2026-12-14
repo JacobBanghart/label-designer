@@ -736,6 +736,7 @@
   "print.device.testPrint": "テストラベルを印刷",
   "print.device.testHintReceipt": "上部に TOP、右向きの矢印が入ったラベルを印刷し、レシートが中央に収まり欠けていないかを確認します。",
   "print.device.testHint": "上部に TOP、右向きの矢印が入ったラベルを印刷します。TOP が下に来たら「方向」を切り替えてください。四隅の目印がずれていたら、オフセットを調整してください。",
+  "print.device.report": "印刷はうまくいきましたか？<link>プリンターレポートを送る</link>（GitHub）。同じプリンターを使う人の役に立ちます。",
   "print.device.resetDone": "{language} の設定を初期値に戻しました。",
   "print.device.undo": "元に戻す",
   "print.device.reset": "初期値に戻す",

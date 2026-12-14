@@ -736,6 +736,7 @@
   "print.device.testPrint": "Imprimer une étiquette test",
   "print.device.testHintReceipt": "Imprime une étiquette avec TOP en haut et une flèche vers la droite, pour vérifier que le ticket est centré et complet.",
   "print.device.testHint": "Imprime une étiquette avec TOP en haut et une flèche vers la droite. Si TOP est en bas, changez le Sens. Si les repères d’angle sont inégaux, ajustez les décalages.",
+  "print.device.report": "Comment s'est passée l'impression ? <link>Envoyer un rapport d'imprimante</link> (sur GitHub). Cela aide la prochaine personne qui a la même imprimante.",
   "print.device.resetDone": "Réglages {language} réinitialisés.",
   "print.device.undo": "Annuler",
   "print.device.reset": "Réinitialiser",
