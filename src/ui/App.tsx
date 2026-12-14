@@ -15,6 +15,7 @@ import { outOfBoundsIds, unprintableBandIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
 import { boundNames, resolveDocument, type Dataset } from "../core/merge.ts";
 import { loadDataset, saveDataset } from "../storage/dataset.ts";
+import { parseCsv } from "../editor/csv.ts";
 import { isWebUsbSupported } from "../transports/webusb/index.ts";
 import { isReceiptWidth, loadProfile } from "../transports/webusb/profile.ts";
 import { createBarcodeElement } from "../editor/operations.ts";
@@ -92,6 +93,7 @@ import { SaveIndicator, useSaveShortcut, useSaveStatus } from "./SaveIndicator.t
 import { useDisplayUnit } from "./useDisplayUnit.ts";
 import { useStatus } from "./status.ts";
 import { useLabelLink } from "./labelLink.ts";
+import { useWebMcp } from "./useWebMcp.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { usePersistentFlag } from "./usePersistentFlag.ts";
 import { useMonoView } from "./MonoOverlay.tsx";
@@ -899,9 +901,11 @@ export function App() {
   /**
    * Open a label design's JSON (a .json file, or a label link) as a label of
    * its own, never over an existing one. `failed` words a refusal's reason.
+   * `data`, from a label link that carries some, becomes the new label's
+   * merge data; it never replaces data a saved label already has.
    */
   const openLabelJson = useCallback(
-    (text: string, failed: (error: string) => string) => {
+    (text: string, failed: (error: string) => string, data?: Dataset) => {
       const parsed = parseLabelFile(text);
       if (!parsed.ok) {
         showStatus("error", failed(parsed.reason));
@@ -909,20 +913,29 @@ export function App() {
       }
       if (!flushAutosave()) return;
       // Never under an id already in use: see planImport.
-      const plan = planImport(loadLibrary(), parsed.doc);
+      const plan = planImport(
+        loadLibrary(),
+        parsed.doc,
+        data && ((id) => JSON.stringify(loadDataset(id)) === JSON.stringify(data)),
+      );
       if (plan.kind === "same") {
         handleOpen(plan.doc);
         if (blankId && blankId !== plan.doc.id) setLibrary(removeFromLibrary(blankId));
-      } else createAndOpen(plan.doc, undefined, true);
+      } else createAndOpen(plan.doc, data, true);
       clearStatus();
+      const opened =
+        plan.kind === "same"
+          ? t("app.import.sameLabel", { name: plan.doc.name })
+          : plan.kind === "copy"
+            ? t("app.import.asCopy", { name: plan.doc.name, other: plan.clashesWith })
+            : t("app.import.done", { name: plan.doc.name });
       toast.show({
-        message:
-          plan.kind === "same"
-            ? t("app.import.sameLabel", { name: plan.doc.name })
-            : plan.kind === "copy"
-              ? t("app.import.asCopy", { name: plan.doc.name, other: plan.clashesWith })
-              : t("app.import.done", { name: plan.doc.name }),
+        message: data ? t("app.link.dataLoaded", { opened, rows: data.records.length }) : opened,
       });
+      if (data) {
+        setRecordIndex(0);
+        setSidebarTab("data");
+      }
     },
     [createAndOpen, flushAutosave, handleOpen, blankId, toast.show, showStatus, clearStatus, t],
   );
@@ -942,9 +955,27 @@ export function App() {
 
   // A label link (/app#label=..., docs/agents.md) opens like an imported file.
   // It never prints: the person checks the label and presses Print.
-  useLabelLink(
-    (json) => openLabelJson(json, (error) => t("app.link.failed", { error })),
-    (reason) => showStatus("error", t("app.link.failed", { error: reason })),
+  /**
+   * Open a label and its merge data (CSV, or null) as a label link carries
+   * them: the data is read as an imported CSV file is. Also how an agent's
+   * open_label tool opens one (src/webmcp).
+   */
+  const openLinkedLabel = (json: string, csv: string | null) => {
+    const failed = (error: string) => t("app.link.failed", { error });
+    if (csv === null) {
+      openLabelJson(json, failed);
+      return;
+    }
+    const table = parseCsv(csv);
+    if (!table.ok) {
+      showStatus("error", failed(t("app.link.badData", { error: table.error })));
+      return;
+    }
+    openLabelJson(json, failed, { names: table.parsed.headers, records: table.parsed.rows });
+  };
+
+  useLabelLink(openLinkedLabel, (reason) =>
+    showStatus("error", t("app.link.failed", { error: reason })),
   );
 
   /**
@@ -1172,6 +1203,21 @@ export function App() {
     },
     ...mergeExport.actions,
   ];
+
+  // Tools for an AI agent in this browser (WebMCP), when the browser has it.
+  // They change the label the way the editor's controls do; none prints.
+  useWebMcp({
+    doc: () => doc,
+    dataset: () => dataset,
+    dispatch,
+    openLabel: openLinkedLabel,
+    setData: (next) => replaceDataset(next, t("app.agent.dataSet", { rows: next.records.length })),
+    exportFile: async (format) => {
+      await exportActions.find((action) => action.id === format)?.run();
+    },
+    notify: () => toast.show({ message: t("app.agent.changed") }),
+    settle: () => new Promise((resolve) => setTimeout(resolve, 50)),
+  });
   /** The PDF export, offered beside the print checklist on phones and tablets. */
   const exportPdfNow = () => void exportActions.find((action) => action.id === "pdf")?.run();
 

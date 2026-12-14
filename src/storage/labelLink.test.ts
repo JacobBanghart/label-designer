@@ -4,9 +4,14 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
 
 import orderExample from "../../examples/order-label.json?raw";
+import priceTag from "../../examples/price-tag-2x1.json?raw";
+import priceCsv from "../../examples/price-tags.csv?raw";
+import { parseCsv } from "../editor/csv.ts";
 import {
   COMPRESSED_PREFIX,
+  decodeLabelLink,
   decodeLabelPayload,
+  labelLinkData,
   encodeLabelPayload,
   labelLinkPayload,
   MAX_LINK_JSON_BYTES,
@@ -39,9 +44,16 @@ describe("label link fragments", () => {
     expect(labelLinkPayload("#labels=abc")).toBeNull();
   });
 
-  it("removes the label parameter and keeps any other", () => {
+  it("finds merge data in &data=...", () => {
+    expect(labelLinkData("#label=abc&data=def")).toBe("def");
+    expect(labelLinkData("#label=abc")).toBeNull();
+  });
+
+  it("removes the label and data parameters and keeps any other", () => {
     expect(withoutLabelLink("#label=abc")).toBe("");
     expect(withoutLabelLink("#label=abc&x=1")).toBe("#x=1");
+    expect(withoutLabelLink("#label=abc&data=def&x=1")).toBe("#x=1");
+    expect(withoutLabelLink("#data=def")).toBe("");
     expect(withoutLabelLink("")).toBe("");
   });
 });
@@ -133,6 +145,64 @@ describe("a label link's design goes through the import check", () => {
   });
 });
 
+describe("label links with merge data", () => {
+  async function link(label: string, data?: string): Promise<string> {
+    const hash = `#label=${await encodeLabelPayload(label)}`;
+    return data === undefined ? hash : `${hash}&data=${await encodeLabelPayload(data)}`;
+  }
+
+  it("is not a label link without either part", async () => {
+    expect(await decodeLabelLink("#x=1")).toBeNull();
+  });
+
+  it("carries the label alone, with no data", async () => {
+    expect(await decodeLabelLink(await link(orderExample))).toEqual({
+      ok: true,
+      json: orderExample,
+      csv: null,
+    });
+  });
+
+  it("carries a label and its CSV, which the CSV import reads", async () => {
+    const result = await decodeLabelLink(await link(priceTag, priceCsv));
+    expect(result).toEqual({ ok: true, json: priceTag, csv: priceCsv });
+    const table = parseCsv(result!.ok ? result!.csv! : "");
+    expect(table.ok && table.parsed.rows.length).toBeGreaterThan(1);
+    expect(parseLabelFile(priceTag).ok).toBe(true);
+  });
+
+  it("refuses data without a label", async () => {
+    const data = await encodeLabelPayload(priceCsv);
+    expect(await decodeLabelLink(`#data=${data}`)).toEqual({
+      ok: false,
+      part: "data",
+      problem: "withoutLabel",
+    });
+  });
+
+  it("says which part is damaged, and uses neither", async () => {
+    expect(await decodeLabelLink(`${await link(priceTag)}&data=not%20base64`)).toEqual({
+      ok: false,
+      part: "data",
+      problem: "damaged",
+    });
+    const data = await encodeLabelPayload(priceCsv);
+    expect(await decodeLabelLink(`#label=AAAA!&data=${data}`)).toEqual({
+      ok: false,
+      part: "label",
+      problem: "damaged",
+    });
+  });
+
+  it("caps the data on its own, and stops inflating it at the cap", async () => {
+    const bomb = deflateRawSync(Buffer.alloc(100 * 1024 * 1024, "a"));
+    const result = await decodeLabelLink(
+      `${await link(priceTag)}&data=${COMPRESSED_PREFIX}${bomb.toString("base64url")}`,
+    );
+    expect(result).toEqual({ ok: false, part: "data", problem: "tooLarge" });
+  });
+});
+
 /* scripts/label-link.mjs is how docs/agents.md says to make a link. */
 describe("scripts/label-link.mjs", () => {
   function run(...args: string[]): { status: number | null; stdout: string; stderr: string } {
@@ -151,6 +221,20 @@ describe("scripts/label-link.mjs", () => {
     expect(url.origin + url.pathname).toBe("https://labels.example.com/app");
     const json = await decoded(labelLinkPayload(url.hash)!);
     expect(JSON.parse(json)).toEqual(JSON.parse(orderExample));
+  });
+
+  it("adds the CSV with --data, which the editor reads back", async () => {
+    const out = run("examples/price-tag-2x1.json", "--data", "examples/price-tags.csv");
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stderr).toBe("");
+    const result = await decodeLabelLink(new URL(out.stdout.trim()).hash);
+    expect(result).toMatchObject({ ok: true, csv: priceCsv });
+  });
+
+  it("warns when a binding names no column in the data", () => {
+    const out = run("examples/price-tag-2x1.json", "--data", "examples/order-label.json");
+    expect(out.status).toBe(0);
+    expect(out.stderr).toMatch(/warning: no column/);
   });
 
   it("refuses a file that is not a design", () => {

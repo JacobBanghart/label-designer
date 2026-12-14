@@ -68,6 +68,7 @@ A pre-commit hook runs the checks and tests on staged files.
 | `src/i18n/`          | The editor's translations                                 |
 | `src/landing/`       | The landing page (`/`) and its translations               |
 | `src/serviceWorker/` | Offline support                                           |
+| `src/webmcp/`        | Editor tools for AI agents in the browser (WebMCP)        |
 | `deploy/`, `public/` | Hosting: nginx, Docker, Kubernetes, Cloudflare headers    |
 
 [docs/architecture.md](docs/architecture.md) explains the render pipeline and

@@ -5,13 +5,21 @@ orders" or "make price tags for these 30 items". This page is for those
 agents, and for people building them: how an agent can make a label in No BS
 Labels without clicking through the editor, and hand it to a person to print.
 
-Three pieces, all static files with no server behind them:
+The pieces, all static, with no server behind them:
 
 1. [`/llms.txt`](#llmstxt), a short description of the app for language
    models.
 2. [A JSON Schema](#the-label-format) for the label format.
 3. [Label links](#label-links), `/app#label=...`, which open a label the
-   agent wrote straight in the person's editor.
+   agent wrote straight in the person's editor, with its merge data if it
+   has any.
+4. [WebMCP tools](#webmcp-tools-in-the-editor) in the editor, for an agent
+   running in the person's browser, where the browser supports it.
+5. [A command-line tool and MCP server](#command-line-and-mcp-server) that
+   check and render labels to files on the person's own machine.
+
+What we tried, what it cost and how real agents did with it:
+[agents-investigation.md](agents-investigation.md).
 
 What doesn't change: there is no backend and no account, the person's labels
 and data stay in their browser, and **printing is always the person's call**.
@@ -79,8 +87,9 @@ are `LabelDocument` and `Element` in
 
 The rules that matter most:
 
-- **Everything is in printer dots** at the document's `dpi` (203, or 300 for
-  a 300 DPI printer). An inch is `dpi` dots: a 4x6 label at 203 DPI is
+- **Everything is in printer dots** at the document's `dpi`. Write 203: the
+  editor converts a label to the person's printer resolution when it opens,
+  so a 203 DPI label prints right on a 300 DPI printer without changes. An inch is `dpi` dots: a 4x6 label at 203 DPI is
   812 x 1218, a 2x1 is 406 x 203. `orientation: "landscape"` swaps width and
   height. Positions are the top-left of each element's box.
 - **`sizeId`** names the stock: `4x6` (shipping), `4x4`, `4x3`, `3x2`,
@@ -112,6 +121,24 @@ keeps the schema in step with the code: every example and built-in template
 validates against it and passes Import, and its lists of sizes, resolutions,
 barcodes and fonts are the code's own.
 
+### Labels that are already a PDF
+
+A shipping label bought from a carrier or a marketplace usually arrives as a
+PDF. Don't rebuild it: tell the person to open the editor and use **Import**
+(or drop the PDF on it). The editor finds the label on the page (a 4x6 page,
+or a letter page with the label in a corner), turns and scales it to fill a
+4x6 label, and renders it at the printer's resolution so the barcode stays
+sharp. A link cannot carry a PDF. Rebuild one as JSON only if the label needs
+changing.
+
+### Checking a label
+
+Before handing over a link, check the label against the schema with any JSON
+Schema 2020-12 validator, or with the [command-line tool](#command-line-and-mcp-server):
+`node cli/label.mjs validate label.json --data data.csv`, which also checks
+every barcode against every row of data. The editor checks the label again
+when the link opens and says what is wrong.
+
 ### Examples
 
 [`examples/`](../examples) has complete labels to start from:
@@ -128,11 +155,11 @@ barcodes and fonts are the code's own.
 
 Text and barcode elements can take their value from a column of merge data
 with `"binding": "<column name>"`; the element's own `text` or `value` is what
-shows without data. The data itself is not part of the label: the person
-loads a CSV, Excel or OpenDocument file with **Import** (it appears in the
-**Data** tab), and Print prints a label per row. So an agent sends the
-template as a link and the data as a file. Merge data can't travel in a link
-yet.
+shows without data. The data itself is not part of the label: it travels next to it. Either
+send the CSV in the same link (see [Merge data in a link](#merge-data-in-a-link)),
+or send the template as a link and the data as a file the person loads with
+**Import** (CSV, Excel or OpenDocument; it appears in the **Data** tab). Print
+prints a label per row.
 
 ## Label links
 
@@ -181,6 +208,32 @@ Keep links short anyway. Browsers accept very long addresses, but chat apps,
 mail clients and QR codes do not, and a label with large images belongs in a
 file.
 
+### Merge data in a link
+
+A link can carry the label's merge data as well, as CSV:
+
+```
+https://nobslabels.com/app#label=<payload>&data=<payload>
+```
+
+- **`data`** is encoded exactly like `label` (`z.` + base64url of raw
+  DEFLATE, or plain base64url), but holds **CSV text** in UTF-8: a header
+  row of column names, then one row per label. Comma, semicolon or tab
+  separated; quote fields with `"` as usual.
+- **It is read like an imported CSV file**, by the same parser, so the same
+  rules apply: blank or duplicate headers are renamed, and a file with headers
+  but no rows is refused. Column names match `binding` ignoring case and
+  surrounding spaces.
+- **Its own cap is 256 KB** once decoded, inflated as a stream like the label.
+- **All or nothing.** If either part is damaged, too large or invalid, nothing
+  opens and an error says which part. Data without a label is refused.
+- **It never replaces data.** The label opens as a new label with this data.
+  If the same label is already saved with different data, the link's label
+  is added as a copy and the saved one keeps its data.
+
+The 2x1 price-tag example with its 3-row CSV makes a link of about 700
+characters. Data with hundreds of rows is better sent as a file.
+
 ### Making a link
 
 From this repository, with Node 18 or later:
@@ -189,18 +242,21 @@ From this repository, with Node 18 or later:
 node scripts/label-link.mjs examples/order-label.json
 node scripts/label-link.mjs - < label.json
 node scripts/label-link.mjs label.json --origin https://labels.example.com --plain
+node scripts/label-link.mjs examples/price-tag-2x1.json --data examples/price-tags.csv
 ```
 
 `--origin` points the link at another copy of the app (a self-hosted one);
-`--plain` skips compression.
+`--plain` skips compression; `--data` adds a CSV of merge data and warns when
+a `binding` names no column in it.
 
 Without the repository:
 
 ```js
 // Node
 const zlib = require("node:zlib");
-const data = Buffer.from(JSON.stringify(label));
-const link = `https://nobslabels.com/app#label=z.${zlib.deflateRawSync(data).toString("base64url")}`;
+const pack = (text) => "z." + zlib.deflateRawSync(Buffer.from(text)).toString("base64url");
+const link = `https://nobslabels.com/app#label=${pack(JSON.stringify(label))}`;
+// With merge data: link + `&data=${pack(csvText)}`
 ```
 
 ```python
@@ -229,18 +285,58 @@ The editor's own encoder and decoder are in
 ### What a crafted link can do
 
 A link is a label from whoever sent it, so the person should look before they
-print, as with any file. Beyond that, a link can only add one label to the
-library: it can't overwrite or delete a label, print, read the person's other
+print, as with any file. Beyond that, a link can only add one label (and its
+data) to the library: it can't overwrite or delete a label, print, read the person's other
 labels or data, or make the page contact another server (the Content Security
 Policy allows only the app's own site).
 Opening the same bad link twice does nothing more than opening it once.
 
-## Not built yet
+## WebMCP tools in the editor
 
-These are open in
-[issue #2](https://github.com/JacobBanghart/label-designer/issues/2):
+[WebMCP](https://github.com/webmachinelearning/webmcp) lets a web page offer
+tools to an AI agent running in the same browser. It is a W3C community group
+draft, not a standard, and as of December 2026 only Chrome has it, in an
+origin trial or behind `chrome://flags/#enable-webmcp-testing`. Where the
+browser has it (`document.modelContext`, or the older
+`navigator.modelContext`), the editor registers these tools:
 
-- **WebMCP** tools in the page, for an agent running in the person's browser.
-- **A command-line tool and MCP server** that render a label file to PNG,
-  PDF, ZPL, TSPL or ESC/POS on the person's own machine.
-- **Merge data in links**, and testing all of this with real agents.
+| Tool             | What it does                                                           |
+| ---------------- | ---------------------------------------------------------------------- |
+| `get_label`      | The open label's JSON, size in dots, merge data columns and problems   |
+| `open_label`     | Opens a label JSON (and optional CSV) as a new label, as a link does   |
+| `set_label_size` | Changes the stock (`sizeId` or `customSize`) and orientation           |
+| `add_text`       | Adds a text box, optionally bound to a data column                     |
+| `add_barcode`    | Adds any barcode the app makes; refuses bad check digits or tiny boxes |
+| `add_qr_code`    | Adds a QR code                                                         |
+| `set_merge_data` | Replaces the open label's merge data with CSV                          |
+| `export_file`    | Downloads PNG, PDF, ZPL or JSON, as the Export menu does               |
+
+- **There is no print tool**, on purpose. The person presses Print.
+- **Every change shows on screen and can be undone**: each tool goes through
+  the same editor actions as a click, with a notice saying an agent made the
+  change.
+- **In any other browser it costs nothing**: the tools are a separate file
+  loaded only when the browser has WebMCP.
+- Tool results are JSON text: `{"ok": true, ...}` or
+  `{"ok": false, "error": "..."}`, with a reason the agent can act on.
+
+The tools are in [`src/webmcp/tools.ts`](../src/webmcp/tools.ts). Everything
+that depends on the browser API, which still changes every few Chrome
+releases, is in [`src/webmcp/adapter.ts`](../src/webmcp/adapter.ts).
+
+## Command line and MCP server
+
+For an agent running on the person's own machine, [`cli/`](../cli/README.md)
+has a command-line tool and a stdio MCP server built on the editor's own
+code. From a checkout of this repository:
+
+```sh
+node cli/label.mjs validate label.json --data data.csv
+node cli/label.mjs render label.json --data data.csv --format zpl --out labels.zpl
+node cli/label.mjs link label.json --data data.csv
+node cli/label.mjs mcp
+```
+
+It renders PNG, PDF, ZPL, TSPL and ESC/POS files and makes label links. It
+only writes files: it never prints, never opens a network connection and
+never overwrites a file unless told to.

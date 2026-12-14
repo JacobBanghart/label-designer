@@ -352,4 +352,13 @@ describe("planImport", () => {
     const plan = planImport(loadLibrary(), { ...doc("a", "Shipping"), dpi: 300 });
     expect(plan.doc.name).toBe("Shipping (imported) 2");
   });
+
+  // A label link with data: the saved label's own data must not be replaced.
+  it("copies an unchanged design whose incoming data differs from the saved label's", () => {
+    saveToLibrary(doc("a", "Shipping"));
+    expect(planImport(loadLibrary(), doc("a", "Shipping"), () => true).kind).toBe("same");
+    const plan = planImport(loadLibrary(), doc("a", "Shipping"), () => false);
+    expect(plan.kind).toBe("copy");
+    expect(plan.doc.id).not.toBe("a");
+  });
 });
