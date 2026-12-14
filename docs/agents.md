@@ -18,6 +18,9 @@ The pieces, all static, with no server behind them:
 5. [A command-line tool and MCP server](#command-line-and-mcp-server) that
    check and render labels to files on the person's own machine.
 
+What we tried, what it cost and how real agents did with it:
+[agents-investigation.md](agents-investigation.md).
+
 What doesn't change: there is no backend and no account, the person's labels
 and data stay in their browser, and **printing is always the person's call**.
 An agent prepares a label; the person looks at it and presses Print. A link
@@ -84,8 +87,9 @@ are `LabelDocument` and `Element` in
 
 The rules that matter most:
 
-- **Everything is in printer dots** at the document's `dpi` (203, or 300 for
-  a 300 DPI printer). An inch is `dpi` dots: a 4x6 label at 203 DPI is
+- **Everything is in printer dots** at the document's `dpi`. Write 203: the
+  editor converts a label to the person's printer resolution when it opens,
+  so a 203 DPI label prints right on a 300 DPI printer without changes. An inch is `dpi` dots: a 4x6 label at 203 DPI is
   812 x 1218, a 2x1 is 406 x 203. `orientation: "landscape"` swaps width and
   height. Positions are the top-left of each element's box.
 - **`sizeId`** names the stock: `4x6` (shipping), `4x4`, `4x3`, `3x2`,
@@ -116,6 +120,24 @@ A test ([`src/storage/labelSchema.test.ts`](../src/storage/labelSchema.test.ts))
 keeps the schema in step with the code: every example and built-in template
 validates against it and passes Import, and its lists of sizes, resolutions,
 barcodes and fonts are the code's own.
+
+### Labels that are already a PDF
+
+A shipping label bought from a carrier or a marketplace usually arrives as a
+PDF. Don't rebuild it: tell the person to open the editor and use **Import**
+(or drop the PDF on it). The editor finds the label on the page (a 4x6 page,
+or a letter page with the label in a corner), turns and scales it to fill a
+4x6 label, and renders it at the printer's resolution so the barcode stays
+sharp. A link cannot carry a PDF. Rebuild one as JSON only if the label needs
+changing.
+
+### Checking a label
+
+Before handing over a link, check the label against the schema with any JSON
+Schema 2020-12 validator, or with the [command-line tool](#command-line-and-mcp-server):
+`node cli/label.mjs validate label.json --data data.csv`, which also checks
+every barcode against every row of data. The editor checks the label again
+when the link opens and says what is wrong.
 
 ### Examples
 

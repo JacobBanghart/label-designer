@@ -29,8 +29,10 @@ import { missingNames, resolveDocument, validateDataset, type Dataset } from "..
 import { encodeMonoRasterAsPng } from "../src/core/png.ts";
 import type { MonoRaster } from "../src/core/raster.ts";
 import { DEFAULT_TSPL_SETTINGS, encodeTspl } from "../src/core/tspl.ts";
+import { SUPPORTED_DPIS } from "../src/core/units.ts";
 import { DEFAULT_ZPL_SETTINGS, encodeZpl } from "../src/core/zpl.ts";
 import { outOfBoundsIds } from "../src/editor/bounds.ts";
+import { documentDpi, setDocumentDpi } from "../src/editor/operations.ts";
 import { parseCsv, parseTable } from "../src/editor/csv.ts";
 import { renderMergeRun } from "../src/editor/mergeExport.ts";
 import { barcodeProblems } from "../src/editor/preflight.ts";
@@ -237,6 +239,8 @@ export interface RenderInput extends LabelInput {
   overwrite?: boolean;
   /** With merge data, only this record (1 = the first). */
   record?: number;
+  /** The printer's resolution, 203 or 300: the label is converted to it as the editor does. */
+  dpi?: number;
 }
 
 export interface RenderResult {
@@ -314,7 +318,15 @@ export async function renderLabel(input: RenderInput): Promise<RenderResult> {
   }
   if (!existsSync(dirname(out))) throw new ToolError(`The folder ${dirname(out)} does not exist.`);
 
-  const { doc } = loadLabel(input);
+  const loaded = loadLabel(input);
+  if (input.dpi !== undefined && !SUPPORTED_DPIS.includes(input.dpi)) {
+    throw new ToolError(`"dpi" must be one of: ${SUPPORTED_DPIS.join(", ")}.`);
+  }
+  // As the editor does when the printer's resolution is set (sheet stock stays put).
+  const doc =
+    input.dpi === undefined
+      ? loaded.doc
+      : setDocumentDpi(loaded.doc, documentDpi(loaded.doc, input.dpi));
   let data = await loadData(input);
   if (input.record !== undefined) {
     if (!data) throw new ToolError('"record" needs merge data.');

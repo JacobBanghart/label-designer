@@ -105,6 +105,11 @@ export const MCP_TOOLS: readonly McpTool[] = [
           minimum: 1,
           description: "With merge data, only this row (1 = the first).",
         },
+        dpi: {
+          enum: [203, 300],
+          description:
+            "The printer's resolution. The label is converted to it as the editor does; default the label's own dpi.",
+        },
       },
       required: ["format", "outFile"],
     },

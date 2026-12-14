@@ -20,13 +20,15 @@ export const USAGE = `No BS Labels command-line tool. Writes files; never prints
 usage:
   node cli/label.mjs validate <label.json|-> [--data FILE]
   node cli/label.mjs render <label.json|-> --format FORMAT --out FILE
-                     [--data FILE] [--record N] [--force]
+                     [--data FILE] [--record N] [--dpi 203|300] [--force]
   node cli/label.mjs link <label.json|-> [--data FILE] [--origin URL] [--plain]
   node cli/label.mjs mcp
 
   FORMAT  ${RENDER_FORMATS.join(", ")}
   --data  merge data: .csv, .xlsx, .xlsm or .ods; one label per row
   --record N  with --data, only row N (1 = the first)
+  --dpi   the printer's resolution; the label is converted to it as the
+          editor does (default: the label's own dpi)
   --force  replace --out if it exists
   --origin  the copy of the app a link opens (default https://nobslabels.com)
   --plain  an uncompressed link
@@ -41,7 +43,7 @@ interface Parsed {
   flags: Map<string, string | true>;
 }
 
-const VALUED = new Set(["--data", "--format", "--out", "--record", "--origin"]);
+const VALUED = new Set(["--data", "--format", "--out", "--record", "--origin", "--dpi"]);
 const BOOLEAN = new Set(["--force", "--plain"]);
 
 function parse(args: readonly string[]): Parsed {
@@ -86,12 +88,14 @@ export async function main(args: readonly string[]): Promise<number> {
         if (typeof format !== "string") throw new ToolError("render needs --format.");
         if (typeof out !== "string") throw new ToolError("render needs --out FILE.");
         const record = parsed.flags.get("--record");
+        const dpi = parsed.flags.get("--dpi");
         const result = await renderLabel({
           ...input(parsed),
           format: format as RenderFormat,
           outFile: out,
           overwrite: parsed.flags.has("--force"),
           ...(typeof record === "string" ? { record: Number(record) } : {}),
+          ...(typeof dpi === "string" ? { dpi: Number(dpi) } : {}),
         });
         process.stdout.write(
           `${result.file} (${result.format}, ${result.labels} label${result.labels === 1 ? "" : "s"}, ${result.bytes} bytes)\n`,

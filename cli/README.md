@@ -50,6 +50,8 @@ node cli/label.mjs link examples/price-tag-2x1.json --data examples/price-tags.c
   [docs/agents.md](../docs/agents.md), or `-` for stdin.
 - `--data` takes CSV, Excel (`.xlsx`, `.xlsm`) or OpenDocument (`.ods`), read
   the way the editor's Import reads them (a workbook's first sheet with data).
+- `--dpi 300` renders for a 300 DPI printer, converting the label as the
+  editor does.
 - `render` refuses, writing nothing, if any barcode on any label would print
   as nothing, and never replaces an existing file without `--force`.
 - Printer settings are the editor's defaults: ZPL darkness 15 at 4 ips, TSPL
@@ -90,6 +92,10 @@ from the server's working directory. There is no print tool.
   with this machine's fonts, which may not be the browser's, so it can wrap a
   little differently. The bundled typefaces (Inter, Roboto Condensed and the
   rest) are the same files the editor uses.
+- Files are rendered at the label's own `dpi` (usually 203). For a 300 DPI
+  printer pass `--dpi 300` (`dpi` in the MCP tool): the label is converted
+  the way the editor converts it when the person picks their printer's
+  resolution. Don't just change `dpi` in the JSON; positions are in dots.
 - Messages are in English only.
 
 ## How it works
@@ -98,5 +104,5 @@ from the server's working directory. There is no print tool.
 bundler-style import the app's sources use (the bundled fonts' `?url`), then
 [`main.ts`](main.ts). The tools are in [`tools.ts`](tools.ts) and the MCP
 server in [`mcp.ts`](mcp.ts), hand-written rather than on the MCP SDK to
-avoid a dependency for about 200 lines. The canvas is `@napi-rs/canvas`, the
+avoid a dependency for about 250 lines. The canvas is `@napi-rs/canvas`, the
 one the test suite already uses. Tests: [`cli.test.ts`](cli.test.ts).

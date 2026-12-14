@@ -145,6 +145,36 @@ describe("render", () => {
     expect(png.stderr).toMatch(/\.zip/);
   });
 
+  it("converts the label to a 300 DPI printer's resolution with --dpi", () => {
+    const out = join(dir, "order-300.png");
+    const run = cli(
+      "render",
+      "examples/order-label.json",
+      "--format",
+      "png",
+      "--out",
+      out,
+      "--dpi",
+      "300",
+    );
+    expect(run.status, run.stderr).toBe(0);
+    // A 4x6 at 300 DPI is 1200 x 1800; PNG keeps width and height at bytes 16-23.
+    const png = readFileSync(out);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 1800]);
+    expect(
+      cli(
+        "render",
+        "examples/order-label.json",
+        "--format",
+        "png",
+        "--out",
+        join(dir, "x.png"),
+        "--dpi",
+        "600",
+      ).stderr,
+    ).toMatch(/"dpi" must be one of: 203, 300/);
+  });
+
   it("never overwrites a file unless told to", () => {
     const out = file("taken.png", "mine");
     const run = cli("render", "examples/order-label.json", "--format", "png", "--out", out);
