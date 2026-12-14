@@ -73,14 +73,17 @@ import are read in the browser and never uploaded. The app only talks to the
 server it came from, and its Content Security Policy (`connect-src 'self'`)
 blocks anything else.
 
-**Anonymous printer stats.** nobslabels.com counts which printers and
-settings work: when you connect a printer or print, it sends the printer's
-model ID (USB vendor and product), its language and connection, the label
-size or preset, a range for the number of copies, whether it worked and an
-error code, plus the browser family, OS family and app version. Never label
-content, file names, your IP address or a profile. Turn it off in the
-editor's Printer tab; browsers with Global Privacy Control send nothing.
-[docs/telemetry.md](docs/telemetry.md) lists every field.
+**Anonymous printer stats and crash reports.** nobslabels.com counts which
+printers and settings work: when you connect a printer or print, it sends the
+printer's model ID (USB vendor and product), its language and connection, the
+label size or preset, a range for the number of copies, whether it worked and
+an error code. When the editor hits an error, it sends a crash report: the
+error's type, where in the site's own code it happened (file, function, line
+and column) and whether a print was running, never the error's message.
+Both carry the browser family, OS family and app version. Never label
+content, file names, links, your IP address or a profile. One switch in the
+editor's Printer tab turns both off; browsers with Global Privacy Control
+send nothing. [docs/telemetry.md](docs/telemetry.md) lists every field.
 
 Copies you host yourself send nothing, unless their operator turns the stats
 on with their own PostHog project ([docs/self-hosting.md](docs/self-hosting.md#printer-stats)).

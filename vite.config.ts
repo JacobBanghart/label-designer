@@ -58,6 +58,16 @@ const HOST_ONLY = new Set([
 ]);
 
 /**
+ * Source maps: built only for crash reports (SITE_TELEMETRY, see build below),
+ * uploaded to PostHog by CI and deleted before deploy. Never served, so never
+ * kept for offline use either: a precached file that is gone would stop the
+ * service worker installing.
+ */
+function isSourceMap(file: string): boolean {
+  return file.endsWith(".map");
+}
+
+/**
  * Text and schemas for people and agents to read (llms.txt, the font licences,
  * schema/label-document.v1.json; see docs/agents.md). The app never fetches
  * them, so they are not kept for offline use either.
@@ -76,7 +86,7 @@ function serviceWorkerPlugin(): Plugin {
     },
     closeBundle() {
       const precache = listFiles(outDir)
-        .filter((file) => !HOST_ONLY.has(file) && !forReadersOnly(file))
+        .filter((file) => !HOST_ONLY.has(file) && !forReadersOnly(file) && !isSourceMap(file))
         .map((file) => {
           if (file === "index.html") return "/";
           if (file.endsWith("/index.html")) return `/${file.slice(0, -"index.html".length)}`;
@@ -234,6 +244,11 @@ export default defineConfig({
     __TELEMETRY__: JSON.stringify(TELEMETRY),
   },
   build: {
+    // Crash reports (docs/telemetry.md) are read against the source: a build
+    // that sends them writes source maps beside the bundle, with no
+    // sourceMappingURL comment in it ("hidden"). CI uploads them to PostHog
+    // and deletes them before deploying; the Dockerfile deletes them too.
+    sourcemap: TELEMETRY ? "hidden" : false,
     // Three pages: the landing page at / (plain HTML, a little JS), the
     // editor at /app, and the not-found page the hosts serve for unknown paths.
     rolldownOptions: { input: { main: "index.html", app: "app.html", notFound: "404.html" } },

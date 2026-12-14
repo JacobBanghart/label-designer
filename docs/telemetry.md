@@ -1,10 +1,12 @@
-# Anonymous printer stats
+# Anonymous printer stats and crash reports
 
 The official site, [nobslabels.com](https://nobslabels.com), counts a few
 anonymous facts about printing: which printers people connect, which printer
 language and label sizes they use, and whether the print worked. That shows
-which printers to support next and where printing fails. It is never about
-what is on your labels.
+which printers to support next and where printing fails. When the editor
+hits an error, it also sends a crash report: the kind of error and where in
+the site's own code it happened, so the bug can be fixed. Neither is ever
+about what is on your labels.
 
 This page lists every event and every field that can be sent. The list is
 enforced in code: [src/site/telemetryEvents.ts](../src/site/telemetryEvents.ts)
@@ -15,8 +17,15 @@ this page and that file in step.
 ## What is never sent
 
 - Anything on a label: text, barcode values, images, layer or label names.
-- File names, the contents of imported files or spreadsheets, URLs.
-- Error messages (only a fixed [error code](#error-codes)).
+- File names, the contents of imported files or spreadsheets, URLs: not the
+  page's address, not the referrer, and not a `#label=` link, which holds a
+  whole label.
+- Error messages, which can quote anything, a barcode value included: only a
+  fixed [error code](#error-codes), or in a crash report the fixed text
+  `message not sent`.
+- In a crash report, anything from outside the site's own code: frames from
+  browser extensions, other sites' scripts or code run with `eval`, and
+  source lines or variables.
 - Your IP address, cookies, or the full user agent string. Only the browser
   family and OS family are sent, worked out in your browser.
 - Any id that recognises you later. Each page load picks a random id so that
@@ -25,8 +34,9 @@ this page and that file in step.
 
 ## Turning it off
 
-- In the editor's **Printer** tab, untick **Share anonymous printer stats**.
-  The first visit also shows a note with a **Turn off** button.
+- In the editor's **Printer** tab, untick **Share anonymous printer stats
+  and crash reports**. One switch turns off both. The first visit also shows
+  a note with a **Turn off** button.
 - If your browser sends [Global Privacy Control](https://globalprivacycontrol.org/),
   nothing is sent and the switch shows as off.
 
@@ -34,11 +44,12 @@ The choice is stored in your browser (`localStorage`), like your labels.
 
 ## Self-hosted copies send nothing
 
-Only the official site's build turns the stats on (`SITE_TELEMETRY=1`, set in
-its deploy). The Docker image, the staging site, a local `vp dev` or
-`vp build`, and any copy you host yourself are built without it: the code is
-left out of the bundle, there is no notice or switch, the landing page says
-no analytics are collected, and no request is made.
+Only the official site's build turns the stats and crash reports on
+(`SITE_TELEMETRY=1`, set in its deploy). The Docker image, the staging site,
+a local `vp dev` or `vp build`, and any copy you host yourself are built
+without it: the code is left out of the bundle, there is no notice or
+switch, the landing page says no analytics are collected, and no request is
+made.
 
 An operator can turn the stats on for their own copy, sending them to their
 own PostHog project, never to ours: build with `SITE_TELEMETRY=1` and give
@@ -49,9 +60,9 @@ Their landing page then says "this site counts...", not nobslabels.com.
 ## How it is sent
 
 The browser POSTs each event, as JSON, to `/ingest` on the site it came from.
-It is sent after the print, without waiting, and a failure to send never
-affects printing. The content security policy still allows only the site's
-own origin.
+It is sent after the print (or the error), without waiting, and a failure to
+send never affects printing. The content security policy still allows only
+the site's own origin.
 
 On nobslabels.com, `/ingest` is a small Cloudflare Worker
 ([src/worker/ingest.ts](../src/worker/ingest.ts)). It checks the event against
@@ -113,6 +124,46 @@ A print from the **Print** button, whichever way it went.
 | `result`          | `ok`, `error`                            | Whether it was sent to the printer or dialog                     |
 | `error_code`      | an [error code](#error-codes)            | Why it failed, when it did                                       |
 
+### `$exception`
+
+A crash report: the editor hit an error it didn't expect. It is PostHog
+error tracking's own event, so PostHog can group the same error together and
+show where it happened. A report is sent only for an error whose stack runs
+through the site's own code (an extension's error is not ours to fix), at
+most 5 per page load, and the same error once. An error that stops a print
+also counts that print as failed, with the error code `crashed` (or
+`render_failed`).
+
+| Field             | Values                                 | What it is                                              |
+| ----------------- | -------------------------------------- | ------------------------------------------------------- |
+| `$exception_list` | exactly one exception, as below        | The error                                               |
+| `during_print`    | `true`, `false`                        | Whether a print was in progress                         |
+| `transport`       | `usb`, `serial`, `dialog`, `textqueue` | The print's route, when a print was in progress         |
+| `language`        | `tspl`, `zpl`, `escpos`                | The printer language sent, when a print was in progress |
+
+The exception:
+
+| Field                 | Values                                               | What it is                                                                                     |
+| --------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `type`                | a name ending in `Error` or `Exception`              | The kind of error, such as `TypeError` or `NotAllowedError`; any other name is sent as `Error` |
+| `value`               | `message not sent`, or an [error code](#error-codes) | Never the message. The print's own reports carry the code the print got                        |
+| `mechanism.type`      | `onerror`, `onunhandledrejection`, `print`           | How it was caught: an uncaught error, a promise nobody handled, or the print path              |
+| `mechanism.handled`   | `true`, `false`                                      | `true` only when the print path caught it                                                      |
+| `mechanism.synthetic` | `false`                                              | Always `false`                                                                                 |
+| `stacktrace.type`     | `raw`                                                | Always `raw`: PostHog reads the frames against the site's source maps                          |
+
+Each of the stack's frames, at most 30, innermost last:
+
+| Field      | Values                                   | What it is                                                                        |
+| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
+| `platform` | `web:javascript`                         | Always the same                                                                   |
+| `filename` | `/assets/<name>.js`                      | The site's own bundle file, as a path on this site: no address, query or `#` part |
+| `function` | a function name, up to 64 letters/digits | The function's name in the bundle, when it has one                                |
+| `lineno`   | 1 to 100000000                           | The line in the bundle file                                                       |
+| `colno`    | 0 to 100000000                           | The column in the bundle file                                                     |
+| `in_app`   | `true`                                   | Always `true`: other frames are left out                                          |
+| `chunk_id` | a UUID                                   | Which uploaded source map the file belongs to (see [Source maps](#source-maps))   |
+
 ### Sent with every event
 
 | Field         | Values                                                             | What it is                                              |
@@ -123,6 +174,37 @@ A print from the **Print** button, whichever way it went.
 
 Besides the fields, each event carries its name and the page load's random
 id (16 hex digits). PostHog stores the time it arrived.
+
+## Source maps
+
+The site's code is minified, so a crash report's frames point into a
+squeezed file. To read them, the official site's build also writes source
+maps, and CI uploads them to PostHog error tracking with
+[`posthog-cli`](https://posthog.com/docs/error-tracking/upload-source-maps/cli)
+(`sourcemap inject`, then `sourcemap upload`). `inject` adds a one-line
+snippet and a `//# chunkId=` comment to each bundle file, so a report's
+frames can name the map they belong to (`chunk_id`).
+
+The maps are never served: the bundle has no `sourceMappingURL` comment,
+CI deletes the maps before deploying (`scripts/remove-sourcemaps.sh`, which
+fails the deploy if one is left), the service worker never caches them, and
+the Docker image deletes them too.
+
+The upload uses the `POSTHOG_SOURCEMAP_KEY` secret, a PostHog personal API
+key that can only write error tracking data. Without it, CI skips the upload
+and reports show minified stacks. To check it worked:
+
+1. The deploy run's **Upload source maps to PostHog** step logs the chunks
+   it injected and uploaded, and **Remove source maps** passes.
+2. The live bundle carries the ids: `curl -s https://nobslabels.com/app`
+   names the `/assets/app-*.js` file, whose last line is
+   `//# chunkId=<uuid>`, and `curl -sI` for that file plus `.map` is a 404.
+3. PostHog has that chunk's map:
+   `POSTHOG_CLI_API_KEY=... POSTHOG_CLI_PROJECT_ID=815915 npx @posthog/cli@0.20.2 symbol-sets download --ref <uuid>`
+   downloads it.
+4. A crash report from the live site (in the editor's devtools console,
+   `setTimeout(() => { throw new TypeError("test") })`) shows up in
+   PostHog's error tracking with its stack in `src/` files and lines.
 
 ## Error codes
 
@@ -144,6 +226,7 @@ id (16 hex digits). PostHog stores the time it arrived.
 | `dialog_failed`     | The print dialog failed                                      |
 | `render_failed`     | Drawing the label failed before anything was sent            |
 | `no_transport`      | That way of printing isn't available in this browser         |
+| `crashed`           | The app hit an error of its own during the print (a bug)     |
 | `unknown`           | Anything else                                                |
 
 ## Stock

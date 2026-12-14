@@ -1,6 +1,6 @@
 #!/bin/sh
-# /ingest, the anonymous printer stats (docs/telemetry.md), for operators who
-# turn them on in their own copy. Off unless both are true:
+# /ingest, the anonymous printer stats and crash reports (docs/telemetry.md),
+# for operators who turn them on in their own copy. Off unless both are true:
 #
 #   - the image was built with SITE_TELEMETRY=1, or the app never sends any;
 #   - POSTHOG_KEY is set at run time: the operator's own PostHog project key.
@@ -63,8 +63,10 @@ js_import ingest from /etc/nginx/njs/ingest.js;
 location = /ingest {
     include /etc/nginx/security-headers.conf;
     add_header Cache-Control "no-store" always;
-    client_max_body_size 4k;
-    client_body_buffer_size 4k;
+    # As big as ALLOWLIST.maxBodyBytes: a body bigger than the buffer goes to
+    # a file, which ingest.js can't read.
+    client_max_body_size 8k;
+    client_body_buffer_size 8k;
     set \$posthog_key "$KEY";
     js_content ingest.ingest;
 }

@@ -112,15 +112,15 @@ copy's hosting. Leave it unset on your own server: the file is then absent.
 
 ## Printer stats
 
-The official site, nobslabels.com, counts anonymous printer stats
-([docs/telemetry.md](telemetry.md) lists every field). **Every other build
-sends nothing**: the published Docker image, a `vp build` of your own, and
+The official site, nobslabels.com, counts anonymous printer stats and sends
+anonymous crash reports ([docs/telemetry.md](telemetry.md) lists every
+field). **Every other build sends nothing**: the published Docker image, a `vp build` of your own, and
 the staging site are built without `SITE_TELEMETRY`, so the sending code is
 left out of the bundle, the app shows no notice or switch, and the landing
 page says no analytics are collected.
 
-If you want the same stats for your own copy, they go to **your own**
-[PostHog](https://posthog.com) project, never to ours:
+If you want the same stats and crash reports for your own copy, they go to
+**your own** [PostHog](https://posthog.com) project, never to ours:
 
 1. Build with `SITE_TELEMETRY=1`. The landing page then describes the stats
    ("this site counts..."), and the editor shows the first-visit notice and
@@ -151,6 +151,26 @@ checks each event against the allowlist (`deploy/ingest.js`) and forwards it
 with none of the visitor's headers. The browser only ever talks to your own
 server, so the CSP stays `connect-src 'self'`. Both the Worker and nginx turn
 PostHog's person profiles and GeoIP lookup off.
+
+**Readable crash reports (optional).** A `SITE_TELEMETRY=1` build also
+writes source maps beside the bundle (with no `sourceMappingURL` comment).
+They are never meant to be served: the Docker image deletes them, and on
+Cloudflare delete them before `wrangler deploy`. To have PostHog show
+crash report stacks in your source, upload them first with a PostHog
+personal API key that can write error tracking data, then delete them:
+
+```sh
+SITE_TELEMETRY=1 vp build
+export POSTHOG_CLI_API_KEY=<personal API key> POSTHOG_CLI_PROJECT_ID=<project id>
+npx @posthog/cli@0.20.2 sourcemap inject --directory dist
+npx @posthog/cli@0.20.2 sourcemap upload --directory dist
+scripts/remove-sourcemaps.sh dist        # deletes the maps, fails if any is left
+npx wrangler deploy
+```
+
+`inject` changes the bundle files (it tags each with a chunk id), so deploy
+the files it changed. Without this, crash reports still arrive, with
+minified stacks.
 
 ## Kubernetes
 

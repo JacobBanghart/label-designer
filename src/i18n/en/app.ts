@@ -281,27 +281,30 @@ export const app = {
   // <link> is Ferrix's logo (an image): keep the tag; only the words around it are shown.
   "app.about.sponsor": "Powered by <link>Ferrix</link>",
 
-  // Anonymous printer stats (only on the official site). The notice is shown
-  // once on a first visit; the switch is in the Printer tab.
-  "app.stats.heading": "Printer stats",
+  // Anonymous printer stats and crash reports (only on the official site), one
+  // switch for both. The notice is shown once on a first visit; the switch is
+  // in the Printer tab. A crash report says where in the app's own code an
+  // error happened, never the error's message.
+  "app.stats.heading": "Printer stats and crash reports",
   // Checkbox in the Printer tab.
-  "app.stats.toggle": "Share anonymous printer stats",
+  "app.stats.toggle": "Share anonymous printer stats and crash reports",
   // Under the checkbox. <link> opens the page listing every field sent.
   "app.stats.hint":
-    "Which printers, printer languages and label sizes are used, and whether printing worked. Never your labels, names or files. <link>What's sent</link>",
+    "Which printers, printer languages and label sizes are used, whether printing worked, and where the app hit an error. Never your labels, names, files or error messages. <link>What's sent</link>",
   // Instead of app.stats.hint when the browser has Global Privacy Control on.
   "app.stats.gpc":
     "Off: your browser asks sites not to share your data (Global Privacy Control), so nothing is sent.",
-  "app.stats.noticeLabel": "About printer stats",
+  "app.stats.noticeLabel": "About printer stats and crash reports",
   "app.stats.notice":
-    "This site counts anonymous printer stats, to learn which printers and settings work. Never your labels, names or files.",
+    "This site counts anonymous printer stats and crash reports, to learn which printers and settings work and to fix bugs. Never your labels, names or files.",
   // Link: the page listing every field sent.
   "app.stats.whatsSent": "What's sent",
   // Button in the notice: turns the stats off.
   "app.stats.turnOff": "Turn off",
-  "app.stats.close": "Close the note about printer stats",
+  "app.stats.close": "Close the note about printer stats and crash reports",
   // Shown after Turn off.
-  "app.stats.turnedOff": "Printer stats are off. The switch is in the Printer tab.",
+  "app.stats.turnedOff":
+    "Printer stats and crash reports are off. The switch is in the Printer tab.",
 
   // The phone's More sheet
   "app.more.title": "Label options",

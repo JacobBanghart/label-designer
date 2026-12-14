@@ -10,6 +10,7 @@
 import { isLabelSizeId, documentGeometry } from "../core/label.ts";
 import type { LabelDocument } from "../core/document.ts";
 import type { PrintErrorCode, PrintResult } from "../core/transport.ts";
+import { reportPrintError } from "../site/crashReports.ts";
 import { track } from "../site/telemetry.ts";
 import type { EventProps } from "../site/telemetryEvents.ts";
 import {
@@ -152,5 +153,27 @@ export function reportPrint(options: {
     });
   } catch {
     // Stats never get in the way.
+  }
+}
+
+/**
+ * A print or test print threw (a bug of ours): its crash report, with the
+ * print's route and printer language and the code its stats event gets.
+ */
+export function reportPrintCrash(
+  error: unknown,
+  options: {
+    transport: "usb" | "serial" | "dialog" | "textqueue";
+    device: DeviceIdentity | null;
+    doc: LabelDocument;
+    code: "render_failed" | "crashed";
+  },
+): void {
+  try {
+    const { transport, device, doc, code } = options;
+    const { language } = routeProps(transport, device, doc);
+    reportPrintError(error, { transport, ...(language ? { language } : {}) }, code);
+  } catch {
+    // Reports never get in the way.
   }
 }
