@@ -1,0 +1,185 @@
+/**
+ * Anonymous printer stats: which printers, languages and settings people
+ * print with, and whether it worked. Never label content (see the allowlist,
+ * telemetryEvents.ts, and docs/telemetry.md).
+ *
+ * Only the official site sends anything. Its build sets SITE_TELEMETRY=1
+ * (vite.config.ts); every other build (staging, local, the Docker image) has
+ * TELEMETRY_BUILD false, shows no notice or switch, and sends nothing.
+ *
+ * On by default, announced once, and off when the person turns it off (a flag
+ * in localStorage) or their browser sends Global Privacy Control.
+ *
+ * Events go to the same origin's /ingest, which the site's Worker
+ * (src/worker/index.ts) checks again and forwards without the visitor's IP.
+ * No cookies and nothing stored to recognise anyone: the only id is a random
+ * one per page load, so a connect and the prints after it can be tied
+ * together, and a reload starts a new one.
+ *
+ * Sending never gets in the way of printing: it is fire-and-forget, and any
+ * error is swallowed.
+ */
+
+import {
+  BROWSERS,
+  checkProperties,
+  OSES,
+  type CommonProps,
+  type EventName,
+  type EventProps,
+  type IngestBody,
+} from "./telemetryEvents.ts";
+
+/** Whether this build may send stats at all: the official site's build only. */
+export const TELEMETRY_BUILD: boolean = __TELEMETRY__;
+
+export const INGEST_URL = "/ingest";
+
+/** "0" when the person turned the stats off; anything else means on. */
+export const TELEMETRY_KEY = "label-designer:telemetry";
+/** Set once the first-visit notice has been closed or acted on. */
+export const TELEMETRY_NOTICE_KEY = "label-designer:telemetry-notice-seen";
+
+type BrowserFamily = (typeof BROWSERS)[number];
+type OsFamily = (typeof OSES)[number];
+
+/** The browser's family from its user agent string. The string itself is never sent. */
+export function browserFamily(ua: string): BrowserFamily {
+  if (/\bEdg(e|A|iOS)?\//.test(ua)) return "edge";
+  if (/\bOPR\/|\bOpera\b/.test(ua)) return "opera";
+  if (/\bSamsungBrowser\//.test(ua)) return "samsung";
+  if (/\b(Firefox|FxiOS)\//.test(ua)) return "firefox";
+  if (/\b(Chrome|Chromium|CriOS)\//.test(ua)) return "chrome";
+  if (/\bSafari\//.test(ua) && /\bVersion\//.test(ua)) return "safari";
+  return "other";
+}
+
+/** The operating system's family from the user agent string. */
+export function osFamily(ua: string): OsFamily {
+  if (/\b(iPhone|iPad|iPod)\b/.test(ua)) return "ios";
+  if (/\bAndroid\b/.test(ua)) return "android";
+  if (/\bCrOS\b/.test(ua)) return "chromeos";
+  if (/\bWindows\b/.test(ua)) return "windows";
+  if (/\bMac OS X\b|\bMacintosh\b/.test(ua)) return "macos";
+  if (/\bLinux\b/.test(ua)) return "linux";
+  return "other";
+}
+
+/** Whether the browser asks sites not to share or sell the person's data. */
+export function privacySignal(nav: { globalPrivacyControl?: unknown } | undefined): boolean {
+  return nav?.globalPrivacyControl === true;
+}
+
+/** Whether the person has left the stats on (the default). */
+export function readTelemetryChoice(
+  storage: Pick<Storage, "getItem"> | null = globalThis.localStorage ?? null,
+): boolean {
+  try {
+    return storage?.getItem(TELEMETRY_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function storeTelemetryChoice(
+  on: boolean,
+  storage: Pick<Storage, "setItem"> | null = globalThis.localStorage ?? null,
+): void {
+  try {
+    storage?.setItem(TELEMETRY_KEY, on ? "1" : "0");
+  } catch {
+    // Storage blocked: the choice lasts for this page only. Nothing is
+    // stored, so tracking falls back to the default next time, which the
+    // notice says.
+  }
+}
+
+let session = "";
+
+/** This page load's random id: 16 hex digits, never stored. */
+export function sessionId(): string {
+  if (session === "") {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    session = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return session;
+}
+
+/** An event's body for /ingest, or null if it is not allowed (see checkProperties). */
+export function ingestBody<E extends EventName>(
+  event: E,
+  props: EventProps<E>,
+  common: CommonProps,
+  session: string,
+): IngestBody | null {
+  const properties = checkProperties(event, { ...props, ...common });
+  return properties && { event, session, properties };
+}
+
+export interface SendDeps {
+  build: boolean;
+  /** The person's choice, read when the event happens. */
+  enabled: () => boolean;
+  privacySignal: boolean;
+  userAgent: string;
+  appVersion: string;
+  session: () => string;
+  send: (url: string, body: string) => void;
+}
+
+function beacon(url: string, body: string): void {
+  const blob = new Blob([body], { type: "application/json" });
+  if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(url, blob)) return;
+  void fetch(url, {
+    method: "POST",
+    body: blob,
+    keepalive: true,
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+  }).catch(() => {});
+}
+
+function browserDeps(): SendDeps {
+  const nav = typeof navigator === "undefined" ? undefined : navigator;
+  return {
+    build: TELEMETRY_BUILD,
+    enabled: () => readTelemetryChoice(),
+    privacySignal: privacySignal(nav as { globalPrivacyControl?: unknown } | undefined),
+    userAgent: nav?.userAgent ?? "",
+    appVersion: __BUILD_ID__,
+    session: sessionId,
+    send: beacon,
+  };
+}
+
+/**
+ * Send one event, if this build sends stats and the person hasn't turned them
+ * off. Never throws and never waits: call it and carry on.
+ */
+export function track<E extends EventName>(event: E, props: EventProps<E>): void {
+  // A constant: every build but the official site's compiles this to nothing,
+  // and the sending code below is left out of its bundle.
+  if (!__TELEMETRY__) return;
+  sendEvent(event, props, browserDeps());
+}
+
+/** track(), with what it reads from the browser passed in. */
+export function sendEvent<E extends EventName>(
+  event: E,
+  props: EventProps<E>,
+  deps: SendDeps,
+): void {
+  try {
+    if (!deps.build || deps.privacySignal || !deps.enabled()) return;
+    const common: CommonProps = {
+      app_version: deps.appVersion,
+      browser: browserFamily(deps.userAgent),
+      os: osFamily(deps.userAgent),
+    };
+    const body = ingestBody(event, props, common, deps.session());
+    if (body) deps.send(INGEST_URL, JSON.stringify(body));
+  } catch {
+    // Stats are never worth an error.
+  }
+}

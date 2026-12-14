@@ -136,6 +136,20 @@ function siteLiveOrigin(): string {
   return url.origin;
 }
 
+/**
+ * SITE_TELEMETRY=1 turns on the anonymous printer stats (src/site/telemetry.ts):
+ * the first-visit notice, the switch in the Printer tab, and the events sent
+ * to /ingest, which only the official site's Worker answers (src/worker).
+ * Only the official site's build sets it; staging, local builds and the Docker
+ * image leave it out, and then the code is compiled out and nothing is sent.
+ */
+function siteTelemetry(): boolean {
+  const raw = process.env.SITE_TELEMETRY?.trim() ?? "";
+  if (raw === "" || raw === "0") return false;
+  if (raw === "1") return true;
+  throw new Error(`SITE_TELEMETRY must be 1 or 0, got ${raw}`);
+}
+
 /** A translated landing page's messages (src/landing/locales/<locale>.json). */
 function landingCatalog(locale: string): LandingMessages {
   return JSON.parse(readFileSync(`src/landing/locales/${locale}.json`, "utf8")) as LandingMessages;
@@ -211,6 +225,7 @@ export default defineConfig({
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __LIVE_ORIGIN__: JSON.stringify(siteLiveOrigin()),
+    __TELEMETRY__: JSON.stringify(siteTelemetry()),
   },
   build: {
     // Three pages: the landing page at / (plain HTML, a little JS), the

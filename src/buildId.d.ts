@@ -6,3 +6,9 @@ declare const __BUILD_ID__: string;
  * in vite.config.ts), else "". Set on the staging site only.
  */
 declare const __LIVE_ORIGIN__: string;
+
+/**
+ * Whether this build sends the anonymous printer stats (SITE_TELEMETRY in
+ * vite.config.ts; src/site/telemetry.ts). Set on the official site only.
+ */
+declare const __TELEMETRY__: boolean;
