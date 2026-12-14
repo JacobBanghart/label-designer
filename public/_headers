@@ -3,8 +3,9 @@
 # keep the two in step.
 #
 # Rules are matched on the request path and merged, so the security headers
-# are declared once for everything. The app makes no network calls of its own
-# and everything is bundled, so 'self' covers all of it.
+# are declared once for everything. Everything is bundled, and the only call
+# the app makes is the printer stats to this same origin's /ingest, so 'self'
+# covers all of it.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY

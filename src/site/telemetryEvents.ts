@@ -4,7 +4,7 @@
  *
  * This list is the whole privacy promise in code. The browser builds events
  * from it (src/site/telemetry.ts), and the Worker that forwards them
- * (src/worker/index.ts) checks every event against it again and drops
+ * (src/worker/ingest.ts) checks every event against it again and drops
  * anything else. Nothing here can hold free text: values are numbers in a
  * range, one of a fixed set of words, or (the stock and the build) a short
  * id made from a fixed alphabet. Never label content, names, barcode values,
@@ -239,4 +239,35 @@ export function checkIngestBody(body: unknown): IngestBody | null {
   if (typeof session !== "string" || !SESSION_PATTERN.test(session)) return null;
   const checked = checkProperties(event, properties);
   return checked && { event, session, properties: checked };
+}
+
+/** A field as plain JSON: patterns become their source text. */
+type JsonFieldSpec =
+  | { kind: "enum"; values: readonly string[] }
+  | { kind: "int"; min: number; max: number }
+  | { kind: "id"; pattern: string };
+
+function toJson(fields: Record<string, FieldSpec>): Record<string, JsonFieldSpec> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, spec]) => [
+      key,
+      spec.kind === "id" ? { kind: "id", pattern: spec.pattern.source } : spec,
+    ]),
+  );
+}
+
+/**
+ * The whole allowlist as plain JSON. The Docker image's nginx checks events
+ * with a copy of this (deploy/ingest.js, which has no TypeScript); a test
+ * keeps that copy equal to this.
+ */
+export function allowlistJson() {
+  return {
+    maxBodyBytes: MAX_BODY_BYTES,
+    session: SESSION_PATTERN.source,
+    common: toJson(COMMON),
+    events: Object.fromEntries(
+      EVENT_NAMES.map((event) => [event, toJson(EVENTS[event] as Record<string, FieldSpec>)]),
+    ),
+  };
 }

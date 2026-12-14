@@ -3,7 +3,7 @@
 # it (read-only root, tmpfs /tmp, no capabilities, HOSTING_SPONSOR set) and
 # the way a self-hoster does (nothing set), then checks what the browser
 # relies on: the pages, redirects, the 404 page, cache headers, the service
-# worker and /hosting.json.
+# worker, /hosting.json and /ingest.
 #
 #   scripts/container-smoke.sh <image>      e.g. label-designer:local
 set -euo pipefail
@@ -68,6 +68,20 @@ for name in "$HOSTED" "$PLAIN"; do
   asset=$(curl -fsS "$(url "$name")/" | grep -o '/assets/[^"]*\.js' | head -n1)
   expect "$name" "$asset" 200 "^cache-control: public, max-age=31536000, immutable" "$CSP"
 done
+
+# /ingest (the printer stats): with no POSTHOG_KEY, a bare 204 that forwards
+# nothing (deploy/docker-entrypoint.d/45-ingest.sh).
+for name in "$HOSTED" "$PLAIN"; do
+  status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+    --data '{"event":"print_result","session":"0123456789abcdef","properties":{}}' "$(url "$name")/ingest")
+  [ "$status" = 204 ] || fail "$name POST /ingest: expected 204, got $status"
+done
+# The published image is built without SITE_TELEMETRY: its app never calls /ingest.
+if curl -fsS "$(url "$PLAIN")/app" | grep -o '/assets/[^"]*\.js' | while read -r js; do
+  curl -fsS "$(url "$PLAIN")$js"
+done | grep -q '/ingest'; then
+  fail "the image's app sends printer stats; it must be built without SITE_TELEMETRY"
+fi
 
 expect "$HOSTED" /hosting.json 200 "^content-type: application/json" "^cache-control: no-store"
 body=$(curl -fsS "$(url "$HOSTED")/hosting.json")

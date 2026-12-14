@@ -40,6 +40,11 @@ COPY . .
 ARG SITE_ORIGIN=""
 ARG SITE_NOINDEX=""
 ARG SITE_LIVE_ORIGIN=""
+# Anonymous printer stats (docs/telemetry.md): off. SITE_TELEMETRY=1 turns on
+# the notice, the switch and the events; the operator then sets POSTHOG_KEY
+# (their own PostHog project) when running the image, or nothing is
+# forwarded. See docs/self-hosting.md.
+ARG SITE_TELEMETRY=""
 # public/_headers and _redirects are Cloudflare's config for the hosted copy; nginx
 # carries the same rules in deploy/nginx.conf and would otherwise serve the
 # files themselves.
@@ -55,11 +60,15 @@ RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers dist/_redire
 # hosting sponsor file below.
 FROM nginxinc/nginx-unprivileged:1.30-alpine
 
+COPY deploy/nginx-main.conf /etc/nginx/nginx.conf
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/security-headers.conf /etc/nginx/security-headers.conf
 # HOSTING_SPONSOR=<id> makes this write /hosting.json at start-up; unset, the
 # file is absent. Run by the image's entrypoint, like its own scripts.
 COPY --chmod=0755 deploy/docker-entrypoint.d/40-hosting-sponsor.sh /docker-entrypoint.d/
+# /ingest for the printer stats: a 204 unless POSTHOG_KEY is set (the script).
+COPY --chmod=0755 deploy/docker-entrypoint.d/45-ingest.sh /docker-entrypoint.d/
+COPY deploy/ingest.js /etc/nginx/njs/ingest.js
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 8080

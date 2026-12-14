@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import worker, { handleIngest, POSTHOG_BATCH_URL, type Context } from "./index.ts";
+import worker from "./index.ts";
+import { batchUrl, handleIngest, type Context } from "./ingest.ts";
+
+const POSTHOG_BATCH_URL = "https://us.i.posthog.com/batch/";
 
 const SITE = "https://nobslabels.com";
 
@@ -129,7 +132,38 @@ describe("handleIngest", () => {
   });
 });
 
+describe("POSTHOG_HOST", () => {
+  it("defaults to the US cloud and takes another instance", async () => {
+    expect(batchUrl(undefined)).toBe(POSTHOG_BATCH_URL);
+    expect(batchUrl("")).toBe(POSTHOG_BATCH_URL);
+    expect(batchUrl("https://eu.i.posthog.com")).toBe("https://eu.i.posthog.com/batch/");
+    expect(batchUrl("https://eu.i.posthog.com/")).toBe("https://eu.i.posthog.com/batch/");
+    expect(batchUrl("http://posthog.internal:8000")).toBe("http://posthog.internal:8000/batch/");
+    for (const bad of ["eu.i.posthog.com", "ftp://x", "https://x/path", "https://u:p@x"]) {
+      expect(batchUrl(bad), bad).toBeNull();
+    }
+
+    const fetch = fakeFetch();
+    const ctx = context();
+    const env = { POSTHOG_KEY: "phc_test", POSTHOG_HOST: "https://eu.i.posthog.com" };
+    await handleIngest(post(EVENT), env, ctx, fetch);
+    await Promise.all(ctx.pending);
+    expect(fetch.mock.calls[0]![0]).toBe("https://eu.i.posthog.com/batch/");
+  });
+
+  it("sends nothing to a host that isn't an http(s) origin", async () => {
+    const fetch = fakeFetch();
+    const env = { POSTHOG_KEY: "phc_test", POSTHOG_HOST: "javascript:alert(1)" };
+    expect((await handleIngest(post(EVENT), env, context(), fetch)).status).toBe(204);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("the Worker", () => {
+  it("exports only its handler: the runtime refuses any other export", async () => {
+    expect(Object.keys(await import("./index.ts"))).toEqual(["default"]);
+  });
+
   it("hands every other path to the static assets, 404 page and all", async () => {
     const assets = vi.fn((request: Request) =>
       Promise.resolve(new Response(`asset ${new URL(request.url).pathname}`, { status: 404 })),
