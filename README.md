@@ -55,14 +55,14 @@ Windows holds most USB label printers for its own driver, so direct USB
 doesn't work there; the app offers the print dialog, serial, and a ZPL text
 queue instead. See [docs/windows.md](docs/windows.md).
 
-| Printer                                 | How                             | Status                                                                       |
-| --------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| Rollo (TSPL)                            | Direct USB                      | Tested on the printer                                                        |
-| Brother MFC-L2710DW                     | Print dialog, 3×5 in and larger | Tested on the printer                                                        |
-| Zebra and other ZPL printers            | Direct USB                      | Matches the Labelary ZPL viewer dot for dot; untested on a printer           |
-| ESC/POS receipt printers (80 mm, 58 mm) | Direct USB                      | An independent ESC/POS parser rebuilds the same image; untested on a printer |
+| Printer                                 | How                             | Status                                                             |
+| --------------------------------------- | ------------------------------- | ------------------------------------------------------------------ |
+| Rollo (TSPL)                            | Direct USB                      | Tested on the printer                                              |
+| Brother MFC-L2710DW                     | Print dialog, 3×5 in and larger | Tested on the printer                                              |
+| Zebra and other ZPL printers            | Direct USB                      | Matches the Labelary ZPL viewer dot for dot; untested on a printer |
+| ESC/POS receipt printers (80 mm, 58 mm) | Direct USB                      | Tested on an Epson receipt printer                                 |
 
-Printed on something else? [Open an issue](https://github.com/JacobBanghart/label-designer/issues/new)
+Printed on something else, especially a Zebra? [Send a printer report](https://github.com/JacobBanghart/label-designer/issues/new?template=printer-report.yml)
 and say how it went. That is the most useful contribution there is.
 
 ## Privacy

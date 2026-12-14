@@ -10,6 +10,11 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # Pull requests get the same checks, a build, and the container smoke test,
+  # but nothing is deployed or pushed (see the deploy job's `if` and the
+  # publish job's push steps).
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 env:
@@ -38,6 +43,11 @@ jobs:
 
       - name: Run tests
         run: node node_modules/vite-plus/bin/vp test --run
+
+      # The deploy job builds again for each site; this catches a broken build
+      # on a pull request, where nothing deploys.
+      - name: Build
+        run: node node_modules/vite-plus/bin/vp build
 
   deploy:
     needs: test
@@ -109,12 +119,14 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
+        if: github.event_name != 'pull_request'
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE }}
@@ -136,9 +148,14 @@ jobs:
       - name: Smoke-test the image
         run: scripts/container-smoke.sh label-designer:ci
 
+      # amd64 and arm64 (Raspberry Pi and other ARM hosts). The Dockerfile's
+      # build stage runs natively and the nginx stage has no RUN steps, so this
+      # needs no emulation.
       - uses: docker/build-push-action@v6
+        if: github.event_name != 'pull_request'
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

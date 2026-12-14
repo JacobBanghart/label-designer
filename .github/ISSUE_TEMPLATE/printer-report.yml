@@ -1,0 +1,77 @@
+name: Printer report
+description: Tell us how No BS Labels worked (or didn't) on your printer.
+title: "Printer report: "
+labels: ["printer report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks: reports from real printers are the most useful contribution there is,
+        especially for **Zebra / ZPL** printers, which haven't been tested on hardware yet.
+
+        A quick test: open the editor, go to the **Printer** tab, connect over USB,
+        pick the printer's language and press **Print test label**. Then print a
+        label with a barcode and a QR code and scan both with your phone.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer make and model
+      placeholder: e.g. Zebra ZD421, Rollo X1040, Epson TM-T20III
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How did you print?
+      options:
+        - Direct USB (Chrome or Edge)
+        - Serial
+        - The browser's print dialog
+        - ZPL text queue (Windows)
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Printer language chosen in the Printer tab
+      options:
+        - TSPL
+        - ZPL
+        - ESC/POS
+        - Not applicable (print dialog)
+        - Not sure
+  - type: input
+    id: system
+    attributes:
+      label: Computer and browser
+      placeholder: e.g. Windows 11 + Chrome 143, macOS 26 + Edge, Ubuntu + Chromium
+    validations:
+      required: true
+  - type: input
+    id: stock
+    attributes:
+      label: Label or paper size
+      placeholder: e.g. 4x6 in shipping labels, 2x1 in, 80 mm receipt roll
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Worked first time
+        - Worked after changing settings (say which below)
+        - Printed, but wrong (size, position, darkness, blank parts...)
+        - Didn't print at all
+    validations:
+      required: true
+  - type: checkboxes
+    id: scans
+    attributes:
+      label: Barcodes
+      options:
+        - label: The barcode scanned
+        - label: The QR code scanned
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: Settings you changed, error messages, and a photo of the printed label if you can (leave out any real addresses).

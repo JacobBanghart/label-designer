@@ -11,7 +11,11 @@
 # `vite-plus` now carry concrete specifiers in package.json, `overrides` moved
 # there too, and pnpm-workspace.yaml is gone. `bun install` resolves cleanly
 # and bun.lock is committed.
-FROM oven/bun:1-alpine AS build
+# The build stage runs on the build machine's own platform: its output is static
+# files, the same for every platform. Only the nginx stage below is per
+# platform, and it has no RUN steps, so a multi-platform build (amd64 + arm64)
+# needs no emulation.
+FROM --platform=$BUILDPLATFORM oven/bun:1-alpine AS build
 
 # vp is a Node script; Bun's runtime is not a substitute for it.
 RUN apk add --no-cache nodejs
