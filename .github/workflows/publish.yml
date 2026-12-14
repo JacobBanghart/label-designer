@@ -88,6 +88,34 @@ jobs:
           SITE_ORIGIN: https://nobslabels.com
           SITE_TELEMETRY: "1"
 
+      # Crash reports (docs/telemetry.md) are read against source maps, which
+      # this build writes beside the bundle and never serves. posthog-cli
+      # tags each bundle file with a chunk id ("inject": it changes the
+      # files, so it runs before the deploy below) and uploads the maps to
+      # PostHog error tracking. Pinned, and run with npx here only: a deploy
+      # tool, not a dependency. Skipped while the POSTHOG_SOURCEMAP_KEY
+      # secret (a personal API key with error tracking write access) is
+      # unset; reports then show minified stacks.
+      - name: Upload source maps to PostHog
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_SOURCEMAP_KEY }}
+          POSTHOG_CLI_PROJECT_ID: "815915"
+          POSTHOG_CLI_HOST: https://us.posthog.com
+        run: |
+          if [ -z "$POSTHOG_CLI_API_KEY" ]; then
+            echo "POSTHOG_SOURCEMAP_KEY is not set: source maps not uploaded."
+            exit 0
+          fi
+          release="--release-name nobslabels --release-version ${GITHUB_SHA::7}"
+          npx --yes @posthog/cli@0.20.2 sourcemap inject --directory dist $release
+          npx --yes @posthog/cli@0.20.2 sourcemap upload --directory dist $release
+
+      # Source maps are never served: deleted here, whether or not they were
+      # uploaded, and the deploy stops if one is left or the bundle points at
+      # one.
+      - name: Remove source maps
+        run: scripts/remove-sourcemaps.sh dist
+
       # Static assets, plus the small /ingest script, configured in
       # wrangler.jsonc. Wrangler is pinned here rather than added as a
       # dependency: it is a deploy tool, not part of the app. The token can deploy Workers and manage Workers routes on

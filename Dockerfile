@@ -48,7 +48,11 @@ ARG SITE_TELEMETRY=""
 # public/_headers and _redirects are Cloudflare's config for the hosted copy; nginx
 # carries the same rules in deploy/nginx.conf and would otherwise serve the
 # files themselves.
-RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers dist/_redirects
+#
+# A SITE_TELEMETRY build also writes source maps for crash reports; they are
+# never served (see docs/self-hosting.md to upload yours to PostHog).
+RUN node node_modules/vite-plus/bin/vp build && rm -f dist/_headers dist/_redirects \
+  && find dist -name '*.map' -delete
 
 # --- Runtime stage -----------------------------------------------------------
 # nginx-unprivileged runs the master process as a non-root user (uid 101)
