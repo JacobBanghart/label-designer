@@ -5,10 +5,14 @@ import "./core/registry.ts";
 import "./ui/app.css";
 import { setLocale } from "./i18n/index.ts";
 import { readLocaleChoice, startLocale } from "./i18n/preference.ts";
+import { installCrashReports } from "./site/crashReports.ts";
 import { App } from "./ui/App.tsx";
 
 // Which build this is, for anyone checking what a tab is running.
 document.documentElement.dataset.build = __BUILD_ID__;
+
+// Anonymous crash reports, on the official site's build only (docs/telemetry.md).
+installCrashReports();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

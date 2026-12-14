@@ -44,7 +44,7 @@ docs/architecture.md. Read CONTRIBUTING.md before changing code.
 - **Every user-visible string goes through `src/i18n`**, with the key added to
   all locale JSON files (tests enforce parity). Landing page text lives in
   `index.html` (`data-i18n`) and `src/landing/locales/`.
-- **Printer stats go through the allowlist** (src/site/telemetryEvents.ts),
+- **Printer stats and crash reports go through the allowlist** (src/site/telemetryEvents.ts),
   documented field by field in docs/telemetry.md (a test keeps them in step);
   never label content. Off unless the build sets `SITE_TELEMETRY=1`.
 - **No third-party requests.** The CSP is `connect-src 'self'`; keep

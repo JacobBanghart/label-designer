@@ -137,7 +137,12 @@ import { useSerialPrinter } from "./useSerialPrinter.ts";
 import { WindowsPrintHelp } from "./WindowsPrintHelp.tsx";
 import { isTextQueueEnabled, TEXT_QUEUE_PRINTER } from "../transports/textqueue/index.ts";
 import { portIdentity } from "../transports/webserial/index.ts";
-import { isReceiptDoc, reportConnected, reportTestPrint } from "./printerStats.ts";
+import {
+  isReceiptDoc,
+  reportConnected,
+  reportPrintCrash,
+  reportTestPrint,
+} from "./printerStats.ts";
 import { PrinterStatsNotice, PrinterStatsSetting, useTelemetryChoice } from "./PrinterStats.tsx";
 import { TELEMETRY_BUILD } from "../site/telemetry.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
@@ -1071,6 +1076,7 @@ export function App() {
       raster = await rasterizeDocument(createAlignmentDoc(doc));
     } catch (err) {
       reportTestPrint(route, device, doc, "render_failed");
+      reportPrintCrash(err, { transport: route, device, doc, code: "render_failed" });
       return err instanceof Error ? err.message : String(err);
     }
     try {
@@ -1078,7 +1084,8 @@ export function App() {
       reportTestPrint(route, device, doc, result);
       return result.ok ? null : (result.message ?? t("app.print.testFailed"));
     } catch (err) {
-      reportTestPrint(route, device, doc, "unknown");
+      reportTestPrint(route, device, doc, "crashed");
+      reportPrintCrash(err, { transport: route, device, doc, code: "crashed" });
       return err instanceof Error ? err.message : String(err);
     }
   };

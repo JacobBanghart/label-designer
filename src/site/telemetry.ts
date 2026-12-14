@@ -1,7 +1,8 @@
 /**
  * Anonymous printer stats: which printers, languages and settings people
  * print with, and whether it worked. Never label content (see the allowlist,
- * telemetryEvents.ts, and docs/telemetry.md).
+ * telemetryEvents.ts, and docs/telemetry.md). Crash reports
+ * (crashReports.ts) are sent the same way, under the same switch.
  *
  * Only the official site sends anything. Its build sets SITE_TELEMETRY=1
  * (vite.config.ts); every other build (staging, local, the Docker image) has
@@ -22,11 +23,15 @@
 
 import {
   BROWSERS,
+  checkException,
   checkProperties,
+  EXCEPTION_EVENT,
+  MAX_BODY_BYTES,
   OSES,
   type CommonProps,
   type EventName,
   type EventProps,
+  type ExceptionProps,
   type IngestBody,
 } from "./telemetryEvents.ts";
 
@@ -164,6 +169,16 @@ export function track<E extends EventName>(event: E, props: EventProps<E>): void
   sendEvent(event, props, browserDeps());
 }
 
+/** The common properties, or null when nothing may be sent (build, switch, GPC). */
+function commonProps(deps: SendDeps): CommonProps | null {
+  if (!deps.build || deps.privacySignal || !deps.enabled()) return null;
+  return {
+    app_version: deps.appVersion,
+    browser: browserFamily(deps.userAgent),
+    os: osFamily(deps.userAgent),
+  };
+}
+
 /** track(), with what it reads from the browser passed in. */
 export function sendEvent<E extends EventName>(
   event: E,
@@ -171,15 +186,60 @@ export function sendEvent<E extends EventName>(
   deps: SendDeps,
 ): void {
   try {
-    if (!deps.build || deps.privacySignal || !deps.enabled()) return;
-    const common: CommonProps = {
-      app_version: deps.appVersion,
-      browser: browserFamily(deps.userAgent),
-      os: osFamily(deps.userAgent),
-    };
+    const common = commonProps(deps);
+    if (!common) return;
     const body = ingestBody(event, props, common, deps.session());
     if (body) deps.send(INGEST_URL, JSON.stringify(body));
   } catch {
     // Stats are never worth an error.
+  }
+}
+
+/**
+ * A crash report's /ingest body, as JSON, if it is allowed (checkException)
+ * and fits in MAX_BODY_BYTES once its outermost frames are dropped; null
+ * otherwise.
+ */
+export function exceptionBody(
+  props: ExceptionProps,
+  common: CommonProps,
+  session: string,
+): string | null {
+  const [item] = props.$exception_list;
+  let frames = item.stacktrace.frames;
+  while (frames.length > 0) {
+    const properties = checkException({
+      ...props,
+      ...common,
+      $exception_list: [{ ...item, stacktrace: { ...item.stacktrace, frames } }],
+    });
+    if (!properties) return null;
+    const body = JSON.stringify({ event: EXCEPTION_EVENT, session, properties });
+    if (new TextEncoder().encode(body).length <= MAX_BODY_BYTES) return body;
+    // Frames run outermost first: keep the innermost, where it went wrong.
+    frames = frames.slice(1);
+  }
+  return null;
+}
+
+/**
+ * Send one crash report (src/site/crashReports.ts builds it), on the same
+ * terms as track(): this build sends stats, the person hasn't turned them
+ * off, and the browser has no Global Privacy Control. Never throws.
+ */
+export function trackException(props: ExceptionProps): void {
+  if (!__TELEMETRY__) return;
+  sendException(props, browserDeps());
+}
+
+/** trackException(), with what it reads from the browser passed in. */
+export function sendException(props: ExceptionProps, deps: SendDeps): void {
+  try {
+    const common = commonProps(deps);
+    if (!common) return;
+    const body = exceptionBody(props, common, deps.session());
+    if (body) deps.send(INGEST_URL, body);
+  } catch {
+    // Crash reports are never worth another error.
   }
 }

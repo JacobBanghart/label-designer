@@ -2,7 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { LABEL_SIZES } from "../core/label.ts";
 import { PRINT_ERROR_CODES } from "../core/printErrors.ts";
+import { BAD_REPORTS, REPORT_BODY } from "./crashReportFixtures.ts";
 import {
+  checkException,
   checkIngestBody,
   checkProperties,
   COMMON,
@@ -16,6 +18,7 @@ import {
 function sample(spec: FieldSpec): string | number {
   if (spec.kind === "enum") return spec.values[0]!;
   if (spec.kind === "int") return spec.min;
+  if (spec.kind === "bool") return 1;
   return "abc1234-m4x2k3la";
 }
 
@@ -137,5 +140,44 @@ describe("checkIngestBody", () => {
     ]) {
       expect(checkIngestBody(body), JSON.stringify(body)).toBeNull();
     }
+  });
+});
+
+describe("crash reports ($exception)", () => {
+  it("passes a report of the allowed shape, unchanged", () => {
+    expect(checkIngestBody(REPORT_BODY)).toEqual(REPORT_BODY);
+  });
+
+  it("drops a report with a message, a URL, a foreign frame or any extra key", () => {
+    expect(BAD_REPORTS.length).toBeGreaterThan(40);
+    for (const [why, body] of BAD_REPORTS) expect(checkIngestBody(body), why).toBeNull();
+  });
+
+  it("takes the error codes as the value, and nothing else", () => {
+    for (const value of ["message not sent", ...PRINT_ERROR_CODES]) {
+      const item = { ...REPORT_BODY.properties.$exception_list[0], value };
+      expect(checkException({ $exception_list: [item] }), value).not.toBeNull();
+    }
+  });
+
+  it("lets no property beside the list hold free text", () => {
+    for (const key of ["during_print", "transport", "language", "app_version", "browser", "os"]) {
+      for (const value of PRIVATE) {
+        const props = { ...REPORT_BODY.properties, [key]: value };
+        expect(checkException(props), `${key} = ${value}`).toBeNull();
+      }
+    }
+  });
+
+  it("is not fooled by inherited keys", () => {
+    const props = JSON.parse(
+      `{"$exception_list": ${JSON.stringify(REPORT_BODY.properties.$exception_list)}, "__proto__": {"x": 1}}`,
+    ) as unknown;
+    expect(checkException(props)).toBeNull();
+  });
+
+  it("is not a printer event, and printer events can't carry its fields", () => {
+    expect(EVENT_NAMES).not.toContain("$exception");
+    expect(checkProperties("print_result", { during_print: true })).toBeNull();
   });
 });

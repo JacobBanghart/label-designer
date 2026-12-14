@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { BAD_REPORTS, REPORT_BODY } from "../site/crashReportFixtures.ts";
+import { MAX_BODY_BYTES } from "../site/telemetryEvents.ts";
 import worker from "./index.ts";
 import { batchUrl, handleIngest, type Context } from "./ingest.ts";
 
@@ -113,12 +115,50 @@ describe("handleIngest", () => {
       [post(EVENT, { Origin: "https://evil.example" }), 403],
       [post("{not json"), 400],
       [post("[]"), 400],
-      [post({ ...EVENT, pad: "x".repeat(4096) }), 413],
+      [post({ ...EVENT, pad: "x".repeat(MAX_BODY_BYTES) }), 413],
     ];
     for (const [request, status] of cases) {
       const fetch = fakeFetch();
       const response = await handleIngest(request, env, context(), fetch);
       expect(response.status, `${request.method} ${status}`).toBe(status);
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  });
+
+  it("forwards a crash report as PostHog's $exception, unchanged", async () => {
+    const fetch = fakeFetch();
+    const ctx = context();
+    const response = await handleIngest(post(REPORT_BODY), { POSTHOG_KEY: "phc_test" }, ctx, fetch);
+    expect(response.status).toBe(204);
+    await Promise.all(ctx.pending);
+    const [, init] = fetch.mock.calls[0]!;
+    expect(init.headers).toEqual({ "Content-Type": "application/json" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      api_key: "phc_test",
+      batch: [
+        {
+          event: "$exception",
+          distinct_id: "0123456789abcdef",
+          properties: {
+            ...REPORT_BODY.properties,
+            $process_person_profile: false,
+            $geoip_disable: true,
+          },
+        },
+      ],
+    });
+  });
+
+  it("drops a crash report with a message, a URL, a foreign frame or extra keys", async () => {
+    for (const [why, body] of BAD_REPORTS) {
+      const fetch = fakeFetch();
+      const response = await handleIngest(
+        post(body),
+        { POSTHOG_KEY: "phc_test" },
+        context(),
+        fetch,
+      );
+      expect(response.status, why).toBe(400);
       expect(fetch).not.toHaveBeenCalled();
     }
   });

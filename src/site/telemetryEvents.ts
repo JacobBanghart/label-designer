@@ -1,6 +1,7 @@
 /**
- * The anonymous printer stats: every event the app may send, and for each the
- * only properties it may carry, with the values each may take.
+ * The anonymous printer stats and crash reports: every event the app may
+ * send, and for each the only properties it may carry, with the values each
+ * may take.
  *
  * This list is the whole privacy promise in code. The browser builds events
  * from it (src/site/telemetry.ts), and the Worker that forwards them
@@ -22,7 +23,8 @@ import { PRINT_ERROR_CODES } from "../core/printErrors.ts";
 export type FieldSpec =
   | { readonly kind: "enum"; readonly values: readonly string[] }
   | { readonly kind: "int"; readonly min: number; readonly max: number }
-  | { readonly kind: "id"; readonly pattern: RegExp };
+  | { readonly kind: "id"; readonly pattern: RegExp }
+  | { readonly kind: "bool" };
 
 const oneOf = <const V extends readonly string[]>(...values: V) =>
   ({ kind: "enum", values }) as const;
@@ -31,6 +33,8 @@ const int = (min: number, max: number) => ({ kind: "int", min, max }) as const;
 /** A USB vendor or product id: 16 bits. */
 const USB_ID = int(0, 0xffff);
 const LANGUAGE = oneOf("tspl", "zpl", "escpos");
+/** Every print route: USB, serial port, the browser's print dialog, the Windows text queue. */
+const PRINT_TRANSPORT = oneOf("usb", "serial", "dialog", "textqueue");
 /** Whether the person picked the language or went with the suggestion. */
 const LANGUAGE_SOURCE = oneOf("suggested", "chosen");
 const DPI = int(100, 600);
@@ -141,7 +145,7 @@ export const EVENTS = {
   },
   /** A print from the Print button, whichever way it went. */
   print_result: {
-    transport: oneOf("usb", "serial", "dialog", "textqueue"),
+    transport: PRINT_TRANSPORT,
     vendor_id: USB_ID,
     product_id: USB_ID,
     language: LANGUAGE,
@@ -164,7 +168,9 @@ type ValueOf<F> = F extends { kind: "enum"; values: readonly (infer V)[] }
   ? V
   : F extends { kind: "int" }
     ? number
-    : string;
+    : F extends { kind: "bool" }
+      ? boolean
+      : string;
 
 /** The properties an event may carry, all optional. */
 export type EventProps<E extends EventName> = {
@@ -176,15 +182,188 @@ export type CommonProps = { -readonly [K in keyof typeof COMMON]: ValueOf<(typeo
 /** A random id for one page load, tying its events together: 16 hex digits. */
 export const SESSION_PATTERN = /^[0-9a-f]{16}$/;
 
-/** What the browser POSTs to /ingest: one event. */
-export interface IngestBody {
-  event: EventName;
-  session: string;
-  properties: Record<string, string | number>;
+/**
+ * A crash report: PostHog error tracking's own event, `$exception`, in the
+ * shape its error tracking reads (a list of one exception, with a type, a
+ * mechanism and a stack of frames). Unlike the printer events it is nested,
+ * so it has its own check, checkException(), but the same rule: every key
+ * and value is on this list, or the whole report is dropped.
+ *
+ * It never carries the error's message (which can quote anything, a barcode
+ * value included), a URL, or a frame from anything but the site's own
+ * bundle. docs/telemetry.md describes every field.
+ */
+export const EXCEPTION_EVENT = "$exception";
+
+/** A JavaScript identifier, as a function name: never free text. */
+const IDENTIFIER = /^[A-Za-z_$][\w$]{0,63}$/;
+
+/**
+ * The fixed text sent in place of every error's message. Only the print
+ * path's own errors say more: they send the error code the print got.
+ */
+export const MESSAGE_NOT_SENT = "message not sent";
+
+export const EXCEPTION = {
+  /**
+   * The error's type: its name, such as TypeError or NotAllowedError, or its
+   * class's. An identifier ending in Error or Exception.
+   */
+  type: /^(?:[A-Za-z_$][\w$]{0,55})?(?:Error|Exception)$/,
+  value: oneOf(MESSAGE_NOT_SENT, ...PRINT_ERROR_CODES),
+  /**
+   * How it was caught: an uncaught error, an unhandled promise rejection, or
+   * an error the print path caught (`handled` is true only for that).
+   */
+  mechanism: oneOf("onerror", "onunhandledrejection", "print"),
+  /** The most frames one report carries; the outermost are dropped. */
+  maxFrames: 30,
+  /**
+   * A file of the site's own bundle, by path alone (no origin, query or
+   * hash): Vite names them /assets/<name>-<hash>.js.
+   */
+  filename: /^\/assets\/[\w-][\w.-]{0,63}\.js$/,
+  function: IDENTIFIER,
+  lineno: int(1, 100_000_000),
+  colno: int(0, 100_000_000),
+  /**
+   * The id posthog-cli's `sourcemap inject` gives a bundle file, which ties
+   * a frame to its uploaded source map: a UUID.
+   */
+  chunk_id: {
+    kind: "id",
+    pattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+  },
+  /** Beside the list, with the common properties. */
+  properties: {
+    /** Whether a print was in progress. */
+    during_print: { kind: "bool" },
+    /** The print's route and printer language, when a print was in progress. */
+    transport: PRINT_TRANSPORT,
+    language: LANGUAGE,
+  },
+} as const;
+
+/** One frame of a crash report's stack, innermost last. */
+export interface ExceptionFrame {
+  platform: "web:javascript";
+  filename: string;
+  function?: string;
+  lineno: number;
+  colno: number;
+  in_app: true;
+  chunk_id?: string;
 }
 
-/** The most bytes an /ingest body may have. A real one is about 400. */
-export const MAX_BODY_BYTES = 2048;
+/** The one exception a crash report carries. */
+export interface ExceptionItem {
+  type: string;
+  value: (typeof EXCEPTION.value.values)[number];
+  mechanism: {
+    type: (typeof EXCEPTION.mechanism.values)[number];
+    handled: boolean;
+    synthetic: false;
+  };
+  stacktrace: { type: "raw"; frames: ExceptionFrame[] };
+}
+
+/** A crash report's own properties; the common ones are added when it is sent. */
+export type ExceptionProps = {
+  $exception_list: [ExceptionItem];
+} & {
+  -readonly [K in keyof typeof EXCEPTION.properties]?: ValueOf<(typeof EXCEPTION.properties)[K]>;
+};
+
+type Json = string | number | boolean | Json[] | { [key: string]: Json };
+
+/** A plain object holding exactly `required` and some of `optional`, and nothing else. */
+function hasKeys(value: unknown, required: string[], optional: string[] = []): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return (
+    required.every((key) => Object.hasOwn(value, key)) &&
+    keys.every((key) => required.includes(key) || optional.includes(key))
+  );
+}
+
+function checkFrame(frame: unknown): boolean {
+  if (
+    !hasKeys(frame, ["platform", "filename", "lineno", "colno", "in_app"], ["function", "chunk_id"])
+  ) {
+    return false;
+  }
+  const f = frame as Record<string, unknown>;
+  return (
+    f.platform === "web:javascript" &&
+    f.in_app === true &&
+    fits({ kind: "id", pattern: EXCEPTION.filename }, f.filename) &&
+    fits(EXCEPTION.lineno, f.lineno) &&
+    fits(EXCEPTION.colno, f.colno) &&
+    (f.function === undefined || fits({ kind: "id", pattern: EXCEPTION.function }, f.function)) &&
+    (f.chunk_id === undefined || fits(EXCEPTION.chunk_id, f.chunk_id))
+  );
+}
+
+function checkExceptionItem(item: unknown): boolean {
+  if (!hasKeys(item, ["type", "value", "mechanism", "stacktrace"])) return false;
+  const { type, value, mechanism, stacktrace } = item as Record<string, unknown>;
+  if (!fits({ kind: "id", pattern: EXCEPTION.type }, type)) return false;
+  if (!fits(EXCEPTION.value, value)) return false;
+  if (!hasKeys(mechanism, ["type", "handled", "synthetic"])) return false;
+  const m = mechanism as Record<string, unknown>;
+  if (!fits(EXCEPTION.mechanism, m.type) || typeof m.handled !== "boolean") return false;
+  if (m.synthetic !== false) return false;
+  if (!hasKeys(stacktrace, ["type", "frames"])) return false;
+  const { type: kind, frames } = stacktrace as Record<string, unknown>;
+  return (
+    kind === "raw" &&
+    Array.isArray(frames) &&
+    frames.length >= 1 &&
+    frames.length <= EXCEPTION.maxFrames &&
+    frames.every(checkFrame)
+  );
+}
+
+/**
+ * A crash report's properties, if they are exactly the allowed shape: one
+ * exception of an identifier type, a fixed value, a known mechanism and
+ * 1 to maxFrames frames of the site's own bundle, plus the allowed
+ * properties beside it. Null otherwise, as for checkProperties.
+ */
+export function checkException(properties: unknown): Record<string, Json> | null {
+  if (typeof properties !== "object" || properties === null || Array.isArray(properties)) {
+    return null;
+  }
+  const allowed: Record<string, FieldSpec> = { ...COMMON, ...EXCEPTION.properties };
+  const checked: Record<string, Json> = {};
+  let list = false;
+  for (const [key, value] of Object.entries(properties)) {
+    if (value === undefined) continue;
+    if (key === "$exception_list") {
+      if (!Array.isArray(value) || value.length !== 1 || !checkExceptionItem(value[0])) return null;
+      list = true;
+    } else {
+      const spec = Object.hasOwn(allowed, key) ? allowed[key] : undefined;
+      if (!spec || !fits(spec, value)) return null;
+    }
+    checked[key] = value as Json;
+  }
+  return list ? checked : null;
+}
+
+/** What the browser POSTs to /ingest: one event. */
+export interface IngestBody {
+  event: EventName | typeof EXCEPTION_EVENT;
+  session: string;
+  properties: Record<string, Json>;
+}
+
+/**
+ * The most bytes an /ingest body may have. A printer event is about 400; a
+ * crash report with Chrome's usual ten frames about 2,000. The browser drops
+ * a report's outermost frames until it fits.
+ */
+export const MAX_BODY_BYTES = 8192;
 
 export function isEventName(value: unknown): value is EventName {
   return typeof value === "string" && Object.hasOwn(EVENTS, value);
@@ -203,6 +382,8 @@ function fits(spec: FieldSpec, value: unknown): boolean {
       );
     case "id":
       return typeof value === "string" && spec.pattern.test(value);
+    case "bool":
+      return typeof value === "boolean";
   }
 }
 
@@ -235,8 +416,12 @@ export function checkIngestBody(body: unknown): IngestBody | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const { event, session, properties, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return null;
-  if (!isEventName(event)) return null;
   if (typeof session !== "string" || !SESSION_PATTERN.test(session)) return null;
+  if (event === EXCEPTION_EVENT) {
+    const checked = checkException(properties);
+    return checked && { event, session, properties: checked };
+  }
+  if (!isEventName(event)) return null;
   const checked = checkProperties(event, properties);
   return checked && { event, session, properties: checked };
 }
@@ -245,7 +430,8 @@ export function checkIngestBody(body: unknown): IngestBody | null {
 type JsonFieldSpec =
   | { kind: "enum"; values: readonly string[] }
   | { kind: "int"; min: number; max: number }
-  | { kind: "id"; pattern: string };
+  | { kind: "id"; pattern: string }
+  | { kind: "bool" };
 
 function toJson(fields: Record<string, FieldSpec>): Record<string, JsonFieldSpec> {
   return Object.fromEntries(
@@ -269,5 +455,18 @@ export function allowlistJson() {
     events: Object.fromEntries(
       EVENT_NAMES.map((event) => [event, toJson(EVENTS[event] as Record<string, FieldSpec>)]),
     ),
+    exception: {
+      event: EXCEPTION_EVENT,
+      type: EXCEPTION.type.source,
+      value: EXCEPTION.value.values,
+      mechanism: EXCEPTION.mechanism.values,
+      maxFrames: EXCEPTION.maxFrames,
+      filename: EXCEPTION.filename.source,
+      function: EXCEPTION.function.source,
+      lineno: EXCEPTION.lineno,
+      colno: EXCEPTION.colno,
+      chunk_id: EXCEPTION.chunk_id.pattern.source,
+      properties: toJson(EXCEPTION.properties),
+    },
   };
 }

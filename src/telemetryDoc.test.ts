@@ -9,7 +9,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PRINT_ERROR_CODES } from "./core/printErrors.ts";
-import { COMMON, EVENT_NAMES, EVENTS, type FieldSpec } from "./site/telemetryEvents.ts";
+import {
+  COMMON,
+  EVENT_NAMES,
+  EVENTS,
+  EXCEPTION,
+  EXCEPTION_EVENT,
+  type FieldSpec,
+} from "./site/telemetryEvents.ts";
 
 const doc = readFileSync("docs/telemetry.md", "utf8");
 
@@ -49,9 +56,44 @@ function expectDocumented(heading: string, fields: Record<string, FieldSpec>) {
 describe("docs/telemetry.md", () => {
   it("documents exactly the events and fields on the allowlist", () => {
     const headings = [...doc.matchAll(/^### `([^`]+)`$/gm)].map((m) => m[1]);
-    expect(headings).toEqual(EVENT_NAMES);
+    expect(headings).toEqual([...EVENT_NAMES, EXCEPTION_EVENT]);
     for (const event of EVENT_NAMES) expectDocumented(`\`${event}\``, EVENTS[event]);
     expectDocumented("Sent with every event", COMMON);
+  });
+
+  it("documents every field of a crash report", () => {
+    const table = rows(section("`$exception`"));
+    expect([...table.keys()].sort()).toEqual(
+      [
+        "$exception_list",
+        ...Object.keys(EXCEPTION.properties),
+        "type",
+        "value",
+        "mechanism.type",
+        "mechanism.handled",
+        "mechanism.synthetic",
+        "stacktrace.type",
+        "platform",
+        "filename",
+        "function",
+        "lineno",
+        "colno",
+        "in_app",
+        "chunk_id",
+      ].sort(),
+    );
+    for (const value of EXCEPTION.mechanism.values) {
+      expect(table.get("mechanism.type")).toContain(`\`${value}\``);
+    }
+    for (const key of ["transport", "language"] as const) {
+      for (const value of EXCEPTION.properties[key].values) {
+        expect(table.get(key), key).toContain(`\`${value}\``);
+      }
+    }
+    expect(table.get("value")).toContain("`message not sent`");
+    expect(table.get("lineno")).toContain(`${EXCEPTION.lineno.min} to ${EXCEPTION.lineno.max}`);
+    expect(table.get("colno")).toContain(`${EXCEPTION.colno.min} to ${EXCEPTION.colno.max}`);
+    expect(section("`$exception`")).toContain(`at most ${EXCEPTION.maxFrames}`);
   });
 
   it("lists every error code", () => {

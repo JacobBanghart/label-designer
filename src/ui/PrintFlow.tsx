@@ -30,7 +30,8 @@ import { rasterizeDocument } from "../raster/index.ts";
 import { getGrantedDevice } from "../transports/webusb/index.ts";
 import { getGrantedPort, portIdentity } from "../transports/webserial/index.ts";
 import type { DeviceIdentity } from "../transports/webusb/profile.ts";
-import { reportPrint } from "./printerStats.ts";
+import { reportPrint, reportPrintCrash } from "./printerStats.ts";
+import { printStarted } from "../site/crashReports.ts";
 import { TELEMETRY_BUILD } from "../site/telemetry.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { layOutSheets, nextStart, slotsPerSheet } from "../editor/sheetLayout.ts";
@@ -121,6 +122,26 @@ async function statsDevice(target: PrintTarget): Promise<DeviceIdentity | null> 
     // Stats only: an unknown printer is still a count.
   }
   return null;
+}
+
+/**
+ * A print that threw: a bug of ours. Sends its crash report and, unless the
+ * print's outcome was already counted (`printed` null), its print_result
+ * with `code`; both after the fact and never awaited.
+ */
+function reportCrashed(
+  error: unknown,
+  target: PrintTarget,
+  code: "render_failed" | "crashed",
+  doc: LabelDocument,
+  printed: { copies: number; records: number } | null,
+): void {
+  if (!TELEMETRY_BUILD) return;
+  void statsDevice(target).then((device) => {
+    reportPrintCrash(error, { transport: STATS_ROUTE[target], device, doc, code });
+    if (printed)
+      reportPrint({ transport: STATS_ROUTE[target], device, doc, ...printed, result: code });
+  });
 }
 
 const TRANSPORT_FOR: Record<PrintTarget, string> = {
@@ -218,110 +239,127 @@ export function usePrintFlow(options: Options): {
       return;
     }
 
-    let checked = planRef.current(only);
-    // The once-a-session checklist is for the image dialog; the text queue's
-    // dialog needs only its queue picked, which its own setup says, and the
-    // sheet dialog below carries its own print-dialog instructions.
-    const checklist = target === "dialog" && !sheet && reminder.due();
-    if (checked.plan.ask || checklist) {
-      if (checklist) reminder.markShown();
-      setDontShow(false);
-      const answer = await new Promise<Checked | null>((resolve) => {
-        setPending((previous) => {
-          previous?.resolve(null);
-          return { only, checklist, resolve };
-        });
-      });
-      if (!answer) return;
-      checked = answer;
-    }
-    const { plan, run } = checked;
-
-    let placement: { start: number; fill: boolean } | null = null;
-    if (sheet) {
-      const stock = documentStock(latest.current.doc) as LabelSize & { sheet: SheetLayout };
-      placement = await askSheet.current({
-        stock,
-        labels: plan.run.records * plan.run.copies,
-        canFill: plan.rows === null,
-      });
-      if (!placement) return;
-    }
-
-    const now = latest.current;
-    showStatus("info", renderingMessage(plan.run), { sticky: true });
-    // For the printer stats, after the fact: fire-and-forget, never awaited.
-    let reported = false;
-    const report = (result: Parameters<typeof reportPrint>[0]["result"], printed = plan.run) => {
-      if (reported || !TELEMETRY_BUILD) return;
-      reported = true;
-      void statsDevice(target).then((device) =>
-        reportPrint({
-          transport: STATS_ROUTE[target],
-          device,
-          doc: now.doc,
-          copies: printed.copies,
-          records: printed.records,
-          result,
-        }),
-      );
-    };
-    let rendered = false;
+    // Anything below that throws is a bug of ours. It still counts as a
+    // print that crashed, with a crash report, rather than vanishing.
     try {
-      const docs =
-        plan.rows === null
-          ? [now.resolvedDoc]
-          : plan.rows.map((row) => resolveDocument(now.doc, now.dataset.records[row]!));
-      const rasters: MonoRaster[] = [];
-      for (const each of docs) rasters.push(await rasterizeDocument(each));
-      rendered = true;
+      let checked = planRef.current(only);
+      // The once-a-session checklist is for the image dialog; the text queue's
+      // dialog needs only its queue picked, which its own setup says, and the
+      // sheet dialog below carries its own print-dialog instructions.
+      const checklist = target === "dialog" && !sheet && reminder.due();
+      if (checked.plan.ask || checklist) {
+        if (checklist) reminder.markShown();
+        setDontShow(false);
+        const answer = await new Promise<Checked | null>((resolve) => {
+          setPending((previous) => {
+            previous?.resolve(null);
+            return { only, checklist, resolve };
+          });
+        });
+        if (!answer) return;
+        checked = answer;
+      }
+      const { plan, run } = checked;
 
-      let result;
-      let printed = plan.run;
-      if (sheet && placement) {
-        // Copies are consecutive per label, as a printer does them. "Fill the
-        // rest of the sheet" is as many copies of the one label as fit.
-        const labels = placement.fill
-          ? Array.from({ length: slotsPerSheet(sheet) - placement.start }, () => rasters[0]!)
-          : rasters.flatMap((raster) => Array.from({ length: now.copies }, () => raster));
-        const sheets = layOutSheets(labels, sheet, placement.start).map((page) =>
-          page.map(({ item, xIn, yIn }) => ({ raster: item, xIn, yIn })),
+      let placement: { start: number; fill: boolean } | null = null;
+      if (sheet) {
+        const stock = documentStock(latest.current.doc) as LabelSize & { sheet: SheetLayout };
+        placement = await askSheet.current({
+          stock,
+          labels: plan.run.records * plan.run.copies,
+          canFill: plan.rows === null,
+        });
+        if (!placement) return;
+      }
+
+      const now = latest.current;
+      showStatus("info", renderingMessage(plan.run), { sticky: true });
+      // For the printer stats, after the fact: fire-and-forget, never awaited.
+      let reported = false;
+      const report = (result: Parameters<typeof reportPrint>[0]["result"], printed = plan.run) => {
+        if (reported || !TELEMETRY_BUILD) return;
+        reported = true;
+        void statsDevice(target).then((device) =>
+          reportPrint({
+            transport: STATS_ROUTE[target],
+            device,
+            doc: now.doc,
+            copies: printed.copies,
+            records: printed.records,
+            result,
+          }),
         );
-        result = await printSheets({ layout: sheet, sheets });
-        printed = { records: labels.length, copies: 1 };
+      };
+      let rendered = false;
+      // An error while this runs is reported as during a print.
+      const printDone = printStarted({
+        transport: STATS_ROUTE[target],
+        ...(target === "text" ? { language: "zpl" as const } : {}),
+      });
+      try {
+        const docs =
+          plan.rows === null
+            ? [now.resolvedDoc]
+            : plan.rows.map((row) => resolveDocument(now.doc, now.dataset.records[row]!));
+        const rasters: MonoRaster[] = [];
+        for (const each of docs) rasters.push(await rasterizeDocument(each));
+        rendered = true;
+
+        let result;
+        let printed = plan.run;
+        if (sheet && placement) {
+          // Copies are consecutive per label, as a printer does them. "Fill the
+          // rest of the sheet" is as many copies of the one label as fit.
+          const labels = placement.fill
+            ? Array.from({ length: slotsPerSheet(sheet) - placement.start }, () => rasters[0]!)
+            : rasters.flatMap((raster) => Array.from({ length: now.copies }, () => raster));
+          const sheets = layOutSheets(labels, sheet, placement.start).map((page) =>
+            page.map(({ item, xIn, yIn }) => ({ raster: item, xIn, yIn })),
+          );
+          result = await printSheets({ layout: sheet, sheets });
+          printed = { records: labels.length, copies: 1 };
+          if (result.ok) {
+            rememberStart(now.doc.sizeId, nextStart(labels.length, sheet, placement.start));
+          }
+        } else result = await printAll(transport, rasters, { copies: now.copies });
+        report(result, printed);
+        const printer =
+          target === "usb"
+            ? (await getGrantedDevice())?.productName
+            : target === "serial"
+              ? now.serialName
+              : null;
         if (result.ok) {
-          rememberStart(now.doc.sizeId, nextStart(labels.length, sheet, placement.start));
+          showStatus(
+            "success",
+            printedMessage(
+              {
+                usb: direct,
+                via: target === "serial" ? "serial" : undefined,
+                text: target === "text",
+                printerName: printer,
+              },
+              printed,
+            ) + (run ? skippedReport(run) : ""),
+          );
+        } else {
+          showStatus("error", printFailed(result.message));
+          if (target === "usb" && result.reason === "access-denied" && isWindows()) {
+            now.onUsbBlocked?.();
+          }
         }
-      } else result = await printAll(transport, rasters, { copies: now.copies });
-      report(result, printed);
-      const printer =
-        target === "usb"
-          ? (await getGrantedDevice())?.productName
-          : target === "serial"
-            ? now.serialName
-            : null;
-      if (result.ok) {
-        showStatus(
-          "success",
-          printedMessage(
-            {
-              usb: direct,
-              via: target === "serial" ? "serial" : undefined,
-              text: target === "text",
-              printerName: printer,
-            },
-            printed,
-          ) + (run ? skippedReport(run) : ""),
-        );
-      } else {
-        showStatus("error", printFailed(result.message));
-        if (target === "usb" && result.reason === "access-denied" && isWindows()) {
-          now.onUsbBlocked?.();
-        }
+      } catch (err) {
+        showStatus("error", printFailed(err instanceof Error ? err.message : String(err)));
+        const code = rendered ? "crashed" : "render_failed";
+        reportCrashed(err, target, code, now.doc, reported ? null : plan.run);
+        reported = true;
+      } finally {
+        printDone();
       }
     } catch (err) {
       showStatus("error", printFailed(err instanceof Error ? err.message : String(err)));
-      report(rendered ? "unknown" : "render_failed");
+      const { doc, copies } = latest.current;
+      reportCrashed(err, target, "crashed", doc, { copies, records: 1 });
     }
   }, []);
 

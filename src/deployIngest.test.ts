@@ -14,7 +14,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 // @ts-expect-error -- plain JavaScript for njs, without types.
 import ingestModule from "../deploy/ingest.js";
-import { allowlistJson, checkIngestBody } from "./site/telemetryEvents.ts";
+import { BAD_REPORTS, REPORT_BODY } from "./site/crashReportFixtures.ts";
+import { allowlistJson, checkIngestBody, MAX_BODY_BYTES } from "./site/telemetryEvents.ts";
 import { posthogBatch } from "./worker/ingest.ts";
 
 interface Ingest {
@@ -53,10 +54,17 @@ describe("deploy/ingest.js", () => {
       { ...EVENT, properties: [] },
       null,
       [],
+      REPORT_BODY,
+      ...BAD_REPORTS.map(([, body]) => body),
     ];
     for (const body of cases) {
       expect(njs.check(body), JSON.stringify(body)).toEqual(checkIngestBody(body));
     }
+  });
+
+  it("drops every crash report the Worker drops, and passes a good one", () => {
+    expect(njs.check(REPORT_BODY)).toEqual(REPORT_BODY);
+    for (const [why, body] of BAD_REPORTS) expect(njs.check(body), why).toBeNull();
   });
 
   it("builds the same PostHog request as the Worker", () => {
@@ -152,7 +160,7 @@ describe("the njs handler", () => {
       ],
       [request({ variables: key, requestText: "{" }), 400],
       [request({ variables: key, body: { ...EVENT, extra: 1 } }), 400],
-      [request({ variables: key, requestText: " ".repeat(5000) }), 413],
+      [request({ variables: key, requestText: " ".repeat(MAX_BODY_BYTES + 1) }), 413],
     ];
     for (const [r, status] of cases) {
       njs.ingest(r);
@@ -196,6 +204,13 @@ describe("45-ingest.sh", () => {
     expect(conf).toContain("location = /ingest");
     expect(conf).toContain("return 204;");
     expect(conf).not.toMatch(/proxy_pass|js_content|js_import|posthog/);
+  });
+
+  it("takes a body as big as the allowlist allows, in memory where njs can read it", () => {
+    const { conf } = startUp({ POSTHOG_KEY: "phc_abc123" });
+    const size = (name: string) => Number(new RegExp(`${name} (\\d+)k;`).exec(conf)?.[1]) * 1024;
+    expect(size("client_max_body_size")).toBeGreaterThanOrEqual(MAX_BODY_BYTES);
+    expect(size("client_body_buffer_size")).toBeGreaterThanOrEqual(MAX_BODY_BYTES);
   });
 
   it("forwards with the operator's key, to US cloud by default", () => {

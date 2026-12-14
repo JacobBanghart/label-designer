@@ -7,6 +7,7 @@ import {
   privacySignal,
   readTelemetryChoice,
   sendEvent,
+  sendException,
   sessionId,
   storeTelemetryChoice,
   TELEMETRY_BUILD,
@@ -14,7 +15,8 @@ import {
   track,
   type SendDeps,
 } from "./telemetry.ts";
-import { checkIngestBody } from "./telemetryEvents.ts";
+import { REPORT_BODY } from "./crashReportFixtures.ts";
+import { checkIngestBody, MAX_BODY_BYTES, type ExceptionProps } from "./telemetryEvents.ts";
 
 const UA = {
   chromeLinux:
@@ -126,6 +128,75 @@ describe("sendEvent", () => {
       },
     });
     expect(() => sendEvent("test_print", { transport: "usb" }, e)).not.toThrow();
+  });
+});
+
+describe("sendException", () => {
+  const { app_version, browser, os, ...own } = REPORT_BODY.properties;
+  const report = own as unknown as ExceptionProps;
+
+  it("sends a crash report to /ingest as $exception, with the common properties", () => {
+    const d = deps();
+    sendException(report, d);
+    expect(d.sent).toHaveLength(1);
+    const [url, body] = d.sent[0]!;
+    expect(url).toBe(INGEST_URL);
+    expect(JSON.parse(body)).toEqual(REPORT_BODY);
+    expect(checkIngestBody(JSON.parse(body))).toEqual(REPORT_BODY);
+    expect([app_version, browser, os]).toEqual(["abc1234-m4x2k3la", "chrome", "linux"]);
+  });
+
+  it("sends nothing from a build without stats, when turned off, or under GPC: one switch", () => {
+    for (const d of [
+      deps({ build: false }),
+      deps({ enabled: () => false }),
+      deps({ privacySignal: true }),
+    ]) {
+      sendException(report, d);
+      expect(d.sent).toEqual([]);
+    }
+  });
+
+  it("drops a report off the allowlist instead of sending it", () => {
+    const d = deps();
+    const [item] = report.$exception_list;
+    sendException(
+      { ...report, $exception_list: [{ ...item, value: "0123456789012" as never }] },
+      d,
+    );
+    sendException({ ...report, url: "https://nobslabels.com/app" } as never, d);
+    expect(d.sent).toEqual([]);
+  });
+
+  it("drops the outermost frames until the body fits", () => {
+    const d = deps();
+    const [item] = report.$exception_list;
+    const frame = {
+      ...item.stacktrace.frames[1]!,
+      filename: `/assets/${"a".repeat(60)}.js`,
+      function: "f".repeat(64),
+      colno: 99_999_999,
+    };
+    const frames = Array.from({ length: 30 }, (_, i) => ({ ...frame, lineno: i + 1 }));
+    sendException(
+      { ...report, $exception_list: [{ ...item, stacktrace: { type: "raw", frames } }] },
+      d,
+    );
+    const [, body] = d.sent[0]!;
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(MAX_BODY_BYTES);
+    const sent = JSON.parse(body).properties.$exception_list[0].stacktrace.frames;
+    expect(sent.length).toBeLessThan(30);
+    // The innermost frame, where it went wrong, is kept.
+    expect(sent.at(-1).lineno).toBe(30);
+  });
+
+  it("never throws, whatever fails", () => {
+    const d = deps({
+      send: () => {
+        throw new Error("offline");
+      },
+    });
+    expect(() => sendException(report, d)).not.toThrow();
   });
 });
 

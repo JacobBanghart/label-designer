@@ -35,6 +35,9 @@ export const PRINT_ERROR_CODES = [
   "render_failed",
   // The print route is not available in this build or browser.
   "no_transport",
+  // The app itself threw an error partway through the print: a bug of ours,
+  // not the printer's. The crash report (src/site/crashReports.ts) has the stack.
+  "crashed",
   // Anything else.
   "unknown",
 ] as const;
