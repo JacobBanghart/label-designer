@@ -39,6 +39,13 @@ export const FONT_CHOICES: readonly Choice[] = [
   ...GENERIC_FAMILIES.map((family) => ({ family, hint: HINTS[family]! })),
 ];
 
+/**
+ * Room below the button that is enough to open downward and scroll: a few
+ * faces. The full list is taller than the space under a field halfway down the
+ * inspector, and flipping it above covered the toolbar.
+ */
+const MIN_BELOW_PX = 200;
+
 interface Props {
   /** The current family, or null when a multi-selection mixes several. */
   value: string | null;
@@ -73,6 +80,8 @@ export function FontPicker({ value, onChange }: Props) {
         button.getBoundingClientRect(),
         { width: items.offsetWidth, height: items.scrollHeight },
         { width: window.innerWidth, height: window.innerHeight },
+        8,
+        MIN_BELOW_PX,
       );
       setPosition({
         position: "fixed",

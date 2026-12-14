@@ -43,3 +43,49 @@ describe("placing a dropdown menu", () => {
     expect(placeMenu(anchor, { width: 500, height: 100 }, phone).left).toBe(8);
   });
 });
+
+describe("a long list that prefers to open downward (the font picker)", () => {
+  // The font picker's button halfway down a desktop inspector.
+  const viewport = { width: 1280, height: 800 };
+  const anchor = { left: 1017, right: 1264, top: 409, bottom: 443 };
+  const fonts = { width: 242, height: 397 };
+
+  it("flips up over the toolbar without a minimum, as it did", () => {
+    expect(placeMenu(anchor, fonts, viewport).top).toBeLessThan(anchor.top - fonts.height + 1);
+  });
+
+  it("opens downward and scrolls when there is enough room below", () => {
+    const placed = placeMenu(anchor, fonts, viewport, 8, 200);
+    expect(placed.top).toBe(447);
+    expect(placed.maxHeight).toBe(800 - 8 - 447);
+  });
+
+  it("opens downward at full height when it fits", () => {
+    const high = { left: 1017, right: 1264, top: 200, bottom: 234 };
+    expect(placeMenu(high, fonts, viewport, 8, 200)).toEqual({
+      left: 1264 - 242,
+      top: 238,
+      maxHeight: 800 - 8 - 238,
+    });
+  });
+
+  it("still flips up when the room below is under the minimum and above is bigger", () => {
+    const low = { left: 100, right: 300, top: 700, bottom: 734 };
+    const placed = placeMenu(low, fonts, viewport, 8, 200);
+    expect(placed.top).toBe(700 - 4 - 397);
+    expect(placed.top).toBeGreaterThanOrEqual(8);
+  });
+
+  it("stays inside a phone screen either way", () => {
+    for (const top of [100, 400, 700]) {
+      const button = { left: 16, right: 374, top, bottom: top + 44 };
+      const placed = placeMenu(button, fonts, phone, 8, 200);
+      expect(placed.left).toBeGreaterThanOrEqual(8);
+      expect(placed.left + fonts.width).toBeLessThanOrEqual(phone.width - 8);
+      expect(placed.top).toBeGreaterThanOrEqual(8);
+      expect(placed.top + Math.min(fonts.height, placed.maxHeight)).toBeLessThanOrEqual(
+        phone.height - 8,
+      );
+    }
+  });
+});

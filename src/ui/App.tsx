@@ -101,6 +101,7 @@ import { printButtonLabel, printButtonShort } from "./printMessages.ts";
 import { placeAt, placeNew } from "../editor/placement.ts";
 import { fitScale as fitScaleFor, zoomIn, zoomLabel, zoomOut } from "./zoom.ts";
 import { useRevealInspector } from "./useRevealInspector.ts";
+import { useRevealSelection } from "./useRevealSelection.ts";
 import { useTabScrollReset } from "./useTabScrollReset.ts";
 import { useBottomSheet } from "./useBottomSheet.ts";
 import { SheetHandle } from "./SheetHandle.tsx";
@@ -725,6 +726,18 @@ export function App() {
   const stageHeight = stageSize.height;
   const offsetX = (stageWidth / scale - geometry.widthPx) / 2 + pan.x / scale;
   const offsetY = (stageHeight / scale - geometry.heightPx) / 2 + pan.y / scale;
+  // Zoomed in on a phone, the sheet or the keyboard rising must not hide the
+  // element just tapped (revealSelection.ts).
+  useRevealSelection({
+    stageRef,
+    selected: selectedElements,
+    label: { width: geometry.widthPx, height: geometry.heightPx },
+    stage: stageSize,
+    scale,
+    pan,
+    fitted: zoom === "fit",
+    setPan,
+  });
   const contextMenu = useCanvasContextMenu({
     doc,
     selectedIds,

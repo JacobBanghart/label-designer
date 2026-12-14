@@ -153,6 +153,14 @@ export const inspector = {
   "inspector.image.invert": "Invert",
   "inspector.image.normal": "Normal",
   "inspector.image.inverted": "Inverted",
+  // Field label for the action below: the image's white background.
+  "inspector.image.background": "Background",
+  // Button: turn the image's white areas transparent.
+  "inspector.image.clearWhite": "Make white transparent",
+  "inspector.image.clearWhiteHint":
+    "The white in this image covers anything beneath it, on screen and in print. Make it transparent to let that show through.",
+  // Shown after the button above was used; Undo (Ctrl+Z) restores the white.
+  "inspector.image.whiteCleared": "White is now transparent. Undo puts it back.",
   // <link> is a button that turns on the 1-bit view.
   "inspector.image.originalHint":
     "The canvas shows the original image, not the halftoned result. <link>Show 1-bit view</link> to see what actually prints.",
