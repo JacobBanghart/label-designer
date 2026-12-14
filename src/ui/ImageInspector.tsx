@@ -6,12 +6,15 @@
  * photograph and a logo need different 1-bit treatments.
  */
 
+import { useEffect, useRef, useState } from "react";
+
 import type { HalftoneMode, ImageElement } from "../core/document.ts";
 import type { EditorAction } from "../editor/store.ts";
 import type { DisplayUnit } from "../core/units.ts";
 import { GeometryFields } from "./GeometryFields.tsx";
 import { useAspectLock } from "./aspectLock.ts";
 import { useInkLossIds } from "./useImageInk.ts";
+import { makeWhiteTransparent, useHasOpaqueWhite } from "./useImageWhite.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
 import type { MessageId } from "../i18n/index.ts";
 import { rich, useT } from "../i18n/react.ts";
@@ -51,6 +54,30 @@ export function ImageInspector({
   const [locked, setLocked] = useAspectLock();
   const inkLost = useInkLossIds([element]).has(element.id);
   const t = useT();
+  const hasWhite = useHasOpaqueWhite(element.src);
+  /** The image whose white was just cleared here, to say so in place of the button. */
+  const [clearedId, setClearedId] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const clearedRef = useRef<HTMLParagraphElement>(null);
+  const cleared = clearedId === element.id;
+  // The button goes once it has done its job; focus moves to what replaced it.
+  useEffect(() => {
+    if (cleared) clearedRef.current?.focus();
+  }, [cleared]);
+
+  async function clearWhite() {
+    const id = element.id;
+    setClearing(true);
+    try {
+      const src = await makeWhiteTransparent(element.src);
+      if (src) {
+        dispatch({ type: "update", id, patch: { src } });
+        setClearedId(id);
+      }
+    } finally {
+      setClearing(false);
+    }
+  }
 
   return (
     <div className="inspector">
@@ -132,6 +159,24 @@ export function ImageInspector({
           </button>
         </div>
       </FieldGroup>
+
+      {/* Inverted, the white prints black: clearing it would erase the artwork. */}
+      {!element.invert && (hasWhite || cleared) && (
+        <FieldGroup label={t("inspector.image.background")}>
+          {cleared && !hasWhite ? (
+            <p className="hint" role="status" tabIndex={-1} ref={clearedRef}>
+              {t("inspector.image.whiteCleared")}
+            </p>
+          ) : (
+            <>
+              <button type="button" disabled={clearing} onClick={() => void clearWhite()}>
+                {t("inspector.image.clearWhite")}
+              </button>
+              <p className="hint">{t("inspector.image.clearWhiteHint")}</p>
+            </>
+          )}
+        </FieldGroup>
+      )}
 
       <label className="field">
         <span>{t("inspector.rotation")}</span>
