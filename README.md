@@ -73,6 +73,17 @@ Security Policy (`connect-src 'self'`) blocks anything else. Labels live in
 your browser's storage on your device. Images, PDFs and spreadsheets you
 import are read in the browser and never uploaded.
 
+## AI agents
+
+An agent can write a label as JSON, checked against a
+[published schema](https://nobslabels.com/schema/label-document.v1.json),
+and give you a link that opens it in the editor:
+`https://nobslabels.com/app#label=...`. The label stays in the link (the part
+after `#` never reaches the server), opening it never replaces a label you
+have, and nothing prints until you press Print. See
+[docs/agents.md](docs/agents.md); the site's summary for language models is
+at [/llms.txt](https://nobslabels.com/llms.txt).
+
 ## Run your own copy
 
 It's a static site with no server-side state. The quickest way:

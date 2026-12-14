@@ -55,6 +55,15 @@ const HOST_ONLY = new Set([
   "hosting.json",
 ]);
 
+/**
+ * Text and schemas for people and agents to read (llms.txt, the font licences,
+ * schema/label-document.v1.json; see docs/agents.md). The app never fetches
+ * them, so they are not kept for offline use either.
+ */
+function forReadersOnly(file: string): boolean {
+  return file.endsWith(".txt") || file.startsWith("schema/");
+}
+
 function serviceWorkerPlugin(): Plugin {
   let outDir = "dist";
   return {
@@ -65,7 +74,7 @@ function serviceWorkerPlugin(): Plugin {
     },
     closeBundle() {
       const precache = listFiles(outDir)
-        .filter((file) => !HOST_ONLY.has(file) && !file.endsWith(".txt"))
+        .filter((file) => !HOST_ONLY.has(file) && !forReadersOnly(file))
         .map((file) => {
           if (file === "index.html") return "/";
           if (file.endsWith("/index.html")) return `/${file.slice(0, -"index.html".length)}`;
