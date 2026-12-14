@@ -114,11 +114,17 @@ const SHEET_FRAME = {
 };
 
 export async function printSheets(job: SheetJob): Promise<PrintResult> {
-  if (job.sheets.length === 0) return { ok: false, message: t("print.transport.nothingToPrint") };
+  if (job.sheets.length === 0) {
+    return { ok: false, code: "nothing_to_print", message: t("print.transport.nothingToPrint") };
+  }
   try {
     return await printInFrame(await sheetHtml(job), SHEET_FRAME);
   } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    return {
+      ok: false,
+      code: "dialog_failed",
+      message: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 

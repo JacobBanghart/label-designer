@@ -10,7 +10,10 @@
  */
 
 import { t } from "../i18n/index.ts";
+import type { PrintErrorCode } from "./printErrors.ts";
 import type { MonoRaster } from "./raster.ts";
+
+export type { PrintErrorCode } from "./printErrors.ts";
 
 export interface TransportCaps {
   dpi: number;
@@ -50,6 +53,11 @@ export interface PrintResult {
    * its printer driver always does, so the UI shows the Windows options).
    */
   reason?: "access-denied";
+  /**
+   * Why it failed, as a fixed code with no free text: for counting failures
+   * in the anonymous printer stats, never shown. Absent means "unknown".
+   */
+  code?: PrintErrorCode;
 }
 
 export interface PrintTransport {
@@ -99,7 +107,9 @@ export async function printAll(
   rasters: readonly MonoRaster[],
   options: PrintOptions,
 ): Promise<PrintResult> {
-  if (rasters.length === 0) return { ok: false, message: t("print.plan.nothing") };
+  if (rasters.length === 0) {
+    return { ok: false, code: "nothing_to_print", message: t("print.plan.nothing") };
+  }
   if (rasters.length === 1) return transport.print(rasters[0]!, options);
   if (transport.printBatch) return transport.printBatch(rasters, options);
 
@@ -108,6 +118,7 @@ export async function printAll(
     if (!result.ok) {
       return {
         ok: false,
+        code: result.code,
         message: t("print.transport.stoppedAt", {
           label: index + 1,
           message: result.message ?? t("print.flow.unknownError"),

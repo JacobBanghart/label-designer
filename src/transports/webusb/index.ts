@@ -241,7 +241,8 @@ const CHUNK_BYTES = 16 * 1024;
 
 export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promise<PrintResult> {
   const endpoint = findBulkOut(device);
-  if (!endpoint) return { ok: false, message: t("print.transport.noEndpoint") };
+  if (!endpoint)
+    return { ok: false, code: "no_endpoint", message: t("print.transport.noEndpoint") };
 
   try {
     if (!device.opened) await device.open();
@@ -254,6 +255,7 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
       if (result.status !== "ok") {
         return {
           ok: false,
+          code: "transfer_failed",
           message: t("print.transport.transfer", { status: result.status, bytes: offset }),
         };
       }
@@ -265,17 +267,23 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
     // On Windows this is always the OS's printer driver, and the remedy is
     // not the Linux one below.
     if (isAccessDenied(err) && isWindows()) {
-      return { ok: false, reason: "access-denied", message: windowsUsbBlocked() };
+      return {
+        ok: false,
+        reason: "access-denied",
+        code: "access_denied",
+        message: windowsUsbBlocked(),
+      };
     }
     // The overwhelmingly common failure, and the one with a real remedy.
     if (/access|claim|denied|SecurityError|NetworkError/i.test(message)) {
       return {
         ok: false,
         reason: "access-denied",
+        code: "access_denied",
         message: t("print.transport.claimFailed"),
       };
     }
-    return { ok: false, message };
+    return { ok: false, code: "device_error", message };
   } finally {
     try {
       await device.releaseInterface(findBulkOut(device)?.interfaceNumber ?? 0);
@@ -310,7 +318,7 @@ export const webUsbTransport: PrintTransport = {
   async print(raster: MonoRaster, options: PrintOptions): Promise<PrintResult> {
     const device = await getGrantedDevice();
     if (!device) {
-      return { ok: false, message: t("print.transport.noPrinter") };
+      return { ok: false, code: "no_printer", message: t("print.transport.noPrinter") };
     }
 
     const bytes = encodeForDevice(device, [raster], options.copies);
@@ -329,7 +337,7 @@ export const webUsbTransport: PrintTransport = {
   async printBatch(rasters, options): Promise<PrintResult> {
     const device = await getGrantedDevice();
     if (!device) {
-      return { ok: false, message: t("print.transport.noPrinter") };
+      return { ok: false, code: "no_printer", message: t("print.transport.noPrinter") };
     }
 
     const bytes = encodeForDevice(device, rasters, options.copies);

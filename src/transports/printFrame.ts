@@ -22,7 +22,7 @@ export interface FrameOptions {
 export function printInFrame(html: string, options: FrameOptions): Promise<PrintResult> {
   return new Promise((resolve) => {
     if (typeof document === "undefined" || typeof window === "undefined") {
-      resolve({ ok: false, message: t("print.transport.noBrowser") });
+      resolve({ ok: false, code: "dialog_failed", message: t("print.transport.noBrowser") });
       return;
     }
 
@@ -52,7 +52,7 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
     iframe.onload = () => {
       const contentWindow = iframe.contentWindow;
       if (!contentWindow) {
-        finish({ ok: false, message: t("print.transport.noFrameWindow") });
+        finish({ ok: false, code: "dialog_failed", message: t("print.transport.noFrameWindow") });
         return;
       }
       /*
@@ -71,6 +71,7 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
         } catch (err) {
           finish({
             ok: false,
+            code: "dialog_failed",
             message: err instanceof Error ? err.message : t("print.transport.dialogFailed"),
           });
         }
@@ -82,7 +83,11 @@ export function printInFrame(html: string, options: FrameOptions): Promise<Print
     document.body.appendChild(iframe);
 
     // If onload never fires, say so rather than appearing to succeed.
-    setTimeout(() => finish({ ok: false, message: t("print.transport.frameNotLoaded") }), 15_000);
+    setTimeout(
+      () =>
+        finish({ ok: false, code: "dialog_failed", message: t("print.transport.frameNotLoaded") }),
+      15_000,
+    );
   });
 }
 

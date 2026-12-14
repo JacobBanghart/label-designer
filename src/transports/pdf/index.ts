@@ -235,7 +235,11 @@ export const pdfTransport: PrintTransport = {
     try {
       return await printRasterViaHtml([raster], options);
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      return {
+        ok: false,
+        code: "dialog_failed",
+        message: err instanceof Error ? err.message : String(err),
+      };
     }
   },
 
@@ -250,7 +254,11 @@ export const pdfTransport: PrintTransport = {
     try {
       return await printRasterViaHtml(rasters, options);
     } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      return {
+        ok: false,
+        code: "dialog_failed",
+        message: err instanceof Error ? err.message : String(err),
+      };
     }
   },
 };

@@ -108,7 +108,9 @@ export function textQueuePageHtml(blocks: readonly string[]): string {
 }
 
 async function printText(rasters: readonly MonoRaster[], copies: number): Promise<PrintResult> {
-  if (rasters.length === 0) return { ok: false, message: t("print.plan.nothing") };
+  if (rasters.length === 0) {
+    return { ok: false, code: "nothing_to_print", message: t("print.plan.nothing") };
+  }
   const { zpl } = loadProfile(TEXT_QUEUE_PRINTER);
   const html = textQueuePageHtml(textQueueBlocks(rasters, zpl, copies));
   return printInFrame(html, { isReady: (doc) => doc.querySelector("pre") !== null });

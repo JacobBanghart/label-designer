@@ -19,6 +19,7 @@
 import type { MonoRaster } from "../../core/raster.ts";
 import {
   registerTransport,
+  type PrintErrorCode,
   type PrintOptions,
   type PrintResult,
   type PrintTransport,
@@ -242,14 +243,23 @@ export async function forgetPort(port: SerialPortLike): Promise<void> {
   }
 }
 
-/** What to tell the user when a port will not open. */
-export function openPortError(err: unknown): string {
+/** Whether a port would not open because another program has it. */
+function portInUse(err: unknown): boolean {
   const name = err instanceof DOMException || err instanceof Error ? err.name : "";
   const message = err instanceof Error ? err.message : String(err);
-  if (name === "NetworkError" || /failed to open/i.test(message)) {
-    return t("print.transport.serialInUse");
-  }
+  return name === "NetworkError" || /failed to open/i.test(message);
+}
+
+/** What to tell the user when a port will not open. */
+export function openPortError(err: unknown): string {
+  if (portInUse(err)) return t("print.transport.serialInUse");
+  const message = err instanceof Error ? err.message : String(err);
   return t("print.transport.serialOpenFailed", { message });
+}
+
+/** The same, as a code for the printer stats. */
+export function openPortErrorCode(err: unknown): PrintErrorCode {
+  return portInUse(err) ? "port_in_use" : "port_open_failed";
 }
 
 /** Written in pieces so a slow port's buffer is never handed a whole label at once. */
@@ -269,11 +279,15 @@ export async function sendToPort(
     if (port.writable) await port.close().catch(() => {});
     await port.open({ baudRate: options.baudRate, flowControl: options.flowControl });
   } catch (err) {
-    return { ok: false, message: openPortError(err) };
+    return { ok: false, code: openPortErrorCode(err), message: openPortError(err) };
   }
   if (!port.writable) {
     await port.close().catch(() => {});
-    return { ok: false, message: t("print.transport.serialNotWritable") };
+    return {
+      ok: false,
+      code: "port_not_writable",
+      message: t("print.transport.serialNotWritable"),
+    };
   }
   const writer = port.writable.getWriter();
   try {
@@ -287,7 +301,11 @@ export async function sendToPort(
   } catch (err) {
     await writer.abort().catch(() => {});
     const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, message: t("print.transport.serialStopped", { message }) };
+    return {
+      ok: false,
+      code: "write_failed",
+      message: t("print.transport.serialStopped", { message }),
+    };
   } finally {
     writer.releaseLock();
     await port.close().catch(() => {});
@@ -296,7 +314,7 @@ export async function sendToPort(
 
 async function printTo(rasters: readonly MonoRaster[], copies: number): Promise<PrintResult> {
   const port = await getGrantedPort();
-  if (!port) return { ok: false, message: t("print.transport.noSerial") };
+  if (!port) return { ok: false, code: "no_printer", message: t("print.transport.noSerial") };
   const bytes = encodeLabels(portIdentity(port), rasters, copies);
   return sendToPort(port, bytes, loadSerialOptions(port));
 }
