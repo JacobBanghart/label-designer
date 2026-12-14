@@ -25,6 +25,9 @@ A browser that already has saved labels skips the landing page and goes
 straight to `/app` (`public/skip-to-app.js`), unless it came from a link on
 the site or the address ends in `?home`.
 
+Your copy sends no printer stats: see [Printer stats](#printer-stats) to
+turn them on with your own PostHog project.
+
 `/hosting.json` is optional. A host that sponsors the public instance writes
 `{"sponsor":"ferrix"}` there, and the app then shows a "Powered by"
 line. Leave it out on your own copy; any 404 means "no sponsor". Donate links
@@ -45,6 +48,10 @@ npx wrangler deploy
 
 CI does the same on every push to `main`, with a `CLOUDFLARE_API_TOKEN` that
 may edit Workers scripts and Workers routes, plus `CLOUDFLARE_ACCOUNT_ID`.
+
+The Worker script in `src/worker/` runs only for `/ingest` (the
+printer stats); every other path is served straight from `dist/`. Without a
+`POSTHOG_KEY` secret it answers 204 and sends nothing.
 
 ## Docker
 
@@ -70,7 +77,7 @@ tmpfs), and needs no Linux capabilities. It has a `HEALTHCHECK`.
 ## docker-compose
 
 No volumes and no settings are needed, because the app has no server-side
-state at all:
+state at all (and sends no stats; see [Printer stats](#printer-stats)):
 
 ```yaml
 services:
@@ -102,6 +109,48 @@ letters, digits and dashes) the container serves `/hosting.json` as
 `{"sponsor":"<id>"}`, which the app reads to credit whoever sponsors that
 copy's hosting. Leave it unset on your own server: the file is then absent.
 `deploy/ferrix/compose.yaml` is the public copy's own stack, which sets it.
+
+## Printer stats
+
+The official site, nobslabels.com, counts anonymous printer stats
+([docs/telemetry.md](telemetry.md) lists every field). **Every other build
+sends nothing**: the published Docker image, a `vp build` of your own, and
+the staging site are built without `SITE_TELEMETRY`, so the sending code is
+left out of the bundle, the app shows no notice or switch, and the landing
+page says no analytics are collected.
+
+If you want the same stats for your own copy, they go to **your own**
+[PostHog](https://posthog.com) project, never to ours:
+
+1. Build with `SITE_TELEMETRY=1`. The landing page then describes the stats
+   ("this site counts..."), and the editor shows the first-visit notice and
+   the switch in its Printer tab.
+2. Give the server your PostHog project API key as `POSTHOG_KEY`, and, for
+   PostHog's EU cloud or your own PostHog, its address as `POSTHOG_HOST`
+   (default `https://us.i.posthog.com`).
+
+**Cloudflare Workers:**
+
+```sh
+SITE_TELEMETRY=1 vp build
+npx wrangler secret put POSTHOG_KEY      # your project's API key
+npx wrangler deploy                      # POSTHOG_HOST as a var or secret, if not US cloud
+```
+
+**Docker:**
+
+```sh
+docker build --build-arg SITE_TELEMETRY=1 -t label-designer .
+docker run -p 8080:8080 -e POSTHOG_KEY=<your key> label-designer
+# add -e POSTHOG_HOST=https://eu.i.posthog.com for the EU cloud
+```
+
+At start-up, `deploy/docker-entrypoint.d/45-ingest.sh` writes the `/ingest`
+route: a bare 204 without a key, or with one, nginx's JavaScript module
+checks each event against the allowlist (`deploy/ingest.js`) and forwards it
+with none of the visitor's headers. The browser only ever talks to your own
+server, so the CSP stays `connect-src 'self'`. Both the Worker and nginx turn
+PostHog's person profiles and GeoIP lookup off.
 
 ## Kubernetes
 

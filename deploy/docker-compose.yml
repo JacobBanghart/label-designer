@@ -2,7 +2,8 @@
 # http://localhost:8080.
 #
 # No volumes and no settings are needed: the app is fully client-side (canvas
-# editor, no backend, no database). Everything a label designer creates lives
+# editor, no backend, no database), and the image sends no printer stats
+# (docs/self-hosting.md#printer-stats). Everything a label designer creates lives
 # in the *browser's* storage on whatever machine opens the page -- there is no
 # server-side state for this container to persist.
 services:

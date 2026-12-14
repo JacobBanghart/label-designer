@@ -67,11 +67,23 @@ and say how it went. That is the most useful contribution there is.
 
 ## Privacy
 
-No accounts, no analytics, no trackers and no third-party scripts. The app
-only fetches its own files from the server it came from, and its Content
-Security Policy (`connect-src 'self'`) blocks anything else. Labels live in
+No accounts, no ads, no trackers and no third-party scripts. Labels live in
 your browser's storage on your device. Images, PDFs and spreadsheets you
-import are read in the browser and never uploaded.
+import are read in the browser and never uploaded. The app only talks to the
+server it came from, and its Content Security Policy (`connect-src 'self'`)
+blocks anything else.
+
+**Anonymous printer stats.** nobslabels.com counts which printers and
+settings work: when you connect a printer or print, it sends the printer's
+model ID (USB vendor and product), its language and connection, the label
+size or preset, a range for the number of copies, whether it worked and an
+error code, plus the browser family, OS family and app version. Never label
+content, file names, your IP address or a profile. Turn it off in the
+editor's Printer tab; browsers with Global Privacy Control send nothing.
+[docs/telemetry.md](docs/telemetry.md) lists every field.
+
+Copies you host yourself send nothing, unless their operator turns the stats
+on with their own PostHog project ([docs/self-hosting.md](docs/self-hosting.md#printer-stats)).
 
 ## AI agents
 
@@ -86,7 +98,8 @@ at [/llms.txt](https://nobslabels.com/llms.txt).
 
 ## Run your own copy
 
-It's a static site with no server-side state. The quickest way:
+It's a static site with no server-side state, and it sends no stats unless
+you turn them on. The quickest way:
 
 ```sh
 docker run -p 8080:8080 ghcr.io/jacobbanghart/label-designer:latest

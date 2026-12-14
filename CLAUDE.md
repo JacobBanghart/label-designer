@@ -20,7 +20,9 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 # No BS Labels
 
 Browser label editor for thermal printers (repo name: label-designer). Static
-client-side bundle: no backend, no accounts, no tracking. Human docs:
+client-side bundle: no backend, no accounts, no tracking. The only server
+code is `/ingest` (src/worker, deploy/ingest.js) for the anonymous printer
+stats, which only the official build sends (docs/telemetry.md). Human docs:
 README.md, CONTRIBUTING.md (setup, layout, translations, PR rules),
 docs/architecture.md. Read CONTRIBUTING.md before changing code.
 
@@ -42,6 +44,9 @@ docs/architecture.md. Read CONTRIBUTING.md before changing code.
 - **Every user-visible string goes through `src/i18n`**, with the key added to
   all locale JSON files (tests enforce parity). Landing page text lives in
   `index.html` (`data-i18n`) and `src/landing/locales/`.
+- **Printer stats go through the allowlist** (src/site/telemetryEvents.ts),
+  documented field by field in docs/telemetry.md (a test keeps them in step);
+  never label content. Off unless the build sets `SITE_TELEMETRY=1`.
 - **No third-party requests.** The CSP is `connect-src 'self'`; keep
   `public/_headers` and `deploy/nginx.conf` in step (`src/deployHeaders.test.ts`).
 - **Design:** ink and grey; the vermilion `--print` colour is only for the
