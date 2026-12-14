@@ -19,41 +19,46 @@
 # The pages point at the hashed assets, so they must always be revalidated or
 # browsers keep a stale page that references deleted bundles after a deploy.
 # The landing page is / (index.html), the editor /app (app.html).
+#
+# no-transform stops Cloudflare from rewriting the pages: it injects its Web
+# Analytics script into free zones by default (since October 2025), which
+# would break "no third-party scripts" (the CSP blocks it, but it still costs
+# a console error). The pages are a few KB, so skipping compression is fine.
 /
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /index.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /app
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /app.html
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /404
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 
 # The landing page's translations (src/landing/localize.ts): <locale>/index.html,
 # served at /<locale>/ (Cloudflare's default html_handling redirects /de and
 # /de/index.html there).
 /de/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /fr/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /es/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /it/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /nl/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /pt-br/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /ja/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 /zh-hans/
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 
 # Not fingerprinted (it must keep its name to load from the landing page's
 # <head>), so revalidated like the pages.
 /skip-to-app.js
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
 
 # Who hosts this copy (src/site/hosting.ts). Here it is public/hosting.json,
 # which names no sponsor. Never cached, in case that changes.
@@ -64,4 +69,4 @@
 # their next update check (browsers cap a worker's HTTP caching at 24 hours
 # anyway).
 /sw.js
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
