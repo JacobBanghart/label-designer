@@ -162,8 +162,8 @@ personal API key that can write error tracking data, then delete them:
 ```sh
 SITE_TELEMETRY=1 vp build
 export POSTHOG_CLI_API_KEY=<personal API key> POSTHOG_CLI_PROJECT_ID=<project id>
-npx @posthog/cli@0.20.2 sourcemap inject --directory dist
-npx @posthog/cli@0.20.2 sourcemap upload --directory dist
+bunx @posthog/cli@0.20.2 sourcemap inject --directory dist
+bunx @posthog/cli@0.20.2 sourcemap upload --directory dist
 scripts/remove-sourcemaps.sh dist        # deletes the maps, fails if any is left
 npx wrangler deploy
 ```

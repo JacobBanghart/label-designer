@@ -43,7 +43,7 @@ describe("source maps in CI", () => {
     const step = deploySteps().find(({ name }) => name === "Upload source maps to PostHog")!;
     expect(step.text).toContain("POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_SOURCEMAP_KEY }}");
     expect(step.text).toMatch(/if \[ -z "\$POSTHOG_CLI_API_KEY" \]; then[\s\S]*?exit 0\s*fi/);
-    const runs = [...step.text.matchAll(/npx --yes (@posthog\/cli@\S+) sourcemap (\w+)/g)];
+    const runs = [...step.text.matchAll(/bunx (@posthog\/cli@\S+) sourcemap (\w+)/g)];
     expect(runs.map((m) => m[2])).toEqual(["inject", "upload"]);
     for (const m of runs) expect(m[1]).toMatch(/^@posthog\/cli@\d+\.\d+\.\d+$/);
   });

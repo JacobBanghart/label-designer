@@ -200,7 +200,7 @@ and reports show minified stacks. To check it worked:
    names the `/assets/app-*.js` file, whose last line is
    `//# chunkId=<uuid>`, and `curl -sI` for that file plus `.map` is a 404.
 3. PostHog has that chunk's map:
-   `POSTHOG_CLI_API_KEY=... POSTHOG_CLI_PROJECT_ID=815915 npx @posthog/cli@0.20.2 symbol-sets download --ref <uuid>`
+   `POSTHOG_CLI_API_KEY=... POSTHOG_CLI_PROJECT_ID=815915 bunx @posthog/cli@0.20.2 symbol-sets download --ref <uuid>`
    downloads it.
 4. A crash report from the live site (in the editor's devtools console,
    `setTimeout(() => { throw new TypeError("test") })`) shows up in

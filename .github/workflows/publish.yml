@@ -92,7 +92,7 @@ jobs:
       # this build writes beside the bundle and never serves. posthog-cli
       # tags each bundle file with a chunk id ("inject": it changes the
       # files, so it runs before the deploy below) and uploads the maps to
-      # PostHog error tracking. Pinned, and run with npx here only: a deploy
+      # PostHog error tracking. Pinned, and run with bunx here only (npx refuses: devEngines names bun): a deploy
       # tool, not a dependency. Skipped while the POSTHOG_SOURCEMAP_KEY
       # secret (a personal API key with error tracking write access) is
       # unset; reports then show minified stacks.
@@ -107,8 +107,8 @@ jobs:
             exit 0
           fi
           release="--release-name nobslabels --release-version ${GITHUB_SHA::7}"
-          npx --yes @posthog/cli@0.20.2 sourcemap inject --directory dist $release
-          npx --yes @posthog/cli@0.20.2 sourcemap upload --directory dist $release
+          bunx @posthog/cli@0.20.2 sourcemap inject --directory dist $release
+          bunx @posthog/cli@0.20.2 sourcemap upload --directory dist $release
 
       # Source maps are never served: deleted here, whether or not they were
       # uploaded, and the deploy stops if one is left or the bundle points at
