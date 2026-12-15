@@ -195,8 +195,14 @@ export const SESSION_PATTERN = /^[0-9a-f]{16}$/;
  */
 export const EXCEPTION_EVENT = "$exception";
 
-/** A JavaScript identifier, as a function name: never free text. */
-const IDENTIFIER = /^[A-Za-z_$][\w$]{0,63}$/;
+/**
+ * PostHog's name for a frame whose function has no plain name (its SDK sends
+ * the same). PostHog rejects a frame with no `function` at all.
+ */
+export const UNKNOWN_FUNCTION = "?";
+
+/** A JavaScript identifier, as a function name, or UNKNOWN_FUNCTION: never free text. */
+const IDENTIFIER = /^(?:\?|[A-Za-z_$][\w$]{0,63})$/;
 
 /**
  * The fixed text sent in place of every error's message. Only the print
@@ -248,7 +254,7 @@ export const EXCEPTION = {
 export interface ExceptionFrame {
   platform: "web:javascript";
   filename: string;
-  function?: string;
+  function: string;
   lineno: number;
   colno: number;
   in_app: true;
@@ -288,7 +294,7 @@ function hasKeys(value: unknown, required: string[], optional: string[] = []): b
 
 function checkFrame(frame: unknown): boolean {
   if (
-    !hasKeys(frame, ["platform", "filename", "lineno", "colno", "in_app"], ["function", "chunk_id"])
+    !hasKeys(frame, ["platform", "filename", "function", "lineno", "colno", "in_app"], ["chunk_id"])
   ) {
     return false;
   }
@@ -299,7 +305,7 @@ function checkFrame(frame: unknown): boolean {
     fits({ kind: "id", pattern: EXCEPTION.filename }, f.filename) &&
     fits(EXCEPTION.lineno, f.lineno) &&
     fits(EXCEPTION.colno, f.colno) &&
-    (f.function === undefined || fits({ kind: "id", pattern: EXCEPTION.function }, f.function)) &&
+    fits({ kind: "id", pattern: EXCEPTION.function }, f.function) &&
     (f.chunk_id === undefined || fits(EXCEPTION.chunk_id, f.chunk_id))
   );
 }

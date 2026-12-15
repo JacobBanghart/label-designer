@@ -70,6 +70,7 @@ describe("exceptionReport", () => {
               {
                 platform: "web:javascript",
                 filename: "/assets/app-B2x_9kQe.js",
+                function: "?",
                 lineno: 3,
                 colno: 4,
                 in_app: true,
@@ -119,7 +120,7 @@ describe("exceptionReport", () => {
     )!;
     const frames = report.$exception_list[0].stacktrace.frames;
     expect(frames.map((f) => [f.function, f.lineno, f.colno])).toEqual([
-      [undefined, 7, 8],
+      ["?", 7, 8],
       ["outer", 5, 6],
       ["print", 2, 77],
       ["Layout", 1, 9120],

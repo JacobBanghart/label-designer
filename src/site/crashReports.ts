@@ -32,6 +32,7 @@ import {
   type ExceptionFrame,
   type ExceptionItem,
   type ExceptionProps,
+  UNKNOWN_FUNCTION,
 } from "./telemetryEvents.ts";
 
 /** The most reports one page load sends. */
@@ -161,7 +162,7 @@ export function ownFrames(error: unknown, env: PageEnv): ExceptionFrame[] {
     frames.push({
       platform: "web:javascript",
       filename,
-      ...(fn === "" ? {} : { function: fn }),
+      function: fn === "" ? UNKNOWN_FUNCTION : fn,
       lineno: line.line,
       colno: line.col,
       in_app: true,

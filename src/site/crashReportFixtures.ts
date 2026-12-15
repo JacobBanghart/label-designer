@@ -25,6 +25,7 @@ const ITEM = {
       {
         platform: "web:javascript",
         filename: "/assets/app-B2x_9kQe.js",
+        function: "?",
         lineno: 1,
         colno: 9120,
         in_app: true,
@@ -94,6 +95,8 @@ export const BAD_REPORTS: [string, unknown][] = [
   ["variables on a frame", withFrame({ vars: { value: BARCODE } })],
   ["the absolute path on a frame", withFrame({ abs_path: "https://nobslabels.com/app#label=x" })],
   ["a frame missing its line", withFrame({ lineno: undefined })],
+  ["a frame missing its function (PostHog rejects it)", withFrame({ function: undefined })],
+  ["a function name with text in it", withFrame({ function: "print label" })],
   ["no frames", withItem({ stacktrace: { type: "raw", frames: [] } })],
   [
     "too many frames",

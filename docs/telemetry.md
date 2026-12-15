@@ -154,15 +154,15 @@ The exception:
 
 Each of the stack's frames, at most 30, innermost last:
 
-| Field      | Values                                   | What it is                                                                        |
-| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `platform` | `web:javascript`                         | Always the same                                                                   |
-| `filename` | `/assets/<name>.js`                      | The site's own bundle file, as a path on this site: no address, query or `#` part |
-| `function` | a function name, up to 64 letters/digits | The function's name in the bundle, when it has one                                |
-| `lineno`   | 1 to 100000000                           | The line in the bundle file                                                       |
-| `colno`    | 0 to 100000000                           | The column in the bundle file                                                     |
-| `in_app`   | `true`                                   | Always `true`: other frames are left out                                          |
-| `chunk_id` | a UUID                                   | Which uploaded source map the file belongs to (see [Source maps](#source-maps))   |
+| Field      | Values                                           | What it is                                                                        |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `platform` | `web:javascript`                                 | Always the same                                                                   |
+| `filename` | `/assets/<name>.js`                              | The site's own bundle file, as a path on this site: no address, query or `#` part |
+| `function` | a function name, up to 64 letters/digits, or `?` | The function's name in the bundle, or `?` when it has none                        |
+| `lineno`   | 1 to 100000000                                   | The line in the bundle file                                                       |
+| `colno`    | 0 to 100000000                                   | The column in the bundle file                                                     |
+| `in_app`   | `true`                                           | Always `true`: other frames are left out                                          |
+| `chunk_id` | a UUID                                           | Which uploaded source map the file belongs to (see [Source maps](#source-maps))   |
 
 ### Sent with every event
 
