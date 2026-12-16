@@ -239,6 +239,19 @@ export async function probeDevice(device: USBDevice): Promise<unknown> {
 /** Chunked so a large label does not fail on a single oversized transfer. */
 const CHUNK_BYTES = 16 * 1024;
 
+/**
+ * Chrome's "The device was disconnected." (a NotFoundError) on a printer the
+ * page still lists: the handle behind this USBDevice is gone, and the page
+ * keeps getting the same dead object until the browser reports the printer
+ * unplugged or the page reloads. Seen after running the Linux quick test
+ * with the tab open, which swaps the printer's driver underneath it.
+ */
+export function isStaleDevice(err: unknown): boolean {
+  const name = err instanceof DOMException || err instanceof Error ? err.name : "";
+  const message = err instanceof Error ? err.message : String(err);
+  return name === "NotFoundError" || /disconnected/i.test(message);
+}
+
 export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promise<PrintResult> {
   const endpoint = findBulkOut(device);
   if (!endpoint)
@@ -264,6 +277,14 @@ export async function sendToDevice(device: USBDevice, bytes: Uint8Array): Promis
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    if (isStaleDevice(err)) {
+      return {
+        ok: false,
+        reason: "stale-device",
+        code: "device_error",
+        message: t("print.transport.usbStale"),
+      };
+    }
     // On Windows this is always the OS's printer driver, and the remedy is
     // not the Linux one below.
     if (isAccessDenied(err) && isWindows()) {

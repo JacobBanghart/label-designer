@@ -1076,6 +1076,16 @@ export function App() {
     route: printTarget,
     serialName: serial.name,
     onUsbBlocked: () => setWindowsHelpOpen(true),
+    onUsbStale: () =>
+      toast.show({
+        message: t("print.transport.reloadToReconnect"),
+        // Saved first, so the reload cannot cost the last edit.
+        action: {
+          label: t("print.transport.reload"),
+          run: () => flushAutosave() && location.reload(),
+        },
+        durationMs: 30_000,
+      }),
     printGuide,
     reminder: printReminder,
     dispatch,

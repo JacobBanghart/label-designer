@@ -168,6 +168,18 @@ describe("Windows", () => {
     vi.unstubAllGlobals();
   });
 
+  it("says to reload when the browser's handle to the printer died", async () => {
+    const { sendToDevice } = await import("./index.ts");
+    const stale = Object.assign(deniedDevice(), {
+      open: async () => {
+        throw new DOMException("The device was disconnected.", "NotFoundError");
+      },
+    });
+    const result = await sendToDevice(stale, new Uint8Array([1]));
+    expect(result).toMatchObject({ ok: false, reason: "stale-device", code: "device_error" });
+    expect(result.message).toMatch(/lost its connection/);
+  });
+
   it("keeps the Linux advice on Linux", async () => {
     const { sendToDevice } = await import("./index.ts");
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" });

@@ -51,8 +51,11 @@ export interface PrintResult {
    * Why it failed, where the UI has a remedy to offer beyond the message.
    * "access-denied": the operating system is holding the device (on Windows,
    * its printer driver always does, so the UI shows the Windows options).
+   * "stale-device": the browser's handle to the USB printer died (it was
+   * replugged, or its driver was swapped under an open page). The page
+   * cannot get a fresh handle itself, so the UI offers a reload.
    */
-  reason?: "access-denied";
+  reason?: "access-denied" | "stale-device";
   /**
    * Why it failed, as a fixed code with no free text: for counting failures
    * in the anonymous printer stats, never shown. Absent means "unknown".

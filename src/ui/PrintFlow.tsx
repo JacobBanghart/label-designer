@@ -85,6 +85,8 @@ interface Options {
    * options rather than leaving it at an error.
    */
   onUsbBlocked?: () => void;
+  /** The browser's handle to the USB printer died; only a reload gets a new one. */
+  onUsbStale?: () => void;
   printGuide: PrintChecklistInput;
   reminder: PrintReminder;
   dispatch: Dispatch<EditorAction>;
@@ -347,6 +349,7 @@ export function usePrintFlow(options: Options): {
           if (target === "usb" && result.reason === "access-denied" && isWindows()) {
             now.onUsbBlocked?.();
           }
+          if (target === "usb" && result.reason === "stale-device") now.onUsbStale?.();
         }
       } catch (err) {
         showStatus("error", printFailed(err instanceof Error ? err.message : String(err)));

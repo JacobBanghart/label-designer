@@ -296,6 +296,11 @@ export const print = {
   "print.transport.transfer": "Transfer {status} after {bytes} bytes.",
   "print.transport.claimFailed":
     "Could not claim the printer. The operating system is probably still holding it (on Linux, the usblp kernel module). See docs/direct-usb.md.",
+  "print.transport.usbStale":
+    "The browser lost its connection to the printer, usually because it was replugged or its driver changed.",
+  "print.transport.reloadToReconnect":
+    "Reload the page to reconnect the printer. Your label is kept.",
+  "print.transport.reload": "Reload",
   // "Connect printer" is a button's name.
   "print.transport.noPrinter": "No printer connected. Use Connect printer first.",
   // Stands in for a USB printer with no product name: "Could not forget the printer."
