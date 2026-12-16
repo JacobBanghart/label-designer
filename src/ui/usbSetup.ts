@@ -18,15 +18,19 @@ export function detectOs(userAgent: string): SetupOs {
 /**
  * The quick test: release every printer the kernel's usblp driver holds and
  * let this user write to each one's raw device, until it is replugged. No ids
- * to look up, so it pastes as is.
+ * to look up, so it pastes as is. It runs under sh, not the user's shell:
+ * zsh reads "$USER:rw" as $USER with the :r modifier and stops on a glob
+ * with no match.
  */
-export const LINUX_QUICK_TEST = `for intf in /sys/bus/usb/drivers/usblp/*:*; do
+export const LINUX_QUICK_TEST = `sh <<'EOF'
+for intf in /sys/bus/usb/drivers/usblp/*:*; do
   [ -e "$intf" ] || { echo "No printer is held by usblp."; break; }
   dev=$(basename "$intf"); dev=\${dev%%:*}
-  echo -n "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
+  printf %s "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
   node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat /sys/bus/usb/devices/$dev/busnum)" "$(cat /sys/bus/usb/devices/$dev/devnum)")
-  sudo setfacl -m "u:$USER:rw" "$node" && echo "Released $dev ($node)"
-done`;
+  sudo setfacl -m "u:\${USER}:rw" "$node" && echo "Released $dev ($node)"
+done
+EOF`;
 
 /** The printer the guide was written against, as a placeholder. */
 export const EXAMPLE_USB_ID = "09c5:0588";

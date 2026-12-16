@@ -37,4 +37,10 @@ describe("USB setup", () => {
     expect(LINUX_QUICK_TEST).toContain("/sys/bus/usb/drivers/usblp/unbind");
     expect(LINUX_QUICK_TEST).toContain("setfacl");
   });
+
+  it("pastes into any shell: sh runs it, and no $NAME: for zsh to read as a modifier", () => {
+    expect(LINUX_QUICK_TEST.split("\n")[0]).toBe("sh <<'EOF'");
+    expect(LINUX_QUICK_TEST.split("\n").at(-1)).toBe("EOF");
+    expect(LINUX_QUICK_TEST).not.toMatch(/\$[A-Za-z_]\w*:/);
+  });
 });

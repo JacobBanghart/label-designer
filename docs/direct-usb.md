@@ -105,14 +105,18 @@ Release the printer until it is next unplugged, with nothing installed. This
 works for any printer the `usblp` driver holds, so there are no ids to look up:
 
 ```sh
+sh <<'EOF'
 for intf in /sys/bus/usb/drivers/usblp/*:*; do
   [ -e "$intf" ] || { echo "No printer is held by usblp."; break; }
   dev=$(basename "$intf"); dev=${dev%%:*}
-  echo -n "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
+  printf %s "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
   node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat /sys/bus/usb/devices/$dev/busnum)" "$(cat /sys/bus/usb/devices/$dev/devnum)")
-  sudo setfacl -m "u:$USER:rw" "$node" && echo "Released $dev ($node)"
+  sudo setfacl -m "u:${USER}:rw" "$node" && echo "Released $dev ($node)"
 done
+EOF
 ```
+
+It runs under `sh`, so it pastes the same into bash or zsh.
 
 It does the two things described under the permanent setup below, once:
 detaches the driver and lets you write to the raw device. Both revert on
