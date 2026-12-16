@@ -16,20 +16,24 @@ export function detectOs(userAgent: string): SetupOs {
 }
 
 /**
- * The quick test: release every printer the kernel's usblp driver holds and
- * let this user write to each one's raw device, until it is replugged. No ids
- * to look up, so it pastes as is. It runs under sh, not the user's shell:
+ * The quick test: for every USB printer-class interface, detach the kernel's
+ * usblp driver if it holds it and let this user write to the raw device, until
+ * it is replugged. It does both every time, so a run that only got halfway
+ * (or a system with no usblp) still ends ready. No ids to look up, so it
+ * pastes as is. It runs under sh, not the user's shell:
  * zsh reads "$USER:rw" as $USER with the :r modifier and stops on a glob
  * with no match.
  */
 export const LINUX_QUICK_TEST = `sh <<'EOF'
-for intf in /sys/bus/usb/drivers/usblp/*:*; do
-  [ -e "$intf" ] || { echo "No printer is held by usblp."; break; }
-  dev=$(basename "$intf"); dev=\${dev%%:*}
-  printf %s "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
+found=
+for intf in /sys/bus/usb/devices/*:*; do
+  [ "$(cat "$intf/bInterfaceClass" 2>/dev/null)" = 07 ] || continue
+  found=1; name=$(basename "$intf"); dev=\${name%%:*}
+  [ "$(basename "$(readlink "$intf/driver")")" = usblp ] && printf %s "$name" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
   node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat /sys/bus/usb/devices/$dev/busnum)" "$(cat /sys/bus/usb/devices/$dev/devnum)")
-  sudo setfacl -m "u:\${USER}:rw" "$node" && echo "Released $dev ($node)"
+  sudo setfacl -m "u:\${USER}:rw" "$node" && echo "Ready: $dev ($node)"
 done
+[ -n "$found" ] || echo "No USB printer is plugged in."
 EOF`;
 
 /** The printer the guide was written against, as a placeholder. */

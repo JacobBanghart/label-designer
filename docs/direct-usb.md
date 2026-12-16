@@ -101,18 +101,20 @@ alternating between direct printing and the print dialog is fine.
 
 ### Just testing?
 
-Release the printer until it is next unplugged, with nothing installed. This
-works for any printer the `usblp` driver holds, so there are no ids to look up:
+Make the printer usable until it is next unplugged, with nothing installed.
+This works for any USB printer, so there are no ids to look up:
 
 ```sh
 sh <<'EOF'
-for intf in /sys/bus/usb/drivers/usblp/*:*; do
-  [ -e "$intf" ] || { echo "No printer is held by usblp."; break; }
-  dev=$(basename "$intf"); dev=${dev%%:*}
-  printf %s "$(basename "$intf")" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
+found=
+for intf in /sys/bus/usb/devices/*:*; do
+  [ "$(cat "$intf/bInterfaceClass" 2>/dev/null)" = 07 ] || continue
+  found=1; name=$(basename "$intf"); dev=${name%%:*}
+  [ "$(basename "$(readlink "$intf/driver")")" = usblp ] && printf %s "$name" | sudo tee /sys/bus/usb/drivers/usblp/unbind >/dev/null
   node=$(printf '/dev/bus/usb/%03d/%03d' "$(cat /sys/bus/usb/devices/$dev/busnum)" "$(cat /sys/bus/usb/devices/$dev/devnum)")
-  sudo setfacl -m "u:${USER}:rw" "$node" && echo "Released $dev ($node)"
+  sudo setfacl -m "u:${USER}:rw" "$node" && echo "Ready: $dev ($node)"
 done
+[ -n "$found" ] || echo "No USB printer is plugged in."
 EOF
 ```
 
