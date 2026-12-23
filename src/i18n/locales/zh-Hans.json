@@ -70,6 +70,7 @@
   "app.import.wrongType": "无法导入 {file}。支持导入{types}。",
   "app.import.notImage": "{file} 不是图片或 PDF。",
   "app.import.unreadable": "无法读取 {file}。",
+  "app.import.dropMissing": "文件没有传过来。请把它拖到标签上，或使用“导入”。",
   "app.import.backupFailed": "无法导入备份。",
   "app.import.dataLoaded": "{summary}可将文本或条码绑定到这些数据。",
   "app.import.dataReplaced": "{summary}{count, plural, other {已替换原有的 # 条记录。}}",

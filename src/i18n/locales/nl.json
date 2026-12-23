@@ -70,6 +70,7 @@
   "app.import.wrongType": "Kan {file} niet importeren. Importeren accepteert {types}.",
   "app.import.notImage": "{file} is geen afbeelding of PDF.",
   "app.import.unreadable": "Kan {file} niet lezen.",
+  "app.import.dropMissing": "Het bestand is niet aangekomen. Sleep het op het etiket of gebruik Importeren.",
   "app.import.backupFailed": "Kan de back-up niet importeren.",
   "app.import.dataLoaded": "{summary} Koppel er tekst of barcodes aan.",
   "app.import.dataReplaced": "{summary} {count, plural, one {Het vervangt het record dat er stond.} other {Het vervangt de # records die er stonden.}}",

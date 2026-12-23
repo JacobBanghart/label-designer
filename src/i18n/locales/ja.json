@@ -70,6 +70,7 @@
   "app.import.wrongType": "{file} をインポートできませんでした。インポートできるのは {types} です。",
   "app.import.notImage": "{file} は画像でも PDF でもありません。",
   "app.import.unreadable": "{file} を読み込めませんでした。",
+  "app.import.dropMissing": "ファイルを受け取れませんでした。ラベルにドロップするか、「インポート」を使ってください。",
   "app.import.backupFailed": "バックアップをインポートできませんでした。",
   "app.import.dataLoaded": "{summary} テキストやバーコードを列に紐付けてください。",
   "app.import.dataReplaced": "{summary} {count, plural, other {既存の # 件のレコードを置き換えました。}}",

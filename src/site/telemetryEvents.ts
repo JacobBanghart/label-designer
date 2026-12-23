@@ -105,6 +105,7 @@ export const UI_LANGUAGES = ["en", "de", "fr", "es", "it", "nl", "pt-BR", "ja", 
 export const ACTIONS = [
   // Landing page.
   "open_editor",
+  "open_file",
   "view_source",
   // Editor.
   "template_picked",

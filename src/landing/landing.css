@@ -144,6 +144,78 @@ body.why {
   margin: 0;
 }
 
+/* For people who only have a PDF to print. The whole page takes the drop. */
+.why-drop {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  max-width: 36em;
+  margin: 24px 0 0;
+  padding: 16px 20px;
+  border: 1.5px dashed var(--muted);
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.why-drop:hover {
+  background: var(--accent-faint);
+}
+
+.why-drop:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.why-drop strong,
+.why-drop u {
+  color: var(--text);
+}
+
+.why-drop u {
+  text-underline-offset: 3px;
+}
+
+.why-drop-touch {
+  display: none;
+}
+
+.why-drop-note {
+  font-size: 14px;
+}
+
+/* A phone has nothing to drag. */
+@media (hover: none) and (pointer: coarse) {
+  .why-drop-mouse {
+    display: none;
+  }
+
+  .why-drop-touch {
+    display: inline;
+  }
+}
+
+.why-dropping {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  border: 3px dashed var(--text);
+  background: rgb(255 255 255 / 0.92);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  /* The page under it takes the drop. */
+  pointer-events: none;
+}
+
+.why-dropping[hidden] {
+  display: none;
+}
+
 /* Where the work is kept, right under the button. */
 .why-saved {
   max-width: 36em;

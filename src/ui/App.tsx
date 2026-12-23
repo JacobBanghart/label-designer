@@ -52,6 +52,7 @@ import {
   type LabelSnapshot,
   uniqueName,
 } from "../storage/library.ts";
+import { HANDOFF_HASH } from "../storage/handoff.ts";
 import { keepSavedLabels } from "../storage/keep.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { loadTrash, pushToTrash, removeFromTrash, type TrashItem } from "../storage/trash.ts";
@@ -154,6 +155,7 @@ import { countAction, editAction } from "../site/usageStats.ts";
 import { FeedbackAsk, useFeedback } from "./Feedback.tsx";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
+import { labelForDroppedFile, useDroppedFiles } from "./droppedFiles.ts";
 import { importPdfFile } from "./pdfImport.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
@@ -1058,6 +1060,29 @@ export function App() {
     showStatus("error", t("app.link.failed", { error: reason })),
   );
 
+  /** Import one file, whatever kind it is: the toolbar's Import, and a drop on the landing page. */
+  const importAnyFile = async (file: File) => {
+    const kind = importKind(file);
+    if (kind === "label") await importLabelFile(file);
+    else if (kind === "artwork") await importImages([file]);
+    else if (kind === "data") await importCsvData(file);
+    else {
+      showStatus("error", t("app.import.wrongType", { file: file.name, types: importTypesText() }));
+    }
+  };
+
+  // The landing page has already said what this is, and the card would cover the label.
+  const [cameWithFile] = useState(() => location.hash === HANDOFF_HASH);
+  useDroppedFiles({
+    labelFor: (file) => labelForDroppedFile(file, doc, blankId !== null, printerDpi),
+    openLabel: (label) => {
+      if (!flushAutosave()) return;
+      createAndOpen({ ...label, name: nextUntitledName(loadLibrary()) }, undefined, true);
+    },
+    importFile: importAnyFile,
+    onMissing: () => showStatus("error", t("app.import.dropMissing")),
+  });
+
   /**
    * Undo a delete: put the label back and, if it was open, reopen it. Returns
    * whether it was put back.
@@ -1498,15 +1523,7 @@ export function App() {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (!file) return;
-              const kind = importKind(file);
-              if (kind === "label") await importLabelFile(file);
-              else if (kind === "artwork") await importImages([file]);
-              else if (kind === "data") await importCsvData(file);
-              else
-                showStatus(
-                  "error",
-                  t("app.import.wrongType", { file: file.name, types: importTypesText() }),
-                );
+              await importAnyFile(file);
             }}
           />
 
@@ -1884,7 +1901,7 @@ export function App() {
             <Toast toast={toast.toast} dismiss={toast.dismiss} />
             <UpdateNotice update={appUpdate} />
             {/* One request at a time: the introduction makes way for the question. */}
-            {feedback.asking ? <FeedbackAsk feedback={feedback} /> : <IntroCard />}
+            {feedback.asking ? <FeedbackAsk feedback={feedback} /> : !cameWithFile && <IntroCard />}
             {TELEMETRY_BUILD && (
               <PrinterStatsNotice
                 choice={stats}

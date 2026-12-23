@@ -70,6 +70,7 @@
   "app.import.wrongType": "Impossibile importare {file}. Importa accetta {types}.",
   "app.import.notImage": "{file} non è un'immagine né un PDF.",
   "app.import.unreadable": "Impossibile leggere {file}.",
+  "app.import.dropMissing": "Il file non è arrivato. Trascinalo sull’etichetta o usa Importa.",
   "app.import.backupFailed": "Impossibile importare il backup.",
   "app.import.dataLoaded": "{summary} Collegaci testi o codici a barre.",
   "app.import.dataReplaced": "{summary} {count, plural, one {Ha sostituito il record presente.} other {Ha sostituito i # record presenti.}}",

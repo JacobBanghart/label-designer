@@ -147,6 +147,26 @@
           <p class="why-actions">
             <a class="why-button why-button-large" href="/app" data-i18n="cta.open">Make a label</a>
           </p>
+          <!-- Opens the file in the editor (src/landing/dropFile.ts). -->
+          <label class="why-drop">
+            <input
+              class="visually-hidden"
+              id="why-file"
+              type="file"
+              accept="application/pdf,.pdf,image/*"
+              multiple
+              autocomplete="off"
+            />
+            <strong data-i18n="drop.title">Already bought a shipping label?</strong>
+            <span class="why-drop-mouse" data-i18n="drop.mouse"
+              >Drop the PDF anywhere on this page, or <u>choose the file</u>.</span
+            >
+            <span class="why-drop-touch" data-i18n="drop.touch"><u>Choose the PDF</u></span>
+            <span class="why-drop-note" data-i18n="drop.note"
+              >It opens in the editor, cropped and turned to fit a 4x6 label. It isn&rsquo;t
+              uploaded.</span
+            >
+          </label>
           <p class="why-saved" data-i18n="hero.saved">
             Your labels save by themselves, in this browser on your own computer. Close the tab and
             they&rsquo;ll be there when you come back.
@@ -413,6 +433,11 @@
         </p>
       </footer>
     </div>
+
+    <!-- Over the page while a file is dragged across it. -->
+    <p class="why-dropping" id="why-dropping" hidden>
+      <span data-i18n="drop.over">Let go to open it in the editor</span>
+    </p>
 
     <script type="module" src="/src/landing/landing.ts"></script>
   </body>

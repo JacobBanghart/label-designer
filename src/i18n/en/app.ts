@@ -97,6 +97,8 @@ export const app = {
   "app.import.wrongType": "Could not import {file}. Import takes {types}.",
   "app.import.notImage": "{file} is not an image or PDF.",
   "app.import.unreadable": "Could not read {file}.",
+  // A file dropped on the landing page didn't reach the editor, which opened for it.
+  "app.import.dropMissing": "The file didn’t come through. Drop it on the label, or use Import.",
   "app.import.backupFailed": "Could not import the backup.",
   // {summary}: what was loaded, e.g. "Loaded 12 rows from items.csv."
   "app.import.dataLoaded": "{summary} Bind text or barcodes to them.",

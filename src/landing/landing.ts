@@ -14,6 +14,7 @@ import { DONATE_URL, FERRIX_LOGO, FERRIX_URL, SOURCE_URL } from "../site/links.t
 import { LOCALES } from "../i18n/locales.ts";
 import { HAS_SURVEY, openFeedback } from "../site/feedback.ts";
 import { countAction, countPageView } from "../site/usageStats.ts";
+import { openDroppedFiles } from "./dropFile.ts";
 
 countPageView("landing", LOCALES.find((l) => l === document.documentElement.lang) ?? "en");
 
@@ -23,6 +24,8 @@ document.addEventListener("click", (event) => {
   if (anchor.pathname === "/app") countAction("open_editor");
   else if (anchor.href === SOURCE_URL) countAction("view_source");
 });
+
+openDroppedFiles();
 
 // A plain link to the project's issues, unless this build has the survey.
 const feedback = document.getElementById("why-feedback");
