@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}: {notes}.",
   "library.pdf.importedPage": "página {page} de {total} importada",
   "library.pdf.rotated": "girada 90° para caber na etiqueta",
+  "library.pdf.sized": "Esta etiqueta tem {size}, de acordo com o seu PDF. Se as suas etiquetas forem de outro tamanho, mude no menu de tamanho.",
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank": "{count, plural, one {Página em branco {pages} ignorada.} other {Páginas em branco {pages} ignoradas.}}",
   "library.pdf.importedPages": "{count, plural, one {# página de {file} importada como nova etiqueta; “{name}” foi aberta.} other {# páginas de {file} importadas como novas etiquetas; “{name}” foi aberta.}}",

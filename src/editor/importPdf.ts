@@ -30,14 +30,16 @@ import {
   rotateRectClockwise,
   scaleRect,
   wantsRotation,
+  type Rect,
 } from "./pdfFit.ts";
+import type { PdfPageSize } from "./pdfLabelSize.ts";
 
 /** Survey resolution for finding the content. Fine enough for a 1px margin. */
 const SURVEY_DPI = 150;
 /** PDF user space is 72 units per inch. */
 const PDF_UNITS_PER_INCH = 72;
-/** Breathing room around the content, in survey pixels (~1.5 mm). */
-const SURVEY_PAD = 8;
+/** Breathing room around the content, in PDF units (~1.4 mm). */
+const PRINT_PAD = (8 / SURVEY_DPI) * PDF_UNITS_PER_INCH;
 
 /** The parts of a canvas this module needs, satisfied by DOM and @napi-rs/canvas. */
 export interface PdfCanvas {
@@ -114,12 +116,16 @@ export interface PdfSession {
   /**
    * Render page `pageNumber` (from 1) cropped to its content and scaled to
    * fill a `labelWidthPx` x `labelHeightPx` label; null for a blank page.
+   * With `wholePage`, the page keeps its margins instead of being cropped.
    */
   renderForLabel(
     pageNumber: number,
     labelWidthPx: number,
     labelHeightPx: number,
+    wholePage?: boolean,
   ): Promise<ImportedPdf | null>;
+  /** How big a page and the print on it are, for choosing its label; null for a blank page. */
+  measure(pageNumber: number): Promise<PdfPageSize | null>;
   /** A preview of the whole page, no larger than `maxPx` either way, as a PNG data URI. */
   thumbnail(pageNumber: number, maxPx: number): Promise<string | null>;
   close(): Promise<void>;
@@ -137,12 +143,42 @@ export async function openPdf(data: Uint8Array, deps: PdfRenderDeps): Promise<Pd
     await task.destroy();
     return null;
   }
+  // Kept, because a page is measured to choose its label and then rendered onto it.
+  const surveys = new Map<number, Promise<Rect | null>>();
+  const survey = (pageNumber: number, page: PdfPageProxy) => {
+    const done = surveys.get(pageNumber) ?? surveyPage(page, deps);
+    surveys.set(pageNumber, done);
+    return done;
+  };
   return {
     pageCount: pdf.numPages,
-    renderForLabel: async (pageNumber, labelWidthPx, labelHeightPx) => {
+    measure: async (pageNumber) => {
       try {
         const page = await pdf.getPage(pageNumber);
-        const rendered = await renderPage(page, labelWidthPx, labelHeightPx, deps);
+        const print = await survey(pageNumber, page);
+        if (!print) return null;
+        const { width, height } = page.getViewport({ scale: 1 });
+        return {
+          page: { widthIn: width / PDF_UNITS_PER_INCH, heightIn: height / PDF_UNITS_PER_INCH },
+          print: {
+            widthIn: (print.x1 - print.x0) / PDF_UNITS_PER_INCH,
+            heightIn: (print.y1 - print.y0) / PDF_UNITS_PER_INCH,
+          },
+        };
+      } catch {
+        return null;
+      }
+    },
+    renderForLabel: async (pageNumber, labelWidthPx, labelHeightPx, wholePage = false) => {
+      try {
+        const page = await pdf.getPage(pageNumber);
+        const print = await survey(pageNumber, page);
+        if (!print) return null;
+        const natural = page.getViewport({ scale: 1 });
+        const bounds = wholePage
+          ? { x0: 0, y0: 0, x1: natural.width, y1: natural.height }
+          : padRect(print, PRINT_PAD, natural.width, natural.height);
+        const rendered = await renderPage(page, bounds, labelWidthPx, labelHeightPx, deps);
         return rendered && { ...rendered, pageCount: pdf.numPages, pageNumber };
       } catch {
         return null;
@@ -193,14 +229,8 @@ export async function renderPdfForLabel(
   }
 }
 
-/** The two-pass render of one page; see the top of this file. */
-async function renderPage(
-  page: PdfPageProxy,
-  labelWidthPx: number,
-  labelHeightPx: number,
-  deps: PdfRenderDeps,
-): Promise<Omit<ImportedPdf, "pageCount" | "pageNumber"> | null> {
-  // Pass 1: find the content, in PDF units.
+/** Pass 1 (see the top of this file): where the content is, in PDF units; null when blank. */
+async function surveyPage(page: PdfPageProxy, deps: PdfRenderDeps): Promise<Rect | null> {
   const surveyScale = SURVEY_DPI / PDF_UNITS_PER_INCH;
   const survey = page.getViewport({ scale: surveyScale });
   const surveyWidth = Math.ceil(survey.width);
@@ -218,9 +248,17 @@ async function renderPage(
     surveyHeight,
     SURVEY_DPI,
   );
-  if (!found) return null;
-  const bounds = scaleRect(padRect(found, SURVEY_PAD, surveyWidth, surveyHeight), 1 / surveyScale);
+  return found && scaleRect(found, 1 / surveyScale);
+}
 
+/** Pass 2: render `bounds` of the page, in PDF units, to fill the label. */
+async function renderPage(
+  page: PdfPageProxy,
+  bounds: Rect,
+  labelWidthPx: number,
+  labelHeightPx: number,
+  deps: PdfRenderDeps,
+): Promise<Omit<ImportedPdf, "pageCount" | "pageNumber"> | null> {
   // Orientation: turn only when it makes the content meaningfully bigger.
   const pageHeight = page.getViewport({ scale: 1 }).height;
   const contentW = bounds.x1 - bounds.x0;
@@ -230,7 +268,7 @@ async function renderPage(
   const orientedW = oriented.x1 - oriented.x0;
   const orientedH = oriented.y1 - oriented.y0;
 
-  // Pass 2: render at the exact scale that fills the label, cropped.
+  // Render at the exact scale that fills the label, cropped.
   const target = fitContain(orientedW, orientedH, labelWidthPx, labelHeightPx);
   const scale = target.width / orientedW;
   const viewport = page.getViewport({ scale, rotation: rotated ? 90 : 0 });

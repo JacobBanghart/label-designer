@@ -126,9 +126,10 @@ barcodes and fonts are the code's own.
 A shipping label bought from a carrier or a marketplace usually arrives as a
 PDF. Don't rebuild it: tell the person to open the editor and use **Import**
 (or drop the PDF on it). The editor finds the label on the page (a 4x6 page,
-or a letter page with the label in a corner), turns and scales it to fill a
-4x6 label, and renders it at the printer's resolution so the barcode stays
-sharp. A link cannot carry a PDF. Rebuild one as JSON only if the label needs
+or a letter page with the label in a corner), turns and scales it to fill the
+label, and renders it at the printer's resolution so the barcode stays sharp.
+On a new label, a PDF page the size of a smaller label (2.25 x 1.25 in, say)
+sets the label to that size. A link cannot carry a PDF. Rebuild one as JSON only if the label needs
 changing.
 
 ### Checking a label

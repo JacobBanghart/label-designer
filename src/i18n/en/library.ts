@@ -310,6 +310,9 @@ export const library = {
   "library.pdf.notes": "{file}: {notes}.",
   "library.pdf.importedPage": "imported page {page} of {total}",
   "library.pdf.rotated": "turned 90° to fit the label",
+  // Toast when the label took its size from the PDF: {size} is "2" x 1"".
+  "library.pdf.sized":
+    "This label is {size}, to match your PDF. If your labels are a different size, change it in the Size menu.",
   // Name of a label made from one page of a PDF: "Labels p2".
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank":

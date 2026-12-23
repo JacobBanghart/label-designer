@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file} : {notes}.",
   "library.pdf.importedPage": "page {page} sur {total} importée",
   "library.pdf.rotated": "tournée de 90° pour tenir sur l’étiquette",
+  "library.pdf.sized": "Cette étiquette fait {size}, d’après votre PDF. Si vos étiquettes ont une autre taille, changez-la dans le menu des tailles.",
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank": "{count, plural, one {Page vide {pages} ignorée.} other {Pages vides {pages} ignorées.}}",
   "library.pdf.importedPages": "{count, plural, one {# page de {file} importée comme nouvelle étiquette ; « {name} » est ouverte.} other {# pages de {file} importées comme nouvelles étiquettes ; « {name} » est ouverte.}}",

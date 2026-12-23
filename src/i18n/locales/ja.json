@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}：{notes}。",
   "library.pdf.importedPage": "{total} ページ中 {page} ページ目をインポート",
   "library.pdf.rotated": "ラベルに合わせて 90° 回転",
+  "library.pdf.sized": "PDF に合わせて、このラベルを {size} にしました。お使いのラベルのサイズが違う場合は、サイズメニューで変更してください。",
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank": "{count, plural, other {空白ページ {pages} をスキップしました。}}",
   "library.pdf.importedPages": "{count, plural, other {{file} の # ページを新しいラベルとしてインポートし、「{name}」を開きました。}}",

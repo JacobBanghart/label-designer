@@ -6,7 +6,11 @@ import { importPdfFile, type PdfImportContext } from "./pdfImport.ts";
 
 const file = new File([new Uint8Array([1])], "Labels.pdf", { type: "application/pdf" });
 
-function fakeSession(pageCount: number, blank: number[] = []): PdfSession & { closed: boolean } {
+function fakeSession(
+  pageCount: number,
+  blank: number[] = [],
+  page = { widthIn: 4, heightIn: 6 },
+): PdfSession & { closed: boolean } {
   const session = {
     pageCount,
     closed: false,
@@ -21,6 +25,8 @@ function fakeSession(pageCount: number, blank: number[] = []): PdfSession & { cl
             pageNumber,
             rotated: false,
           },
+    measure: async (pageNumber: number) =>
+      blank.includes(pageNumber) ? null : { page, print: { widthIn: 1, heightIn: 0.5 } },
     thumbnail: async () => null,
     close: async () => {
       session.closed = true;
@@ -98,5 +104,55 @@ describe("importPdfFile", () => {
       "error",
       "Could not read Labels.pdf. Is it a PDF?",
     );
+  });
+
+  describe("with ownSize", () => {
+    const small = { widthIn: 2, heightIn: 1 };
+
+    it("makes a label the PDF's size, named after it, and says so", async () => {
+      const ctx = {
+        ...context(fakeSession(1, [], small)),
+        ownSize: { blank: true, printerDpi: 300 },
+      };
+      await importPdfFile(file, ctx);
+      expect(ctx.addElement).not.toHaveBeenCalled();
+      const [label] = ctx.openAsLabels.mock.calls[0]![0];
+      expect(label).toMatchObject({ name: "Labels", sizeId: "2x1", dpi: 300 });
+      expect(label!.elements).toHaveLength(1);
+      expect(ctx.notify.mock.calls[0]![0].message).toContain('2" x 1"');
+    });
+
+    it("uses the open label when it is blank and the right size", async () => {
+      const ctx = { ...context(fakeSession(1)), ownSize: { blank: true, printerDpi: 203 } };
+      await importPdfFile(file, ctx);
+      expect(ctx.addElement).toHaveBeenCalledOnce();
+      expect(ctx.openAsLabels).not.toHaveBeenCalled();
+    });
+
+    it("never uses an open label with something on it", async () => {
+      const ctx = { ...context(fakeSession(1)), ownSize: { blank: false, printerDpi: 203 } };
+      await importPdfFile(file, ctx);
+      expect(ctx.addElement).not.toHaveBeenCalled();
+      expect(ctx.openAsLabels.mock.calls[0]![0]).toMatchObject([{ sizeId: "4x6" }]);
+      expect(ctx.notify).not.toHaveBeenCalled();
+    });
+
+    it("sizes every page of a batch", async () => {
+      const ctx = {
+        ...context(fakeSession(3, [2], small), {
+          pick: async () => ({ pages: [1, 2, 3], separate: true }),
+        }),
+        ownSize: { blank: true, printerDpi: 203 },
+      };
+      await importPdfFile(file, ctx);
+      expect(ctx.openAsLabels.mock.calls[0]![0].map((d) => d.sizeId)).toEqual(["2x1", "2x1"]);
+    });
+
+    it("reports a blank page without making a label", async () => {
+      const ctx = { ...context(fakeSession(1, [1])), ownSize: { blank: false, printerDpi: 203 } };
+      await importPdfFile(file, ctx);
+      expect(ctx.openAsLabels).not.toHaveBeenCalled();
+      expect(ctx.showStatus.mock.lastCall![0]).toBe("error");
+    });
   });
 });

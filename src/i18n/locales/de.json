@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}: {notes}.",
   "library.pdf.importedPage": "Seite {page} von {total} importiert",
   "library.pdf.rotated": "um 90° gedreht, damit es aufs Etikett passt",
+  "library.pdf.sized": "Dieses Etikett ist passend zu deinem PDF {size} groß. Wenn deine Etiketten eine andere Größe haben, ändere sie im Menü „Größe“.",
   "library.pdf.pageName": "{name} S. {page}",
   "library.pdf.skippedBlank": "{count, plural, one {Leere Seite {pages} übersprungen.} other {Leere Seiten {pages} übersprungen.}}",
   "library.pdf.importedPages": "{count, plural, one {# Seite von {file} als neues Etikett importiert und „{name}“ geöffnet.} other {# Seiten von {file} als neue Etiketten importiert und „{name}“ geöffnet.}}",

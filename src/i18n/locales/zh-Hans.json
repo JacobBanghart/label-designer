@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}：{notes}。",
   "library.pdf.importedPage": "已导入第 {page} 页（共 {total} 页）",
   "library.pdf.rotated": "已旋转 90° 以适应标签",
+  "library.pdf.sized": "已根据您的 PDF 将此标签设为 {size}。如果您的标签纸尺寸不同，请在尺寸菜单中更改。",
   "library.pdf.pageName": "{name} 第{page}页",
   "library.pdf.skippedBlank": "{count, plural, other {已略过空白页 {pages}。}}",
   "library.pdf.importedPages": "{count, plural, other {已将 {file} 的 # 页导入为新标签，并打开了“{name}”。}}",

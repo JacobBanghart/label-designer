@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}: {notes}.",
   "library.pdf.importedPage": "pagina {page} van {total} geïmporteerd",
   "library.pdf.rotated": "90° gedraaid om op het etiket te passen",
+  "library.pdf.sized": "Dit etiket is {size}, afgestemd op je pdf. Hebben jouw etiketten een ander formaat? Wijzig het dan in het formaatmenu.",
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank": "{count, plural, one {Lege pagina {pages} overgeslagen.} other {Lege pagina's {pages} overgeslagen.}}",
   "library.pdf.importedPages": "{count, plural, one {# pagina van {file} geïmporteerd als nieuw etiket, en “{name}” geopend.} other {# pagina's van {file} geïmporteerd als nieuwe etiketten, en “{name}” geopend.}}",

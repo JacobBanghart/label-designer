@@ -626,7 +626,12 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
 
   /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
   const importImages = useCallback(
-    async (files: FileList | File[], dropPoint?: { x: number; y: number }) => {
+    async (
+      files: FileList | File[],
+      dropPoint?: { x: number; y: number },
+      /** Came from the landing page: a PDF never goes on a label someone was working on. */
+      fromLanding = false,
+    ) => {
       // Artwork landing on an untouched label names it after its file, once.
       let named = false;
       const nameFrom = (fileName: string) => {
@@ -643,8 +648,13 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
         if (isPdfFile(file)) {
           countAction("import", "pdf");
           // A multi-page file asks which page first (pdfImport.ts).
+          // The PDF decides the label's size on the untouched 4x6 the editor
+          // starts with, but not on a size someone chose, or for one of several files.
+          const startLabel = blankId !== null && doc.sizeId === "4x6" && files.length === 1;
           await importPdfFile(file, {
             doc,
+            ownSize:
+              fromLanding || startLabel ? { blank: blankId !== null, printerDpi } : undefined,
             pick: pdfPicker.pick,
             addElement: (element) =>
               dispatch({ type: "addElement", element, name: nameFrom(file.name) }),
@@ -692,6 +702,7 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
       doc,
       dataset,
       blankId,
+      printerDpi,
       importCsvData,
       showStatus,
       clearStatus,
@@ -1092,10 +1103,10 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
   });
 
   /** Import one file, whatever kind it is: the toolbar's Import, and a drop on the landing page. */
-  const importAnyFile = async (file: File) => {
+  const importAnyFile = async (file: File, fromLanding = false) => {
     const kind = importKind(file);
     if (kind === "label") await importLabelFile(file);
-    else if (kind === "artwork") await importImages([file]);
+    else if (kind === "artwork") await importImages([file], undefined, fromLanding);
     else if (kind === "data") await importCsvData(file);
     else {
       showStatus("error", t("app.import.wrongType", { file: file.name, types: importTypesText() }));
@@ -1105,12 +1116,12 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
   // The landing page has already said what this is, and the card would cover the label.
   const [cameWithFile] = useState(() => location.hash === HANDOFF_HASH);
   useDroppedFiles({
-    labelFor: (file) => labelForDroppedFile(file, doc, blankId !== null, printerDpi),
+    labelFor: (file) => labelForDroppedFile(file, doc, blankId !== null),
     openLabel: (label) => {
       if (!flushAutosave()) return;
       createAndOpen({ ...label, name: nextUntitledName(loadLibrary()) }, undefined, true);
     },
-    importFile: importAnyFile,
+    importFile: (file) => importAnyFile(file, true),
     onMissing: () => showStatus("error", t("app.import.dropMissing")),
   });
 

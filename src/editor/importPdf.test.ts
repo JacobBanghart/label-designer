@@ -355,4 +355,25 @@ describe("openPdf", () => {
   it("is null for bytes that are not a PDF", async () => {
     expect(await openPdf(new TextEncoder().encode("nope"), deps())).toBeNull();
   });
+
+  it("measures a page, and renders all of it with its margins", async () => {
+    const pdf = await framePdf(2.25, 1.25, { x: 0.5, y: 0.25, w: 1, h: 0.75 });
+    const session = await openPdf(pdf, deps());
+    try {
+      const size = await session!.measure(1);
+      expect(size!.page).toEqual({ widthIn: 2.25, heightIn: 1.25 });
+      // The frame's line is 4 points thick, half of it outside the frame.
+      expect(Math.abs(size!.print.widthIn - 1)).toBeLessThan(0.1);
+      expect(Math.abs(size!.print.heightIn - 0.75)).toBeLessThan(0.1);
+      const [w, h] = [Math.round(2.25 * 203), Math.round(1.25 * 203)];
+      const whole = await session!.renderForLabel(1, w, h, true);
+      expect(whole).toMatchObject({ widthPx: w, rotated: false });
+      const { data } = await pixels(whole!.src, whole!.widthPx, whole!.heightPx);
+      const print = contentBounds(data as Uint8ClampedArray, whole!.widthPx, whole!.heightPx)!;
+      // Half an inch in from the left, as on the page: cropping would have put it at the edge.
+      expect(Math.abs(print.x0 - 0.5 * 203)).toBeLessThan(8);
+    } finally {
+      await session!.close();
+    }
+  });
 });

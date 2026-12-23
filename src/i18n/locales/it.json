@@ -1110,6 +1110,7 @@
   "library.pdf.notes": "{file}: {notes}.",
   "library.pdf.importedPage": "importata la pagina {page} di {total}",
   "library.pdf.rotated": "ruotata di 90° per adattarla all'etichetta",
+  "library.pdf.sized": "Questa etichetta è {size}, in base al tuo PDF. Se le tue etichette hanno un formato diverso, cambialo nel menu del formato.",
   "library.pdf.pageName": "{name} p{page}",
   "library.pdf.skippedBlank": "{count, plural, one {Saltata la pagina vuota {pages}.} other {Saltate le pagine vuote {pages}.}}",
   "library.pdf.importedPages": "{count, plural, one {Importata # pagina di {file} come nuova etichetta e aperta “{name}”.} other {Importate # pagine di {file} come nuove etichette e aperta “{name}”.}}",

@@ -8,40 +8,24 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import { documentGeometry, documentSheet } from "../core/label.ts";
 import { importKind } from "../editor/importKind.ts";
 import { isPdfFile } from "../editor/importPdf.ts";
-import { createBlankLike, createDocument } from "../editor/operations.ts";
+import { createBlankLike } from "../editor/operations.ts";
 import { HANDOFF_HASH, takeFiles } from "../storage/handoff.ts";
-import { isReceiptDoc } from "./printerStats.ts";
-
-/** A label narrower than this is no use for a shipping label. */
-const SHIPPING_MIN_SIDE_IN = 3;
-
-/** Whether a shipping label fits on `doc`'s stock: not a small label, a sheet of them, or a receipt. */
-function takesShippingLabel(doc: LabelDocument): boolean {
-  if (documentSheet(doc) || isReceiptDoc(doc)) return false;
-  const { widthIn, heightIn, shape } = documentGeometry(doc);
-  return shape === "rect" && Math.min(widthIn, heightIn) >= SHIPPING_MIN_SIDE_IN;
-}
 
 /**
  * The new label `file` should open on, or null when the open one, `doc`, will
- * do or the file makes its own (a saved label's JSON). A new label is on the
- * same stock as the open one, but a PDF is nearly always a shipping label, so
- * it gets 4x6 when that stock is too small for one.
+ * do or the file makes its own: a saved label's JSON, or a PDF, whose pages
+ * say what size they are (`ownSize` in pdfImport.ts). A new label is on the
+ * same stock as the open one.
  */
 export function labelForDroppedFile(
   file: { name: string; type: string },
   doc: LabelDocument,
   isBlank: boolean,
-  printerDpi: number,
 ): LabelDocument | null {
   const kind = importKind(file);
-  if (kind === null || kind === "label") return null;
-  if (isPdfFile(file) && !takesShippingLabel(doc)) {
-    return { ...createDocument(), dpi: printerDpi };
-  }
+  if (kind === null || kind === "label" || isPdfFile(file)) return null;
   return isBlank ? null : createBlankLike(doc);
 }
 
