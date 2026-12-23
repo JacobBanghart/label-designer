@@ -7,6 +7,20 @@
   height: 100vh;
   /* Mobile browsers count their collapsing URL bar in vh; dvh does not. */
   height: 100dvh;
+  /* The page itself never scrolls. Without these, a .visually-hidden label far
+     down the panel made the page taller than the screen, and on a phone the
+     whole editor slid up under the address bar. */
+  position: relative;
+  overflow: clip;
+  background: var(--bg);
+}
+
+/* Android draws the page's own colour behind its gesture bar, under the
+   editor's white sheet: white too, so the sheet reaches the screen's edge. */
+@media (max-width: 720px) {
+  body:has(.app) {
+    background: var(--panel);
+  }
 }
 
 /* ---- test copy (src/ui/TestCopyBar.tsx) ---- */
@@ -195,6 +209,8 @@ input.number-input {
   border-left: 1px solid var(--border);
   padding: 16px;
   overflow-y: auto;
+  /* So what is positioned in it scrolls, and is cut off, with it. */
+  position: relative;
 }
 
 .sidebar h2 {
@@ -3558,7 +3574,8 @@ dialog.modal[data-scroll~="down"]::after {
   .sidebar-tabs {
     top: 32px;
     margin-top: 0;
-    padding-top: 0;
+    /* Room for the active tab's outline, which the handle covered. */
+    padding-top: 2px;
   }
 }
 
