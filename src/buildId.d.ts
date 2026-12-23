@@ -12,3 +12,6 @@ declare const __LIVE_ORIGIN__: string;
  * vite.config.ts; src/site/telemetry.ts). Set on the official site only.
  */
 declare const __TELEMETRY__: boolean;
+
+/** The survey behind the Feedback button (SITE_SURVEY in vite.config.ts), or null. */
+declare const __SURVEY__: { key: string; id: string } | null;

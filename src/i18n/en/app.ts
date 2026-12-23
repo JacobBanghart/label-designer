@@ -257,7 +257,7 @@ export const app = {
   "app.intro.label": "About No BS Labels",
   // Keep "No BS Labels" in English, inside <strong>.
   "app.intro.text":
-    "<strong>No BS Labels</strong> designs and prints thermal labels in your browser. Free, no account, no tracking.",
+    "<strong>No BS Labels</strong> makes and prints thermal labels in your browser. Free, no account. Your labels save by themselves on this computer, so you can close the tab and come back.",
   "app.intro.close": "Close introduction",
   // Link to the page saying why this app exists.
   // Name of the app icon at the left of the toolbar, a link to the landing page.
@@ -281,31 +281,42 @@ export const app = {
   // <link> is Ferrix's logo (an image): keep the tag; only the words around it are shown.
   "app.about.sponsor": "Powered by <link>Ferrix</link>",
 
-  // Anonymous printer stats and crash reports (only on the official site), one
+  // Anonymous usage stats and crash reports (only on the official site), one
   // switch for both. The notice is shown once on a first visit; the switch is
   // in the Printer tab. A crash report says where in the app's own code an
   // error happened, never the error's message.
-  "app.stats.heading": "Printer stats and crash reports",
+  "app.stats.heading": "Usage stats and crash reports",
   // Checkbox in the Printer tab.
-  "app.stats.toggle": "Share anonymous printer stats and crash reports",
+  "app.stats.toggle": "Share anonymous usage stats and crash reports",
   // Under the checkbox. <link> opens the page listing every field sent.
   "app.stats.hint":
-    "Which printers, printer languages and label sizes are used, whether printing worked, and where the app hit an error. Never your labels, names, files or error messages. <link>What's sent</link>",
+    "Which buttons and printers get used, whether printing worked, and where the app hit an error. Only used to improve the app. Never your labels, names, files or error messages. <link>What's sent</link>",
   // Instead of app.stats.hint when the browser has Global Privacy Control on.
   "app.stats.gpc":
     "Off: your browser asks sites not to share your data (Global Privacy Control), so nothing is sent.",
-  "app.stats.noticeLabel": "About printer stats and crash reports",
+  "app.stats.noticeLabel": "About usage stats and crash reports",
   "app.stats.notice":
-    "This site counts anonymous printer stats and crash reports, to learn which printers and settings work and to fix bugs. Never your labels, names or files.",
+    "This site counts anonymous usage (which buttons and printers get used, whether printing works, crashes), only to improve the app. Never your labels, names or files.",
   // Link: the page listing every field sent.
   "app.stats.whatsSent": "What's sent",
   // Button in the notice: turns the stats off.
   "app.stats.turnOff": "Turn off",
-  "app.stats.close": "Close the note about printer stats and crash reports",
+  "app.stats.close": "Close the note about usage stats and crash reports",
   // Shown after Turn off.
-  "app.stats.turnedOff":
-    "Printer stats and crash reports are off. The switch is in the Printer tab.",
+  "app.stats.turnedOff": "Usage stats and crash reports are off. The switch is in the Printer tab.",
 
+  // Feedback. The button sits beside the zoom controls (keep it short) and in the help dialog.
+  "app.feedback.button": "Feedback",
+  "app.feedback.buttonTitle": "Say what's missing or broken",
+  // A card shown once, after the first print or export that worked.
+  "app.feedback.askLabel": "Feedback request",
+  "app.feedback.ask":
+    "Did that do what you needed? If something was missing or nearly stopped you, please say so.",
+  "app.feedback.give": "Give feedback",
+  "app.feedback.close": "Close the feedback request",
+  // The form comes from another server: it can be blocked, or the browser offline.
+  "app.feedback.failed": "The feedback form didn't load. You can use GitHub instead.",
+  "app.feedback.github": "Open GitHub",
   // The phone's More sheet
   "app.more.title": "Label options",
   "app.more.name": "Name",

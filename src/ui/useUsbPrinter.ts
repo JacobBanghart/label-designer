@@ -16,6 +16,7 @@ import {
   watchGrantedDevice,
 } from "../transports/webusb/index.ts";
 import { t } from "../i18n/index.ts";
+import { countAction } from "../site/usageStats.ts";
 import { isAccessDenied, isWindows, windowsUsbBlocked } from "../transports/webusb/windows.ts";
 import { directUsbNotice, isPhone } from "./directUsbNotice.ts";
 
@@ -63,9 +64,13 @@ export function useUsbPrinter(onConnected?: (device: USBDevice) => void): UsbPri
   const connect = useCallback(async () => {
     setError(null);
     setBlocked(false);
+    countAction("printer_picker_opened");
     try {
       const picked = await requestDevice();
-      if (!picked) return false;
+      if (!picked) {
+        countAction("printer_picker_cancelled");
+        return false;
+      }
       /*
        * On Windows the chooser lists printers the browser can never open, so
        * find out now rather than at the first print, and do not keep one

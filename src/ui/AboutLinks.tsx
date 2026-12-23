@@ -18,7 +18,7 @@ import {
 import { rich, useLocale, useT } from "../i18n/react.ts";
 import { useHostingSponsor } from "./useHostingSponsor.ts";
 
-export function AboutLinks() {
+export function AboutLinks({ onFeedback }: { onFeedback: () => void }) {
   const t = useT();
   const locale = useLocale();
   const sponsor = useHostingSponsor();
@@ -34,6 +34,9 @@ export function AboutLinks() {
       <a href={SOURCE_URL} target="_blank" rel="noopener">
         {t("app.about.source")}
       </a>
+      <button type="button" className="link-button" onClick={onFeedback}>
+        {t("app.feedback.button")}
+      </button>
       {DONATE_URL && (
         <a href={DONATE_URL} target="_blank" rel="noopener">
           {t("app.about.donate")}

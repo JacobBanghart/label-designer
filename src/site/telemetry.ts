@@ -1,6 +1,7 @@
 /**
- * Anonymous printer stats: which printers, languages and settings people
- * print with, and whether it worked. Never label content (see the allowlist,
+ * Anonymous usage and printer stats: which parts of the site get used, which
+ * printers, languages and settings people print with, and whether it worked.
+ * Never label content (see the allowlist,
  * telemetryEvents.ts, and docs/telemetry.md). Crash reports
  * (crashReports.ts) are sent the same way, under the same switch.
  *
@@ -13,9 +14,10 @@
  *
  * Events go to the same origin's /ingest, which the site's Worker
  * (src/worker/index.ts) checks again and forwards without the visitor's IP.
- * No cookies and nothing stored to recognise anyone: the only id is a random
- * one per page load, so a connect and the prints after it can be tied
- * together, and a reload starts a new one.
+ * No cookies and nothing kept to recognise anyone later: the only id is a
+ * random one in sessionStorage, which the browser drops with the tab. It ties
+ * a visit together (landing page, editor, connect, print), so it shows where
+ * people stop.
  *
  * Sending never gets in the way of printing: it is fire-and-forget, and any
  * error is swallowed.
@@ -31,6 +33,7 @@ import {
   type CommonProps,
   type EventName,
   type EventProps,
+  SESSION_PATTERN,
   type ExceptionProps,
   type IngestBody,
 } from "./telemetryEvents.ts";
@@ -42,8 +45,11 @@ export const INGEST_URL = "/ingest";
 
 /** "0" when the person turned the stats off; anything else means on. */
 export const TELEMETRY_KEY = "label-designer:telemetry";
-/** Set once the first-visit notice has been closed or acted on. */
-export const TELEMETRY_NOTICE_KEY = "label-designer:telemetry-notice-seen";
+/**
+ * Set once the notice has been closed or acted on. Renamed when the stats grow
+ * (last: usage stats, December 2026), so everyone is told once more.
+ */
+export const TELEMETRY_NOTICE_KEY = "label-designer:telemetry-notice-seen-2";
 
 type BrowserFamily = (typeof BROWSERS)[number];
 type OsFamily = (typeof OSES)[number];
@@ -99,14 +105,38 @@ export function storeTelemetryChoice(
   }
 }
 
+/** The visit's id, in sessionStorage: gone when the tab closes. */
+export const SESSION_KEY = "label-designer:visit";
+
 let session = "";
 
-/** This page load's random id: 16 hex digits, never stored. */
-export function sessionId(): string {
-  if (session === "") {
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    session = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+function tabStorage(): Pick<Storage, "getItem" | "setItem"> | null {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * This visit's random id: 16 hex digits, shared by the pages opened one after
+ * another in this tab. With storage blocked it lasts for the page load.
+ */
+export function sessionId(storage = tabStorage()): string {
+  if (session !== "") return session;
+  try {
+    const kept = storage?.getItem(SESSION_KEY) ?? "";
+    if (SESSION_PATTERN.test(kept)) return (session = kept);
+  } catch {
+    // Storage blocked: a new id below.
+  }
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  session = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    storage?.setItem(SESSION_KEY, session);
+  } catch {
+    // As above.
   }
   return session;
 }
@@ -127,6 +157,8 @@ export interface SendDeps {
   /** The person's choice, read when the event happens. */
   enabled: () => boolean;
   privacySignal: boolean;
+  /** A script is driving the browser (navigator.webdriver): a bot or a test, not a visitor. */
+  automated: boolean;
   userAgent: string;
   appVersion: string;
   session: () => string;
@@ -151,9 +183,10 @@ function browserDeps(): SendDeps {
     build: TELEMETRY_BUILD,
     enabled: () => readTelemetryChoice(),
     privacySignal: privacySignal(nav as { globalPrivacyControl?: unknown } | undefined),
+    automated: nav?.webdriver === true,
     userAgent: nav?.userAgent ?? "",
     appVersion: __BUILD_ID__,
-    session: sessionId,
+    session: () => sessionId(),
     send: beacon,
   };
 }
@@ -171,7 +204,7 @@ export function track<E extends EventName>(event: E, props: EventProps<E>): void
 
 /** The common properties, or null when nothing may be sent (build, switch, GPC). */
 function commonProps(deps: SendDeps): CommonProps | null {
-  if (!deps.build || deps.privacySignal || !deps.enabled()) return null;
+  if (!deps.build || deps.privacySignal || deps.automated || !deps.enabled()) return null;
   return {
     app_version: deps.appVersion,
     browser: browserFamily(deps.userAgent),

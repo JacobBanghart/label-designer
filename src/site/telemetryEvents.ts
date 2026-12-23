@@ -1,5 +1,5 @@
 /**
- * The anonymous printer stats and crash reports: every event the app may
+ * The anonymous usage stats, printer stats and crash reports: every event the app may
  * send, and for each the only properties it may carry, with the values each
  * may take.
  *
@@ -98,6 +98,42 @@ export const COPIES_BUCKETS = ["1", "2-5", "6-20", "21+"] as const;
 /** Distinct labels in one print (a spreadsheet run has many), in buckets. */
 export const RECORDS_BUCKETS = ["1", "2-10", "11-100", "101+"] as const;
 
+/** The languages the site comes in (src/i18n/locales.ts LOCALES; a test keeps them in step). */
+export const UI_LANGUAGES = ["en", "de", "fr", "es", "it", "nl", "pt-BR", "ja", "zh-Hans"] as const;
+
+/** The controls whose use is counted, by a fixed name: never the text on them. */
+export const ACTIONS = [
+  // Landing page.
+  "open_editor",
+  "view_source",
+  // Editor.
+  "template_picked",
+  "element_added",
+  "import",
+  "export",
+  "print_clicked",
+  "printer_picker_opened",
+  "printer_picker_cancelled",
+  "usb_help_opened",
+  // Either page.
+  "feedback_opened",
+] as const;
+
+/** What an action was about: the kind of element, or of file. Never its content or name. */
+export const ACTION_KINDS = [
+  "text",
+  "image",
+  "barcode",
+  "shape",
+  "label",
+  "pdf",
+  "png",
+  "zpl",
+  "json",
+  "data",
+  "other",
+] as const;
+
 export const BROWSERS = [
   "chrome",
   "edge",
@@ -121,6 +157,20 @@ export const COMMON = {
 } as const satisfies Record<string, FieldSpec>;
 
 export const EVENTS = {
+  /** The landing page or the editor was opened. */
+  page_view: {
+    page: oneOf("landing", "editor"),
+    /** Whether the visit came from a page of this site. The address itself is never sent. */
+    came_from: oneOf("this_site", "elsewhere"),
+    /** Whether this browser already holds a saved label: a yes or no, not an id. */
+    returning: { kind: "bool" },
+    ui_language: oneOf(...UI_LANGUAGES),
+  },
+  /** One of the ACTIONS was used. */
+  action: {
+    name: oneOf(...ACTIONS),
+    kind: oneOf(...ACTION_KINDS),
+  },
   /** A USB printer or serial port was picked in the browser's chooser. */
   printer_connected: {
     transport: oneOf("usb", "serial"),
@@ -179,7 +229,7 @@ export type EventProps<E extends EventName> = {
 
 export type CommonProps = { -readonly [K in keyof typeof COMMON]: ValueOf<(typeof COMMON)[K]> };
 
-/** A random id for one page load, tying its events together: 16 hex digits. */
+/** A random id for one visit in one tab, tying its events together: 16 hex digits. */
 export const SESSION_PATTERN = /^[0-9a-f]{16}$/;
 
 /**
@@ -402,17 +452,17 @@ function fits(spec: FieldSpec, value: unknown): boolean {
 export function checkProperties(
   event: EventName,
   properties: unknown,
-): Record<string, string | number> | null {
+): Record<string, string | number | boolean> | null {
   if (typeof properties !== "object" || properties === null || Array.isArray(properties)) {
     return null;
   }
   const allowed: Record<string, FieldSpec> = { ...COMMON, ...EVENTS[event] };
-  const checked: Record<string, string | number> = {};
+  const checked: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(properties)) {
     if (value === undefined) continue;
     const spec = Object.hasOwn(allowed, key) ? allowed[key] : undefined;
     if (!spec || !fits(spec, value)) return null;
-    checked[key] = value as string | number;
+    checked[key] = value as string | number | boolean;
   }
   return checked;
 }

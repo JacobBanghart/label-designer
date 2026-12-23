@@ -14,10 +14,10 @@ Thanks for helping. The most useful things, roughly in order:
 
 ## Ground rules
 
-- **No accounts, no tracking, no third-party scripts, no server-side state.**
+- **No accounts, no server-side state, and no third-party scripts beyond the feedback form.**
   The app is a static bundle; everything happens in the browser. Changes that
-  break that won't be merged. The one exception is the anonymous printer
-  stats on the official site ([docs/telemetry.md](docs/telemetry.md)): a
+  break that won't be merged. The one exception is the anonymous
+  usage and printer stats on the official site ([docs/telemetry.md](docs/telemetry.md)): a
   field goes on the allowlist (`src/site/telemetryEvents.ts`) and in that
   page, never anything from a label, and other copies send nothing.
 - **Few dependencies.** It ships as one self-hosted bundle, so a small,

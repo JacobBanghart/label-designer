@@ -1211,6 +1211,13 @@ input.number-input {
 
 /* ---- 1-bit view toggle ---- */
 
+.zoom-controls .feedback-button {
+  margin-right: 3px;
+  border-right: 1px solid var(--border);
+  border-radius: 5px 0 0 5px;
+  padding-right: 10px;
+}
+
 .zoom-controls .mono-toggle {
   margin-right: 3px;
   border-right: 1px solid var(--border);
@@ -1434,7 +1441,7 @@ input.number-input {
   }
 
   /*
-   * There is no room on the first row for both the name and "Saved locally";
+   * There is no room on the first row for both the name and "Saved on this device";
    * the name wins. A save that failed still shows here, and as a message.
    */
   .toolbar .phone-title + .save-indicator {
@@ -2965,6 +2972,7 @@ dialog.more-sheet::backdrop {
 
 /* The phone sets units in its More sheet. */
 @media (max-width: 720px) {
+  .zoom-controls .feedback-button,
   .zoom-controls .unit-picker {
     display: none;
   }
@@ -3162,7 +3170,7 @@ dialog.modal[data-scroll~="down"]::after {
   text-align: left;
 }
 
-/* "Saved locally" is a button: what it means, and Export JSON to keep a copy. */
+/* "Saved on this device" is a button: what it means, and Export JSON to keep a copy. */
 .save-indicator-button {
   border: none;
   background: none;
@@ -3182,6 +3190,16 @@ dialog.modal[data-scroll~="down"]::after {
 
 .save-indicator-button > span {
   grid-area: 1 / 1;
+  /* Two short lines: "Saved on this device" on one pushed the toolbar onto a second row. */
+  max-width: 9em;
+  align-self: center;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.2;
+}
+
+:lang(en) > body .save-indicator-button > span {
+  max-width: 7.5em;
 }
 
 .save-indicator-sizer {
@@ -3973,6 +3991,16 @@ dialog.modal[data-scroll~="down"]::after {
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 13px;
+}
+
+.about-links .link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .about-links .hosting-sponsor {

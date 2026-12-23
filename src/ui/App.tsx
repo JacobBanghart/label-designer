@@ -9,7 +9,7 @@ import {
 } from "../core/document.ts";
 import { documentGeometry, documentSheet, formatDimensions, stockUse } from "../core/label.ts";
 import { getTransport } from "../core/transport.ts";
-import { useEditor } from "../editor/store.ts";
+import { useEditor, type EditorAction } from "../editor/store.ts";
 import { createBlankLike, documentDpi, nextId } from "../editor/operations.ts";
 import { outOfBoundsIds, unprintableBandIds } from "../editor/bounds.ts";
 import { rasterizeDocument } from "../raster/index.ts";
@@ -52,6 +52,7 @@ import {
   type LabelSnapshot,
   uniqueName,
 } from "../storage/library.ts";
+import { keepSavedLabels } from "../storage/keep.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { loadTrash, pushToTrash, removeFromTrash, type TrashItem } from "../storage/trash.ts";
 import { Inspector } from "./Inspector.tsx";
@@ -147,6 +148,8 @@ import {
 } from "./printerStats.ts";
 import { PrinterStatsNotice, PrinterStatsSetting, useTelemetryChoice } from "./PrinterStats.tsx";
 import { TELEMETRY_BUILD } from "../site/telemetry.ts";
+import { countAction, editAction } from "../site/usageStats.ts";
+import { FeedbackAsk, useFeedback } from "./Feedback.tsx";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { importPdfFile } from "./pdfImport.ts";
@@ -205,6 +208,17 @@ const TEST_ROUTES = {
 } as const;
 type TestRoute = keyof typeof TEST_ROUTES;
 
+/** What each export action counts as in the usage stats. */
+const EXPORT_KIND: Partial<Record<string, "pdf" | "png" | "zpl" | "json">> = {
+  pdf: "pdf",
+  "pdf-run": "pdf",
+  png: "png",
+  "png-run": "png",
+  zpl: "zpl",
+  "zpl-run": "zpl",
+  json: "json",
+};
+
 export function App() {
   const t = useT();
   const locale = useLocale();
@@ -218,8 +232,25 @@ export function App() {
    * empty doc straight back. Seeding means no empty document ever exists.
    */
   const [initialDoc] = useState(() => loadActive() ?? undefined);
-  const { doc, selected, selectedElements, selectedIds, dispatch, canUndo, canRedo, history } =
-    useEditor(initialDoc);
+  const {
+    doc,
+    selected,
+    selectedElements,
+    selectedIds,
+    dispatch: edit,
+    canUndo,
+    canRedo,
+    history,
+  } = useEditor(initialDoc);
+  /** Every edit goes through here, so the usage stats can count what gets added. */
+  const dispatch = useCallback(
+    (action: EditorAction) => {
+      const counted = editAction(action);
+      if (counted) countAction(counted.name, counted.kind);
+      edit(action);
+    },
+    [edit],
+  );
   useAutoHeight(doc, dispatch);
   /**
    * The printer's resolution, per browser; the open label always follows it,
@@ -260,6 +291,10 @@ export function App() {
     reportConnected("serial", portIdentity(port), isReceiptDoc(doc)),
   );
   const [usbSetupOpen, setUsbSetupOpen] = useState(false);
+  const openUsbSetup = () => {
+    countAction("usb_help_opened");
+    setUsbSetupOpen(true);
+  };
   /** The Windows options, opened when Windows refuses a USB printer at print time. */
   const [windowsHelpOpen, setWindowsHelpOpen] = useState(false);
   const windows = useMemo(() => isWindows(), []);
@@ -330,6 +365,7 @@ export function App() {
     onEditStart: startEditing,
   });
   const toast = useToast();
+  const feedback = useFeedback(toast.show);
   const appUpdate = useAppUpdate(
     useCallback(() => toast.show({ message: t("app.offlineReady") }), [toast.show, t]),
   );
@@ -493,6 +529,7 @@ export function App() {
       saveToLibrary(next);
       setLibrary(loadLibrary());
       markSaved(next);
+      keepSavedLabels();
     },
     [markSaved],
   );
@@ -520,6 +557,7 @@ export function App() {
    */
   const importCsvData = useCallback(
     async (file: File) => {
+      countAction("import", "data");
       const result = await readDataFile(file, {
         pickSheet: sheetPicker.pick,
         locale: navigator.language,
@@ -565,6 +603,7 @@ export function App() {
           continue;
         }
         if (isPdfFile(file)) {
+          countAction("import", "pdf");
           // A multi-page file asks which page first (pdfImport.ts).
           await importPdfFile(file, {
             doc,
@@ -600,6 +639,7 @@ export function App() {
           showStatus("error", t("app.import.unreadable", { file: file.name }));
           continue;
         }
+        countAction("import", "image");
         const element = createImageElement(doc, imported);
         dispatch({
           type: "addElement",
@@ -947,6 +987,7 @@ export function App() {
 
   const importLabelFile = useCallback(
     async (file: File) => {
+      countAction("import", "label");
       const text = await file.text();
       // A whole-library backup picked here instead of under Labels → Backup.
       if (isBackupText(text)) {
@@ -1075,6 +1116,7 @@ export function App() {
     copies,
     route: printTarget,
     serialName: serial.name,
+    onPrinted: feedback.askOnce,
     onUsbBlocked: () => setWindowsHelpOpen(true),
     onUsbStale: () =>
       toast.show({
@@ -1156,7 +1198,7 @@ export function App() {
   };
 
   /** Export formats: the toolbar's Export menu, and the phone's More sheet. */
-  const exportActions: ExportAction[] = [
+  const exportFormats: ExportAction[] = [
     {
       id: "pdf",
       label: "PDF",
@@ -1167,6 +1209,7 @@ export function App() {
         try {
           await exportPdf(resolvedDoc);
           showStatus("success", t("app.export.done", { format: "PDF" }));
+          feedback.askOnce();
         } catch (err) {
           showStatus(
             "error",
@@ -1185,6 +1228,7 @@ export function App() {
         try {
           await exportPng(resolvedDoc);
           showStatus("success", t("app.export.done", { format: "PNG" }));
+          feedback.askOnce();
         } catch (err) {
           showStatus(
             "error",
@@ -1203,6 +1247,7 @@ export function App() {
         try {
           await exportZpl(resolvedDoc, zplSettings());
           showStatus("success", t("app.export.done", { format: "ZPL" }));
+          feedback.askOnce();
         } catch (err) {
           showStatus(
             "error",
@@ -1220,6 +1265,13 @@ export function App() {
     },
     ...mergeExport.actions,
   ];
+  const exportActions = exportFormats.map((action) => ({
+    ...action,
+    run: () => {
+      countAction("export", EXPORT_KIND[action.id]);
+      return action.run();
+    },
+  }));
 
   // Tools for an AI agent in this browser (WebMCP), when the browser has it.
   // They change the label the way the editor's controls do; none prints.
@@ -1459,7 +1511,7 @@ export function App() {
                     ? t("app.usb.windowsTitle")
                     : t("app.usb.connectTitle")
               }
-              onClick={() => setUsbSetupOpen(true)}
+              onClick={openUsbSetup}
             >
               <ToolIcon name="usb" />
               <span className="usb-button-text">
@@ -1670,6 +1722,14 @@ export function App() {
           <div className="zoom-controls">
             <button
               type="button"
+              className="feedback-button"
+              onClick={feedback.open}
+              title={t("app.feedback.buttonTitle")}
+            >
+              {t("app.feedback.button")}
+            </button>
+            <button
+              type="button"
               className={monoView ? "mono-toggle active" : "mono-toggle"}
               aria-pressed={monoView}
               onClick={() => setMonoView((on) => !on)}
@@ -1789,7 +1849,8 @@ export function App() {
             />
             <Toast toast={toast.toast} dismiss={toast.dismiss} />
             <UpdateNotice update={appUpdate} />
-            <IntroCard />
+            {/* One request at a time: the introduction makes way for the question. */}
+            {feedback.asking ? <FeedbackAsk feedback={feedback} /> : <IntroCard />}
             {TELEMETRY_BUILD && (
               <PrinterStatsNotice
                 choice={stats}
@@ -2011,7 +2072,7 @@ export function App() {
                   printableWidthMm={
                     ((geometry.widthPx - 2 * geometry.unprintableXPx) / geometry.dpi) * 25.4
                   }
-                  onShowSetup={() => setUsbSetupOpen(true)}
+                  onShowSetup={openUsbSetup}
                   notify={toast.show}
                   onTestPrint={() => testPrintVia("webusb")}
                 />
@@ -2121,11 +2182,20 @@ export function App() {
           })}
           onImport={() => fileRef.current?.click()}
           onHelp={() => setShortcutsOpen(true)}
+          onFeedback={feedback.open}
           focusName={moreOpen === "name"}
           onClose={() => setMoreOpen(false)}
         />
       )}
-      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && (
+        <ShortcutsDialog
+          onClose={() => setShortcutsOpen(false)}
+          onFeedback={() => {
+            setShortcutsOpen(false);
+            feedback.open();
+          }}
+        />
+      )}
       <ConfirmDialog pending={confirm.pending} answer={confirm.answer} />
       {printFlow.dialog}
       {pdfPicker.dialog}

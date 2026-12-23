@@ -26,10 +26,8 @@ function markup(text: string): string[] {
 
 describe("landing source", () => {
   it("marks the page's text for translation", () => {
-    expect(english.get("hero.title")).toBe(
-      "Free label maker for thermal printers. No account, no ads, no catch.",
-    );
-    expect(english.get("faq.7.q")).toBe("Do I need to install anything or make an account?");
+    expect(english.get("hero.title")).toBe("Free label maker for thermal printers");
+    expect(english.get("faq.2.q")).toBe("Where are my labels saved?");
     expect(english.get("meta.description")).toMatch(/^Free label maker/);
     expect(english.get("ld.browserRequirements")).toBe("Direct USB printing needs Chrome or Edge.");
   });
@@ -118,16 +116,14 @@ describe("landingVariant", () => {
   it("translates text, attributes and structured data", () => {
     const fake = Object.fromEntries([...english].map(([key, text]) => [key, `[${text}]`]));
     const html = landingVariant(source, "es", fake, origin);
-    expect(html).toContain(
-      "[Free label maker for thermal printers. No account, no ads, no catch.]",
-    );
+    expect(html).toContain("[Free label maker for thermal printers]");
     expect(html).toContain('"[4x6 shipping labels from PDF]"');
     expect(html).toContain('content="[Free label maker');
     expect(html).toContain('aria-label="[On this page]"');
-    expect(html).toContain('"name": "[Is No BS Labels really free?]"');
+    expect(html).toContain('"name": "[Is it really free?]"');
     expect(html).toContain('"browserRequirements": "[Direct USB printing needs Chrome or Edge.]"');
     // Each piece once: no English left beside its translation.
-    expect(html).not.toContain(">Open the editor<");
+    expect(html).not.toContain(">Make a label<");
     expect(() =>
       JSON.parse(/"@type": "FAQPage"[\s\S]*?(?=<\/script>)/.exec(html)![0].replace(/^/, "{")),
     ).not.toThrow();

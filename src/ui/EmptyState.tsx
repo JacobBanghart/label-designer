@@ -23,6 +23,7 @@ import { sampleRecord } from "../editor/mergeData.ts";
 import type { EditorAction } from "../editor/store.ts";
 import { applyTemplate, TEMPLATES, type LabelTemplate } from "../editor/templates.ts";
 import { rich, useT } from "../i18n/react.ts";
+import { countAction } from "../site/usageStats.ts";
 import { asLabelTemplate, type UserTemplate } from "../storage/userTemplates.ts";
 import { elementCount, sizeDescription } from "./libraryModel.ts";
 import { useDockedCardHeight } from "./useDockedCardHeight.ts";
@@ -59,6 +60,7 @@ export function EmptyState({
   if (closedFor === doc.id) return null;
 
   function use(template: LabelTemplate) {
+    countAction("template_picked");
     const applied = applyTemplate(doc, template);
     dispatch({ type: "replace", doc: applied });
     if (template.variables.length) {

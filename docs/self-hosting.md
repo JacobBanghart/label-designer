@@ -112,12 +112,12 @@ copy's hosting. Leave it unset on your own server: the file is then absent.
 
 ## Printer stats
 
-The official site, nobslabels.com, counts anonymous printer stats and sends
+The official site, nobslabels.com, counts anonymous usage and printer stats and sends
 anonymous crash reports ([docs/telemetry.md](telemetry.md) lists every
 field). **Every other build sends nothing**: the published Docker image, a `vp build` of your own, and
 the staging site are built without `SITE_TELEMETRY`, so the sending code is
 left out of the bundle, the app shows no notice or switch, and the landing
-page says no analytics are collected.
+page says nothing is counted.
 
 If you want the same stats and crash reports for your own copy, they go to
 **your own** [PostHog](https://posthog.com) project, never to ours:
@@ -151,6 +151,14 @@ checks each event against the allowlist (`deploy/ingest.js`) and forwards it
 with none of the visitor's headers. The browser only ever talks to your own
 server, so the CSP stays `connect-src 'self'`. Both the Worker and nginx turn
 PostHog's person profiles and GeoIP lookup off.
+
+**Feedback form (optional, Cloudflare only).** Feedback opens this project's
+GitHub issues. To use a PostHog survey of your own instead, create one with
+the presentation "API", turn surveys on in your PostHog project, and add
+`SITE_SURVEY=<project API key>/<survey id>` to the `SITE_TELEMETRY=1` build
+(US cloud only). The build then adds PostHog's two addresses to the content
+security policy in `dist/_headers`, and the landing page says so. nginx's
+policy is not changed, so the Docker image has no such option.
 
 **Readable crash reports (optional).** A `SITE_TELEMETRY=1` build also
 writes source maps beside the bundle (with no `sourceMappingURL` comment).

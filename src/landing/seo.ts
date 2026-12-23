@@ -82,6 +82,16 @@ export function withTelemetryCopy(html: string, on: boolean): string {
   );
 }
 
+/**
+ * The paragraph about PostHog's feedback form (`data-survey="on"`): kept only
+ * in a build whose Feedback button opens it (SITE_SURVEY).
+ */
+export function withSurveyCopy(html: string, on: boolean): string {
+  return html.replace(/\n[ \t]*<p\b[^>]*?\sdata-survey="on"[^>]*>[\s\S]*?<\/p>/g, (whole) =>
+    on ? whole.replace(/\sdata-survey="on"/, "") : "",
+  );
+}
+
 /** Points a variant's test-copy link at the same page, in the same language, on the real site. */
 export function liveLink(html: string, path: string): string {
   return html.replaceAll(LIVE_PAGE, path);

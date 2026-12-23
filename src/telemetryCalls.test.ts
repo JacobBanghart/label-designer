@@ -1,7 +1,7 @@
 /**
  * Every place that sends a printer stats event names one from the allowlist,
- * and only through the helpers in src/ui/printerStats.ts, whose output
- * printerStats.test.ts checks property by property.
+ * and only through src/ui/printerStats.ts and src/site/usageStats.ts, whose
+ * output their own tests check property by property.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -41,12 +41,12 @@ describe("printer stats call sites", () => {
     expect(new Set(calls.map(({ arg }) => arg.slice(1, -1)))).toEqual(new Set(EVENT_NAMES));
   });
 
-  it("go through printerStats.ts only", () => {
+  it("go through printerStats.ts and usageStats.ts only", () => {
     const importers = files
       .filter(({ text }) =>
-        /import\s*\{[^}]*\btrack\b[^}]*\}\s*from\s*"[./]*\/?site\/telemetry\.ts"/.test(text),
+        /import\s*\{[^}]*\btrack\b[^}]*\}\s*from\s*"[./]*\/?(?:site\/)?telemetry\.ts"/.test(text),
       )
       .map(({ path }) => path.replaceAll("\\", "/"));
-    expect(importers).toEqual(["src/ui/printerStats.ts"]);
+    expect(importers.sort()).toEqual(["src/site/usageStats.ts", "src/ui/printerStats.ts"]);
   });
 });

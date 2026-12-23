@@ -67,22 +67,25 @@ and say how it went. That is the most useful contribution there is.
 
 ## Privacy
 
-No accounts, no ads, no trackers and no third-party scripts. Labels live in
-your browser's storage on your device. Images, PDFs and spreadsheets you
-import are read in the browser and never uploaded. The app only talks to the
-server it came from, and its Content Security Policy (`connect-src 'self'`)
-blocks anything else.
+Labels live in your browser's storage on your device, with no account.
+Images, PDFs and spreadsheets you import are read in the browser and never
+uploaded. There are no ads.
 
-**Anonymous printer stats and crash reports.** nobslabels.com counts which
-printers and settings work: when you connect a printer or print, it sends the
+**The feedback form.** On nobslabels.com the Feedback button loads a survey
+from PostHog, who also store the stats below. That is the only third-party
+script, and it loads only when you press the button.
+
+**Anonymous usage stats and crash reports.** We keep these to a minimum and
+use them only to improve the app. nobslabels.com counts page views and which
+of its main buttons get used. When you connect a printer or print, it sends the
 printer's model ID (USB vendor and product), its language and connection, the
 label size or preset, a range for the number of copies, whether it worked and
 an error code. When the editor hits an error, it sends a crash report: the
 error's type, where in the site's own code it happened (file, function, line
 and column) and whether a print was running, never the error's message.
-Both carry the browser family, OS family and app version. Never label
+All of it carries the browser family, OS family and app version. Never label
 content, file names, links, your IP address or a profile. One switch in the
-editor's Printer tab turns both off; browsers with Global Privacy Control
+editor's Printer tab turns it all off; browsers with Global Privacy Control
 send nothing. [docs/telemetry.md](docs/telemetry.md) lists every field.
 
 Copies you host yourself send nothing, unless their operator turns the stats

@@ -22,7 +22,7 @@ describe("saveState", () => {
 describe("saveHelp", () => {
   it("says where the work is kept, and how to keep a copy elsewhere", () => {
     const help = saveHelp("saved");
-    expect(help.title).toBe("Saved in this browser only");
+    expect(help.title).toBe("Saved in this browser, on this device");
     expect(help.body).toContain("Export JSON to back up");
     expect(help.body).toContain("another device");
   });

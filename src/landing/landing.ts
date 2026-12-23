@@ -10,7 +10,31 @@ import "../ui/base.css";
 import "./landing.css";
 
 import { type HostingSponsor, loadHosting, readStoredHosting } from "../site/hosting.ts";
-import { DONATE_URL, FERRIX_LOGO, FERRIX_URL } from "../site/links.ts";
+import { DONATE_URL, FERRIX_LOGO, FERRIX_URL, SOURCE_URL } from "../site/links.ts";
+import { LOCALES } from "../i18n/locales.ts";
+import { HAS_SURVEY, openFeedback } from "../site/feedback.ts";
+import { countAction, countPageView } from "../site/usageStats.ts";
+
+countPageView("landing", LOCALES.find((l) => l === document.documentElement.lang) ?? "en");
+
+document.addEventListener("click", (event) => {
+  const anchor = event.target instanceof Element ? event.target.closest("a") : null;
+  if (!anchor) return;
+  if (anchor.pathname === "/app") countAction("open_editor");
+  else if (anchor.href === SOURCE_URL) countAction("view_source");
+});
+
+// A plain link to the project's issues, unless this build has the survey.
+const feedback = document.getElementById("why-feedback");
+if (HAS_SURVEY && feedback instanceof HTMLAnchorElement) {
+  feedback.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    void openFeedback().then((opened) => {
+      if (!opened) location.assign(feedback.href);
+    });
+  });
+}
 
 function link(href: string, text: string, rel?: string): HTMLAnchorElement {
   const a = document.createElement("a");

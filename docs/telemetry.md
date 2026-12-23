@@ -1,12 +1,17 @@
-# Anonymous printer stats and crash reports
+# Anonymous usage stats, printer stats and crash reports
 
 The official site, [nobslabels.com](https://nobslabels.com), counts a few
-anonymous facts about printing: which printers people connect, which printer
-language and label sizes they use, and whether the print worked. That shows
-which printers to support next and where printing fails. When the editor
-hits an error, it also sends a crash report: the kind of error and where in
-the site's own code it happened, so the bug can be fixed. Neither is ever
-about what is on your labels.
+anonymous facts about how it is used: which of its buttons get used, which
+printers people connect, which printer language and label sizes they use, and
+whether the print worked. That shows where people get stuck, which printers
+to support next and where printing fails. When the editor hits an error, it
+also sends a crash report: the kind of error and where in the site's own code
+it happened, so the bug can be fixed. We keep this to an absolute minimum,
+use it only to improve the app, and none of it is ever about what is on your
+labels.
+
+There is also a [feedback form](#the-feedback-form), which sends what you
+type into it, and only when you press Send.
 
 This page lists every event and every field that can be sent. The list is
 enforced in code: [src/site/telemetryEvents.ts](../src/site/telemetryEvents.ts)
@@ -18,8 +23,8 @@ this page and that file in step.
 
 - Anything on a label: text, barcode values, images, layer or label names.
 - File names, the contents of imported files or spreadsheets, URLs: not the
-  page's address, not the referrer, and not a `#label=` link, which holds a
-  whole label.
+  page's address, not the referrer (only whether the page before was on this
+  site), and not a `#label=` link, which holds a whole label.
 - Error messages, which can quote anything, a barcode value included: only a
   fixed [error code](#error-codes), or in a crash report the fixed text
   `message not sent`.
@@ -28,17 +33,19 @@ this page and that file in step.
   source lines or variables.
 - Your IP address, cookies, or the full user agent string. Only the browser
   family and OS family are sent, worked out in your browser.
-- Any id that recognises you later. Each page load picks a random id so that
-  a connect and the prints after it can be counted together; a reload starts
-  a new one, and it is never stored.
+- Any id that recognises you later. Each browser tab picks a random id, so
+  that one visit (landing page, editor, print) can be counted together. It is
+  kept in the tab's `sessionStorage` and is gone when the tab closes; the next
+  visit gets a new one.
 
 ## Turning it off
 
-- In the editor's **Printer** tab, untick **Share anonymous printer stats
-  and crash reports**. One switch turns off both. The first visit also shows
-  a note with a **Turn off** button.
+- In the editor's **Printer** tab, untick **Share anonymous usage stats
+  and crash reports**. One switch turns off everything here. The first visit
+  to the editor also shows a note with a **Turn off** button.
 - If your browser sends [Global Privacy Control](https://globalprivacycontrol.org/),
   nothing is sent and the switch shows as off.
+- A browser driven by a test tool (`navigator.webdriver`) sends nothing either.
 
 The choice is stored in your browser (`localStorage`), like your labels.
 
@@ -60,9 +67,8 @@ Their landing page then says "this site counts...", not nobslabels.com.
 ## How it is sent
 
 The browser POSTs each event, as JSON, to `/ingest` on the site it came from.
-It is sent after the print (or the error), without waiting, and a failure to
-send never affects printing. The content security policy still allows only
-the site's own origin.
+It is sent after the fact, without waiting, and a failure to send never
+affects the app.
 
 On nobslabels.com, `/ingest` is a small Cloudflare Worker
 ([src/worker/ingest.ts](../src/worker/ingest.ts)). It checks the event against
@@ -72,7 +78,52 @@ none of your request's headers, cookies or address. In the Docker image, nginx
 does the same with [deploy/ingest.js](../deploy/ingest.js), and only when its
 operator has set a key.
 
+## The feedback form
+
+The **Feedback** button opens a one-question survey by
+[PostHog](https://posthog.com), who also store the stats. The form is their
+code, so this is how it is kept small
+([src/site/feedback.ts](../src/site/feedback.ts)):
+
+- Their script is loaded from `us-assets.i.posthog.com` only when you press
+  Feedback. Until then the site contacts no one but its own server. PostHog's
+  servers then see your IP address, as any site you load a file from does;
+  the project is set to discard it.
+- Page views, click tracking, session recording, feature flags and cookies
+  are all turned off in it.
+- It sends one event, when you press Send: `survey sent`, with your answer,
+  the survey's and question's ids, and the visit's random id (so an answer can
+  be read beside the clicks counted in the same visit, if stats are on). The
+  page's address, your browser and your screen size are removed first.
+- It keeps two notes in your browser (`localStorage`), so it knows the survey
+  was seen: `seenSurvey_<id>` and `lastSeenSurveyDate`.
+
+The editor asks for feedback once, after your first print or export. The
+content security policy of this build allows PostHog's two addresses and
+nothing else. A build without `SITE_SURVEY` has no form: Feedback opens the
+project's GitHub issues, and the policy allows only the site's own server.
+
 ## Events
+
+### `page_view`
+
+The landing page or the editor was opened.
+
+| Field         | Values                                                       | What it is                                                     |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| `page`        | `landing`, `editor`                                          | Which page                                                     |
+| `came_from`   | `this_site`, `elsewhere`                                     | Whether the page before it was on this site; never its address |
+| `returning`   | `true`, `false`                                              | Whether this browser already has a saved label                 |
+| `ui_language` | `en`, `de`, `fr`, `es`, `it`, `nl`, `pt-BR`, `ja`, `zh-Hans` | The language the page is shown in                              |
+
+### `action`
+
+One of these controls was used.
+
+| Field  | Values                                                                                                                                                                                           | What it is                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `name` | `open_editor`, `view_source`, `template_picked`, `element_added`, `import`, `export`, `print_clicked`, `printer_picker_opened`, `printer_picker_cancelled`, `usb_help_opened`, `feedback_opened` | Which one                                                                     |
+| `kind` | `text`, `image`, `barcode`, `shape`, `label`, `pdf`, `png`, `zpl`, `json`, `data`, `other`                                                                                                       | What kind of thing was added, imported or exported; never its content or name |
 
 ### `printer_connected`
 

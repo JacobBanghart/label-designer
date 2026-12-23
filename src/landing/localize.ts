@@ -151,7 +151,7 @@ const LD_KEYS = {
 
 /**
  * The English messages of the source page, key -> text. A key used in
- * several places (the "Open the editor" buttons) must say the same in all.
+ * several places (the "Make a label" buttons) must say the same in all.
  */
 export function landingMessages(html: string): Map<string, string> {
   const out = new Map<string, string>();

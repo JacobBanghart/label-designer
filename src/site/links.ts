@@ -30,6 +30,9 @@ export function privacyPage(locale: Locale): string {
   return `${landingPath(locale)}#privacy`;
 }
 
+/** Where feedback goes on a copy without the survey (feedback.ts). */
+export const ISSUES_URL = `${SOURCE_URL}/issues`;
+
 /** The printer report form (a GitHub issue form, .github/ISSUE_TEMPLATE/printer-report.yml). */
 export const PRINTER_REPORT_URL = `${SOURCE_URL}/issues/new?template=printer-report.yml`;
 

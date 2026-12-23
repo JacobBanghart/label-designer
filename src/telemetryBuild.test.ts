@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { telemetryFlag } from "./site/buildFlags.ts";
+import { surveyConfig, telemetryFlag, withSurveyCsp } from "./site/buildFlags.ts";
 import { TELEMETRY_BUILD } from "./site/telemetry.ts";
 
 /** A config file without its comment lines: what it actually sets. */
@@ -23,6 +23,32 @@ function workflowSteps(): { name: string; text: string }[] {
     .split(/\n(?=\s*- (?:name|uses|run|id):)/)
     .map((text) => ({ name: /- name:\s*(.+)/.exec(text)?.[1]?.trim() ?? "", text }));
 }
+
+describe("SITE_SURVEY", () => {
+  const id = "01234567-89ab-cdef-0123-456789abcdef";
+
+  it("is a project key and a survey id, or off", () => {
+    expect(surveyConfig(undefined)).toBeNull();
+    expect(surveyConfig(" ")).toBeNull();
+    expect(surveyConfig(`phc_abc123/${id}`)).toEqual({ key: "phc_abc123", id });
+    // A personal key (phx_) is a secret and must never reach the page.
+    for (const bad of [id, `phx_abc123/${id}`, "phc_abc123", `phc_abc123/${id}/x`]) {
+      expect(() => surveyConfig(bad), bad).toThrow(/SITE_SURVEY/);
+    }
+  });
+
+  it("opens the content security policy to PostHog, and to nothing else", () => {
+    const headers = readFileSync("public/_headers", "utf8");
+    expect(headers).not.toContain("posthog");
+    const policy = /Content-Security-Policy: (.*)/.exec(withSurveyCsp(headers))![1]!;
+    expect(policy).toContain("script-src 'self' https://us-assets.i.posthog.com;");
+    expect(policy).toContain(
+      "connect-src 'self' https://us-assets.i.posthog.com https://us.i.posthog.com;",
+    );
+    expect(policy.match(/https:/g)).toHaveLength(3);
+    expect(() => withSurveyCsp("/*\n  X-Frame-Options: DENY\n")).toThrow();
+  });
+});
 
 describe("SITE_TELEMETRY", () => {
   it("is off unless set to 1", () => {
@@ -41,6 +67,10 @@ describe("SITE_TELEMETRY", () => {
     const real = steps[0]!;
     expect(real.text).toMatch(/SITE_TELEMETRY:\s*"1"/);
     expect(real.text).toContain("SITE_ORIGIN: https://nobslabels.com");
+    const survey = /SITE_SURVEY:\s*(\S+)/.exec(real.text)?.[1];
+    expect(surveyConfig(survey)).not.toBeNull();
+    // The survey, which loads PostHog's script, is on that one build too.
+    expect(workflowSteps().filter(({ text }) => text.includes("SITE_SURVEY"))).toHaveLength(1);
     const staging = workflowSteps().find(({ name }) => name === "Build staging")!;
     expect(staging.text).not.toContain("SITE_TELEMETRY");
   });

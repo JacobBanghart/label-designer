@@ -16,6 +16,7 @@ import {
   robotsTxt,
   sitemapXml,
   withNoindex,
+  withSurveyCopy,
   withTelemetryCopy,
   withTestCopyNote,
 } from "./seo.ts";
@@ -28,8 +29,8 @@ const catalogs = import.meta.glob<Record<string, string>>("./locales/*.json", {
 
 describe("SITE_TELEMETRY", () => {
   const english = landingMessages(source);
-  const ON = ["get.3.stats", "privacy.2.stats", "privacy.3.stats", "privacy.stats"];
-  const OFF = ["get.3", "privacy.2", "privacy.3"];
+  const ON = ["privacy.stats"];
+  const OFF = ["privacy.nostats"];
 
   /** A message as it appears in the built page. */
   const shown = (messages: Record<string, string>, key: string) =>
@@ -59,8 +60,18 @@ describe("SITE_TELEMETRY", () => {
   });
 
   it("claims no analytics only where none are sent", () => {
-    expect(htmlToText(withTelemetryCopy(source, false))).toMatch(/No analytics/);
-    expect(htmlToText(withTelemetryCopy(source, true))).not.toMatch(/analytics/i);
+    const none = /no usage\s+stats, analytics/;
+    expect(htmlToText(withTelemetryCopy(source, false))).toMatch(none);
+    expect(htmlToText(withTelemetryCopy(source, true))).not.toMatch(none);
+  });
+
+  it("mentions PostHog's form only where Feedback opens it", () => {
+    expect(withSurveyCopy(source, true)).toContain("comes from PostHog");
+    expect(withSurveyCopy(source, true)).not.toContain('data-survey="on"');
+    expect(withSurveyCopy(source, false)).not.toMatch(/<strong>[^<]*PostHog/);
+    for (const [path, catalog] of Object.entries(catalogs)) {
+      expect(catalog["privacy.survey"], path).toContain("PostHog");
+    }
   });
 });
 

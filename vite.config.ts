@@ -7,13 +7,14 @@ import { defineConfig, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 
 import { landingPath, LOCALES } from "./src/i18n/locales.ts";
-import { telemetryFlag } from "./src/site/buildFlags.ts";
+import { surveyConfig, telemetryFlag, withSurveyCsp } from "./src/site/buildFlags.ts";
 import { landingVariant, type LandingMessages } from "./src/landing/localize.ts";
 import {
   liveLink,
   robotsTxt,
   sitemapXml,
   withNoindex,
+  withSurveyCopy,
   withTelemetryCopy,
   withTestCopyNote,
 } from "./src/landing/seo.ts";
@@ -218,12 +219,12 @@ function seoPlugin(): Plugin {
   };
 }
 
-/** SITE_TELEMETRY: whether this build sends the anonymous printer stats (src/site/buildFlags.ts). */
+/** SITE_TELEMETRY: whether this build sends the anonymous stats (src/site/buildFlags.ts). */
 const TELEMETRY = telemetryFlag(process.env.SITE_TELEMETRY);
 
 /**
- * Keeps the landing page's printer-stats copy that fits this build
- * (withTelemetryCopy), in the dev server too. Runs before the SEO plugin, so
+ * Keeps the landing page's stats and feedback-form copy that fits this build
+ * (withTelemetryCopy, withSurveyCopy), in the dev server too. Runs before the SEO plugin, so
  * every translation is made from the page as this build shows it.
  */
 function telemetryCopyPlugin(): Plugin {
@@ -231,17 +232,39 @@ function telemetryCopyPlugin(): Plugin {
     name: "label-designer:telemetry-copy",
     transformIndexHtml: {
       order: "pre",
-      handler: (html) => withTelemetryCopy(html, TELEMETRY),
+      handler: (html) => withSurveyCopy(withTelemetryCopy(html, TELEMETRY), SURVEY !== null),
+    },
+  };
+}
+
+/** SITE_SURVEY: the PostHog survey behind the Feedback button (src/site/buildFlags.ts). */
+const SURVEY = surveyConfig(process.env.SITE_SURVEY);
+if (SURVEY && !TELEMETRY) throw new Error("SITE_SURVEY needs SITE_TELEMETRY=1: the page says so");
+
+/** Lets a build with a survey load PostHog's script; every other build keeps 'self' only. */
+function surveyCspPlugin(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "label-designer:survey-csp",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      if (!SURVEY) return;
+      const file = join(outDir, "_headers");
+      writeFileSync(file, withSurveyCsp(readFileSync(file, "utf8")));
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), serviceWorkerPlugin(), telemetryCopyPlugin(), seoPlugin()],
+  plugins: [react(), serviceWorkerPlugin(), surveyCspPlugin(), telemetryCopyPlugin(), seoPlugin()],
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __LIVE_ORIGIN__: JSON.stringify(siteLiveOrigin()),
     __TELEMETRY__: JSON.stringify(TELEMETRY),
+    __SURVEY__: JSON.stringify(SURVEY),
   },
   build: {
     // Crash reports (docs/telemetry.md) are read against the source: a build

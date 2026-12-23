@@ -38,6 +38,7 @@ interface Props {
   /** Opens the file picker; called from the tap, so the browser allows it. */
   onImport: () => void;
   onHelp: () => void;
+  onFeedback: () => void;
   /** Opened from the title: start in the name field. */
   focusName: boolean;
   onClose: () => void;
@@ -54,6 +55,7 @@ export function MoreSheet({
   labelActions,
   onImport,
   onHelp,
+  onFeedback,
   focusName,
   onClose,
 }: Props) {
@@ -173,6 +175,10 @@ export function MoreSheet({
         <button type="button" onClick={then(onHelp)}>
           <span className="more-sheet-action">{t("app.more.help")}</span>
           <span className="more-sheet-hint">{t("app.more.helpHint")}</span>
+        </button>
+        <button type="button" onClick={then(onFeedback)}>
+          <span className="more-sheet-action">{t("app.feedback.button")}</span>
+          <span className="more-sheet-hint">{t("app.feedback.buttonTitle")}</span>
         </button>
       </div>
     </Modal>

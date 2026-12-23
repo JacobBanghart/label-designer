@@ -4,8 +4,9 @@
 #
 # Rules are matched on the request path and merged, so the security headers
 # are declared once for everything. Everything is bundled, and the only call
-# the app makes is the printer stats to this same origin's /ingest, so 'self'
-# covers all of it.
+# the app makes is the stats to this same origin's /ingest, so 'self' covers
+# all of it. A build with SITE_SURVEY adds PostHog's addresses here, for the
+# feedback form (vite.config.ts, surveyCspPlugin).
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -23,7 +24,7 @@
 #
 # no-transform stops Cloudflare from rewriting the pages: it injects its Web
 # Analytics script into free zones by default (since October 2025), which
-# would break "no third-party scripts" (the CSP blocks it, but it still costs
+# we don't use (the CSP blocks it, but it still costs
 # a console error). The pages are a few KB, so skipping compression is fine.
 /
   Cache-Control: no-cache, no-transform

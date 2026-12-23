@@ -78,7 +78,7 @@ jobs:
       # The real site goes first, so a failure there stops the run before
       # staging moves ahead of it.
       #
-      # SITE_TELEMETRY turns on the anonymous printer stats (docs/telemetry.md)
+      # SITE_TELEMETRY turns on the anonymous stats (docs/telemetry.md)
       # for this build only: staging and the container image are built
       # without it and send nothing. The Worker forwards them with the
       # production Worker's POSTHOG_KEY secret, set outside this workflow.
@@ -87,6 +87,9 @@ jobs:
         env:
           SITE_ORIGIN: https://nobslabels.com
           SITE_TELEMETRY: "1"
+          # The survey behind the Feedback button: PostHog project key and
+          # survey id. Both are in the page anyone gets; neither is a secret.
+          SITE_SURVEY: phc_BpBSUuQuqgjAxTuyX2rZSafwyGC4c5FmxEJerzj45wNo/01a2a415-0e61-0000-7e82-d4d594dacf0a
 
       # Crash reports (docs/telemetry.md) are read against source maps, which
       # this build writes beside the bundle and never serves. posthog-cli

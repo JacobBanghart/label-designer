@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { LABEL_SIZES } from "../core/label.ts";
 import { PRINT_ERROR_CODES } from "../core/printErrors.ts";
+import { LOCALES } from "../i18n/locales.ts";
 import { BAD_REPORTS, REPORT_BODY } from "./crashReportFixtures.ts";
 import {
   checkException,
@@ -11,19 +12,20 @@ import {
   EVENT_NAMES,
   EVENTS,
   STOCK_IDS,
+  UI_LANGUAGES,
   type FieldSpec,
 } from "./telemetryEvents.ts";
 
 /** A value each kind of field accepts. */
-function sample(spec: FieldSpec): string | number {
+function sample(spec: FieldSpec): string | number | boolean {
   if (spec.kind === "enum") return spec.values[0]!;
   if (spec.kind === "int") return spec.min;
-  if (spec.kind === "bool") return 1;
+  if (spec.kind === "bool") return true;
   return "abc1234-m4x2k3la";
 }
 
 /** Every field of an event, each with a value it accepts. */
-function fullEvent(event: (typeof EVENT_NAMES)[number]): Record<string, string | number> {
+function fullEvent(event: (typeof EVENT_NAMES)[number]): Record<string, string | number | boolean> {
   const fields: Record<string, FieldSpec> = { ...COMMON, ...EVENTS[event] };
   return Object.fromEntries(Object.entries(fields).map(([key, spec]) => [key, sample(spec)]));
 }
@@ -46,8 +48,18 @@ const PRIVATE = [
 ];
 
 describe("the allowlist", () => {
-  it("has the three printer events", () => {
-    expect(EVENT_NAMES).toEqual(["printer_connected", "test_print", "print_result"]);
+  it("has the two usage events and the three printer events", () => {
+    expect(EVENT_NAMES).toEqual([
+      "page_view",
+      "action",
+      "printer_connected",
+      "test_print",
+      "print_result",
+    ]);
+  });
+
+  it("knows every language the app has", () => {
+    expect([...UI_LANGUAGES].sort()).toEqual([...LOCALES].sort());
   });
 
   it("accepts every listed field with an allowed value", () => {

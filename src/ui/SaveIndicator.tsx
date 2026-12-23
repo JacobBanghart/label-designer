@@ -1,5 +1,5 @@
 /**
- * "Saved locally" beside the label name, and Ctrl/Cmd+S.
+ * "Saved on this device" beside the label name, and Ctrl/Cmd+S.
  *
  * Saving is automatic (see useAutosave), which left it invisible: nothing on
  * screen said work was being kept, so people went looking for a Save button
@@ -20,7 +20,12 @@ import {
 import type { LabelDocument } from "../core/document.ts";
 import { t, type MessageId } from "../i18n/index.ts";
 import { rich, useT } from "../i18n/react.ts";
+import { browserFamily } from "../site/telemetry.ts";
 import { placeMenu } from "./menuPlacement.ts";
+
+/** Safari deletes a site's storage after 7 days of use without a visit to it. */
+const IS_SAFARI =
+  typeof navigator !== "undefined" && browserFamily(navigator.userAgent) === "safari";
 
 export type SaveState = "saved" | "saving" | "error";
 
@@ -93,9 +98,9 @@ const TEXT: Record<SaveState, MessageId> = {
 };
 
 /**
- * What "Saved locally" means, in the popover its button opens. "Locally" was
- * vague: the work is in this browser and nowhere else, which matters the day
- * someone clears site data or moves to another computer.
+ * What that means, in the popover its button opens: the work is in this
+ * browser and nowhere else. People need to know both halves, that it is still
+ * here tomorrow, and that clearing site data or changing computers loses it.
  */
 export function saveHelp(state: SaveState): { title: string; body: string } {
   if (state === "error") {
@@ -194,7 +199,7 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
         {/*
           Every state's text, invisible in the same grid cell, so the button
           is as wide as the longest in any language and the header never
-          shifts when "Saving…" replaces "Saved locally".
+          shifts when "Saving…" replaces it.
         */}
         {SIZERS.map((id) => (
           <span key={id} className="save-indicator-sizer" aria-hidden="true">
@@ -224,6 +229,7 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
             </button>
           </div>
           <p>{help.body}</p>
+          {state !== "error" && IS_SAFARI && <p>{t("canvas.save.safari")}</p>}
           <div className="save-help-actions">
             <button
               type="button"

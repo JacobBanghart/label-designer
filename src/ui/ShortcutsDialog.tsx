@@ -24,7 +24,13 @@ const SECTIONS: readonly [ShortcutSection, MessageId][] = [
   ["View & help", "canvas.help.section.view"],
 ];
 
-export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+export function ShortcutsDialog({
+  onClose,
+  onFeedback,
+}: {
+  onClose: () => void;
+  onFeedback: () => void;
+}) {
   // On a touch screen the gestures come first; the keys still apply to a
   // tablet with a keyboard.
   const coarse = useCoarsePointer();
@@ -68,7 +74,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       <LanguagePicker />
-      <AboutLinks />
+      <AboutLinks onFeedback={onFeedback} />
     </Modal>
   );
 }

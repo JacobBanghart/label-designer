@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   browserFamily,
@@ -8,6 +8,7 @@ import {
   readTelemetryChoice,
   sendEvent,
   sendException,
+  SESSION_KEY,
   sessionId,
   storeTelemetryChoice,
   TELEMETRY_BUILD,
@@ -63,6 +64,7 @@ function deps(overrides: Partial<SendDeps> = {}): SendDeps & { sent: [string, st
     build: true,
     enabled: () => true,
     privacySignal: false,
+    automated: false,
     userAgent: UA.chromeLinux,
     appVersion: "abc1234-m4x2k3la",
     session: () => "0123456789abcdef",
@@ -97,11 +99,12 @@ describe("sendEvent", () => {
     expect(body).not.toContain("Mozilla");
   });
 
-  it("sends nothing from a build without stats, when turned off, or under GPC", () => {
+  it("sends nothing from a build without stats, when turned off, under GPC, or from a test browser", () => {
     for (const d of [
       deps({ build: false }),
       deps({ enabled: () => false }),
       deps({ privacySignal: true }),
+      deps({ automated: true }),
     ]) {
       sendEvent("test_print", { transport: "usb", result: "ok" }, d);
       expect(d.sent).toEqual([]);
@@ -240,5 +243,23 @@ describe("sessionId", () => {
   it("is 16 random hex digits, the same for the whole page load", () => {
     expect(sessionId()).toMatch(/^[0-9a-f]{16}$/);
     expect(sessionId()).toBe(sessionId());
+  });
+
+  it("is kept for the tab, so the landing page and the editor share it", async () => {
+    const kept = new Map([[SESSION_KEY, "0123456789abcdef"]]);
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    };
+    vi.resetModules();
+    const next = await import("./telemetry.ts");
+    expect(next.sessionId(storage)).toBe("0123456789abcdef");
+
+    // Anything else found there is replaced, never sent.
+    kept.set(SESSION_KEY, "Ada Lovelace");
+    vi.resetModules();
+    const other = await import("./telemetry.ts");
+    expect(other.sessionId(storage)).toMatch(/^[0-9a-f]{16}$/);
+    expect(kept.get(SESSION_KEY)).toBe(other.sessionId(storage));
   });
 });

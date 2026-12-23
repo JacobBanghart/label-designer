@@ -87,7 +87,7 @@ export const canvas = {
   "canvas.mono.enlargeLabel": "Enlarge the 1-bit view",
 
   // Save indicator beside the label name. Everything is kept in the browser.
-  "canvas.save.saved": "Saved locally",
+  "canvas.save.saved": "Saved on this device",
   "canvas.save.saving": "Saving…",
   "canvas.save.error": "Not saved",
   // Shown for a moment after Ctrl+S.
@@ -95,9 +95,12 @@ export const canvas = {
   "canvas.save.errorTitle": "Not saved",
   "canvas.save.errorBody":
     "This label could not be saved in this browser. See the message below the label. Export JSON to keep a copy now.",
-  "canvas.save.savedTitle": "Saved in this browser only",
+  "canvas.save.savedTitle": "Saved in this browser, on this device",
   "canvas.save.savedBody":
-    "Labels save automatically, in this browser on this device. Export JSON to back up this label or move it to another device; Import opens it again.",
+    "Labels save by themselves. Close the tab and they'll be here when you come back. They are not uploaded, so other browsers and devices can't see them, and clearing this site's data deletes them. Export JSON to back up this label or move it to another device; Import opens it again.",
+  // Added under it in Safari only.
+  "canvas.save.safari":
+    "Safari can delete a site's data after a week without a visit, so keep an exported copy of labels you need.",
   // Tooltip; {title} is one of the two titles above.
   "canvas.save.buttonTitle": "{title}. Export JSON to back up or move to another device.",
   "canvas.save.close": "Close",

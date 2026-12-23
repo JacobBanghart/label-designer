@@ -33,6 +33,7 @@ import type { DeviceIdentity } from "../transports/webusb/profile.ts";
 import { reportPrint, reportPrintCrash } from "./printerStats.ts";
 import { printStarted } from "../site/crashReports.ts";
 import { TELEMETRY_BUILD } from "../site/telemetry.ts";
+import { countAction } from "../site/usageStats.ts";
 import { isWindows } from "../transports/webusb/windows.ts";
 import { layOutSheets, nextStart, slotsPerSheet } from "../editor/sheetLayout.ts";
 import { printAlignmentSheet, printSheets } from "../transports/pdf/sheets.ts";
@@ -85,6 +86,8 @@ interface Options {
    * options rather than leaving it at an error.
    */
   onUsbBlocked?: () => void;
+  /** A print went out. */
+  onPrinted?: () => void;
   /** The browser's handle to the USB printer died; only a reload gets a new one. */
   onUsbStale?: () => void;
   printGuide: PrintChecklistInput;
@@ -219,6 +222,7 @@ export function usePrintFlow(options: Options): {
   planRef.current = planFor;
 
   const print = useCallback(async (request: PrintRequest = {}) => {
+    countAction("print_clicked");
     const { only } = request;
     const { reminder, showStatus } = latest.current;
     // Sheet stock is for an office printer: always the print dialog.
@@ -344,6 +348,7 @@ export function usePrintFlow(options: Options): {
               printed,
             ) + (run ? skippedReport(run) : ""),
           );
+          now.onPrinted?.();
         } else {
           showStatus("error", printFailed(result.message));
           if (target === "usb" && result.reason === "access-denied" && isWindows()) {
