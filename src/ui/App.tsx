@@ -373,7 +373,10 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
   const toast = useToast();
   const feedback = useFeedback(toast.show);
   const appUpdate = useAppUpdate(
-    useCallback(() => toast.show({ message: t("app.offlineReady") }), [toast.show, t]),
+    useCallback(
+      () => toast.show({ message: t("app.offlineReady"), background: true }),
+      [toast.show, t],
+    ),
   );
   const userTemplates = useUserTemplates(toast.show);
   const stats = useTelemetryChoice();

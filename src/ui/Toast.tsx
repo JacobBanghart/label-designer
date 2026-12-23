@@ -8,7 +8,7 @@
  *
  * One notice at a time. A second one replaces the first, which is the usual
  * snackbar contract and keeps the screen calm; the first action's undo window
- * simply ends early.
+ * simply ends early. News nobody asked for (`background`) waits its turn.
  *
  * Usage:
  *
@@ -34,6 +34,8 @@ export interface ToastOptions {
   secondary?: ToastAction;
   /** How long it stays up. Defaults to longer when there is something to do. */
   durationMs?: number;
+  /** Not about anything the person just did: waits for a notice that is up, rather than replacing it. */
+  background?: boolean;
 }
 
 export interface ToastState extends ToastOptions {
@@ -103,12 +105,25 @@ export interface ToastController {
 export function useToast(): ToastController {
   const [toast, setToast] = useState<ToastState | null>(null);
   const counter = useRef(0);
+  const isUp = useRef(false);
+  const waiting = useRef<ToastOptions | null>(null);
 
   const show = useCallback((options: ToastOptions) => {
+    if (options.background && isUp.current) {
+      waiting.current = options;
+      return;
+    }
     counter.current += 1;
+    isUp.current = true;
     setToast({ ...options, key: counter.current });
   }, []);
-  const dismiss = useCallback(() => setToast(null), []);
+  const dismiss = useCallback(() => {
+    isUp.current = false;
+    setToast(null);
+    const next = waiting.current;
+    waiting.current = null;
+    if (next) show(next);
+  }, [show]);
 
   return { toast, show, dismiss };
 }

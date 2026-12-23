@@ -58,6 +58,9 @@ export interface PdfImportContext {
   open?: (file: File) => Promise<PdfSession | null>;
 }
 
+/** Two sentences, and worth reading before printing. */
+const SIZED_NOTE_MS = 10_000;
+
 /** "Shipping labels.pdf" -> "Shipping labels". */
 function baseName(fileName: string): string {
   return fileName.replace(/\.pdf$/i, "").trim() || "PDF";
@@ -133,7 +136,7 @@ export async function importPdfFile(file: File, ctx: PdfImportContext): Promise<
           { ...label, name, elements: [createPdfElement(label, imported)] },
         ]);
         const note = opened && sizedNote(label);
-        if (note) ctx.notify({ message: note });
+        if (note) ctx.notify({ message: note, durationMs: SIZED_NOTE_MS });
         return;
       }
       ctx.addElement(createPdfElement(ctx.doc, imported));
