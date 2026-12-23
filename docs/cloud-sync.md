@@ -6,7 +6,10 @@ storage, so the same labels are on every computer they use, with no account
 here and no server of ours in between.
 
 The code is in `src/cloud/`. It is off unless the build names an app
-registered with the service.
+registered with the service, and it is off on nobslabels.com: it has not been
+tested against the real services yet
+([issue #4](https://github.com/JacobBanghart/label-designer/issues/4)).
+[Saving to a folder](folder-sync.md) needs no registration.
 
 ## What it does
 
@@ -15,12 +18,8 @@ registered with the service.
 - A sync reads that file, merges it with what is in the browser, changes both
   to match, and says what it did. It happens when the button is pressed, not
   in the background.
-- A change made on one side goes to the other. A label changed on both sides
-  is kept twice, the other one as an "(imported)" copy.
-- A label deleted on one computer is deleted on the others at their next sync,
-  into **Recently deleted**, unless it was changed there. The label that is
-  open is never deleted, and if more labels are missing from the file than
-  Recently deleted can hold, none are.
+- Changes, conflicts and deletes work as they do with a folder
+  ([folder-sync.md](folder-sync.md#how-two-computers-are-merged)).
 - A file that can't be read, or that a newer version wrote, is left alone.
 
 Nothing is written over blindly: Dropbox replaces the file only if it is still

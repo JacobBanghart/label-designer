@@ -9,41 +9,9 @@
  */
 
 import type { CloudConfig } from "../site/buildFlags.ts";
+import { SHARED_FILE_NAME, StoreError, type SharedFile, type StoreProblem } from "./store.ts";
 
 export type CloudServiceId = "google" | "dropbox";
-
-/** Why talking to a service failed, for the message shown. */
-export type CloudProblem =
-  /** Not signed in, or no longer: sign in again. */
-  | "signIn"
-  /** The person said no on the service's own page. */
-  | "denied"
-  /** The file changed while it was being merged. */
-  | "conflict"
-  /** Their storage is full. */
-  | "full"
-  /** No answer: offline, or blocked by an extension or a network. */
-  | "network"
-  /** Anything else the service refused. */
-  | "refused";
-
-export class CloudError extends Error {
-  readonly problem: CloudProblem;
-  constructor(problem: CloudProblem) {
-    super(problem);
-    this.name = "CloudError";
-    this.problem = problem;
-  }
-}
-
-/** The file as it was read, with what the service needs to replace exactly that version. */
-export interface CloudFile {
-  text: string;
-  /** Google: the file's id. */
-  id?: string;
-  /** The version read. */
-  version: string;
-}
 
 export interface CloudService {
   id: CloudServiceId;
@@ -61,12 +29,10 @@ export interface CloudService {
    */
   grant: { kind: "code"; tokenUrl: string } | { kind: "token" };
   /** The saved file, or null when there is none yet. */
-  read: (token: string) => Promise<CloudFile | null>;
+  read: (token: string) => Promise<SharedFile | null>;
   /** Replaces `previous`, or makes the file. "conflict" when it changed since. */
-  write: (token: string, text: string, previous: CloudFile | null) => Promise<void>;
+  write: (token: string, text: string, previous: SharedFile | null) => Promise<void>;
 }
-
-const FILE_NAME = "No BS Labels.json";
 
 async function call(url: string, token: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
@@ -78,9 +44,9 @@ async function call(url: string, token: string, init: RequestInit = {}): Promise
       referrerPolicy: "no-referrer",
     });
   } catch {
-    throw new CloudError("network");
+    throw new StoreError("network");
   }
-  if (response.status === 401) throw new CloudError("signIn");
+  if (response.status === 401) throw new StoreError("signIn");
   return response;
 }
 
@@ -93,7 +59,7 @@ async function driveCall(url: string, token: string, init?: RequestInit): Promis
   const response = await call(url, token, init);
   if (response.ok) return response;
   const body = await response.text().catch(() => "");
-  throw new CloudError(/storageQuotaExceeded/.test(body) ? "full" : "refused");
+  throw new StoreError(/storageQuotaExceeded/.test(body) ? "full" : "refused");
 }
 
 function googleDrive(clientId: string): CloudService {
@@ -126,7 +92,7 @@ function googleDrive(clientId: string): CloudService {
         const now = (await (await driveCall(`${DRIVE}/${id}?fields=version`, token)).json()) as {
           version?: string;
         };
-        if (now.version !== previous.version) throw new CloudError("conflict");
+        if (now.version !== previous.version) throw new StoreError("conflict");
         await driveCall(`${DRIVE_UPLOAD}/${id}?uploadType=media&fields=id`, token, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -136,7 +102,7 @@ function googleDrive(clientId: string): CloudService {
       }
       const boundary = `labels-${crypto.randomUUID()}`;
       const about = JSON.stringify({
-        name: FILE_NAME,
+        name: SHARED_FILE_NAME,
         mimeType: "application/json",
         appProperties: { [DRIVE_MARK.key]: DRIVE_MARK.value },
       });
@@ -153,10 +119,10 @@ function googleDrive(clientId: string): CloudService {
 
 const DROPBOX_CONTENT = "https://content.dropboxapi.com/2/files";
 /** In the app's own folder, Apps/<app name>, which is all it can see. */
-const DROPBOX_PATH = `/${FILE_NAME}`;
+const DROPBOX_PATH = `/${SHARED_FILE_NAME}`;
 
 /** Dropbox answers 409 for every refusal of a file, and says which in the body. */
-async function dropboxProblem(response: Response): Promise<CloudProblem | "missing"> {
+async function dropboxProblem(response: Response): Promise<StoreProblem | "missing"> {
   const body = await response.text().catch(() => "");
   if (response.status !== 409) return "refused";
   if (body.includes("not_found")) return "missing";
@@ -180,13 +146,13 @@ function dropbox(clientId: string): CloudService {
       if (!response.ok) {
         const problem = await dropboxProblem(response);
         if (problem === "missing") return null;
-        throw new CloudError(problem);
+        throw new StoreError(problem);
       }
       const about = JSON.parse(response.headers.get("Dropbox-API-Result") ?? "{}") as {
         rev?: string;
       };
       // Without it the file can't be replaced safely.
-      if (!about.rev) throw new CloudError("refused");
+      if (!about.rev) throw new StoreError("refused");
       return { text: await response.text(), version: about.rev };
     },
     async write(token, text, previous) {
@@ -206,7 +172,7 @@ function dropbox(clientId: string): CloudService {
       });
       if (response.ok) return;
       const problem = await dropboxProblem(response);
-      throw new CloudError(problem === "missing" ? "conflict" : problem);
+      throw new StoreError(problem === "missing" ? "conflict" : problem);
     },
   };
 }

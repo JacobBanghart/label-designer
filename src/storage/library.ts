@@ -17,7 +17,7 @@ import { nextId } from "../editor/operations.ts";
 import { migrate } from "./local.ts";
 import { writeEvictingTrash, type TrashItem } from "./trash.ts";
 
-const LIBRARY_KEY = "label-designer:library";
+export const LIBRARY_KEY = "label-designer:library";
 const ACTIVE_KEY = "label-designer:active";
 /** The pre-library single-document key. Imported once, then left alone. */
 const LEGACY_KEY = "label-designer:current";

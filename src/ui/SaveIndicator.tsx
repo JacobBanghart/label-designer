@@ -23,6 +23,7 @@ import { t, type MessageId } from "../i18n/index.ts";
 import { rich, useLocale, useT } from "../i18n/react.ts";
 import { browserFamily } from "../site/telemetry.ts";
 import { cloudServiceNames } from "./useCloudSync.ts";
+import type { FolderSync } from "./useFolderSync.ts";
 import { placeMenu } from "./menuPlacement.ts";
 
 /** Safari deletes a site's storage after 7 days of use without a visit to it. */
@@ -114,6 +115,8 @@ export function saveHelp(state: SaveState): { title: string; body: string } {
 interface Props extends Pick<SaveStatus, "state" | "flashing"> {
   /** Download the open label as a .json design file. */
   onExportJson: () => void;
+  /** Saving to a folder too; null where the browser can't. */
+  folder?: FolderSync | null;
 }
 
 const SIZERS: readonly MessageId[] = [
@@ -123,7 +126,7 @@ const SIZERS: readonly MessageId[] = [
   "canvas.save.flash",
 ];
 
-export function SaveIndicator({ state, flashing, onExportJson }: Props) {
+export function SaveIndicator({ state, flashing, onExportJson, folder = null }: Props) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -231,7 +234,16 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
               ×
             </button>
           </div>
-          <p>{help.body}</p>
+          <p>
+            {state !== "error" && folder?.folder && folder.state === "on"
+              ? t("canvas.save.folderBody", { folder: folder.folder })
+              : help.body}
+          </p>
+          {folder?.folder && folder.state === "paused" && (
+            <p>{t("library.folder.paused", { folder: folder.folder })}</p>
+          )}
+          {folder?.problem && <p>{folder.problem}</p>}
+          {folder && folder.folder === null && <p>{t("canvas.save.folder")}</p>}
           {CLOUD_SERVICES.length > 0 && (
             <p>{t("canvas.save.cloud", { services: cloudServiceNames(CLOUD_SERVICES, locale) })}</p>
           )}

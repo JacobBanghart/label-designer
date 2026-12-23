@@ -71,7 +71,9 @@ and say how it went. That is the most useful contribution there is.
 
 Labels live in your browser's storage on your device, with no account.
 Images, PDFs and spreadsheets you import are read in the browser and never
-uploaded. There are no ads.
+uploaded. There are no ads. In Chrome or Edge you can also keep your labels in
+a folder you pick, such as one Google Drive or Dropbox syncs
+([docs/folder-sync.md](docs/folder-sync.md)).
 
 **The feedback form.** On nobslabels.com the Feedback button loads a survey
 from PostHog, who also store the stats below. That is the only third-party

@@ -120,6 +120,28 @@ export const library = {
     "Could not read the labels in {service}: {error} Nothing was changed.",
   "library.cloud.damaged": "some of them are damaged or were made by a newer version.",
 
+  // Saving to a folder on this computer, under Backup. {folder} is its name.
+  "library.folder.hint":
+    "Or keep them in a folder on this computer as well. Pick one that Google Drive, Dropbox, OneDrive or iCloud syncs, and your other computers can have the same labels.",
+  "library.folder.choose": "Save to a folder…",
+  "library.folder.on": "Saving to “{folder}” as you work.",
+  "library.folder.savedAt": "Last saved at {time}.",
+  "library.folder.paused":
+    "Not saving to “{folder}” right now: your browser needs your permission again.",
+  "library.folder.allow": "Allow",
+  "library.folder.retry": "Try again",
+  "library.folder.stop": "Stop saving there",
+  "library.folder.started": "Your labels are now saved to “{folder}” too.",
+  "library.folder.updated": "Updated from “{folder}”.",
+  "library.folder.stopped": "No longer saving to “{folder}”. The file there was left as it is.",
+  "library.folder.notAllowed": "Your browser did not allow that folder. Try another one.",
+  "library.folder.missing":
+    "Could not find “{folder}”. If it was moved or renamed, stop saving there and pick it again. Your labels are still saved in this browser.",
+  "library.folder.failed":
+    "Could not save to “{folder}”. Your labels are still saved in this browser.",
+  "library.folder.unreadable":
+    "Could not read the labels in “{folder}”: {error} Nothing was changed.",
+
   // Label design file problems. Each completes "Could not import <file>: ...".
   "library.file.notJson":
     "it is not a JSON file. Label designs are the .json files made by Export → JSON.",

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { CloudError, cloudServices, type CloudService } from "./services.ts";
+import { cloudServices, type CloudService } from "./services.ts";
+import { StoreError } from "./store.ts";
 
 const [drive, dropbox] = cloudServices({ google: "g", dropbox: "d" }) as [
   CloudService,
@@ -28,7 +29,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const problem = (promise: Promise<unknown>) =>
   promise.then(
     () => "none",
-    (error: unknown) => (error instanceof CloudError ? error.problem : "other"),
+    (error: unknown) => (error instanceof StoreError ? error.problem : "other"),
   );
 const header = (call: Call, name: string) => (call.init.headers as Record<string, string>)[name];
 

@@ -6,12 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  CLOUD_SERVICES,
-  CloudError,
-  type CloudProblem,
-  type CloudService,
-} from "../cloud/services.ts";
+import { CLOUD_SERVICES, type CloudService } from "../cloud/services.ts";
 import {
   dropToken,
   finishSignIn,
@@ -19,40 +14,49 @@ import {
   startSignIn,
   type SignInReturn,
 } from "../cloud/signIn.ts";
-import { CloudFileError, syncWith, type SyncResult } from "../cloud/sync.ts";
+import type { MergePlan } from "../cloud/merge.ts";
+import { StoreError, type SharedFile, type StoreProblem } from "../cloud/store.ts";
+import { SharedFileError, syncWith, type SyncResult } from "../cloud/sync.ts";
 import { t, type MessageId } from "../i18n/index.ts";
 import { countAction } from "../site/usageStats.ts";
 import { StorageFullError } from "../storage/library.ts";
 import type { ShowStatus } from "./status.ts";
 
-const PROBLEM: Record<CloudProblem, MessageId> = {
+const PROBLEM: Record<StoreProblem, MessageId> = {
   signIn: "library.cloud.refused",
   denied: "library.cloud.denied",
   conflict: "library.cloud.conflict",
   full: "library.cloud.full",
   network: "library.cloud.network",
+  missing: "library.cloud.refused",
   refused: "library.cloud.refused",
 };
 
 /** What went wrong, for the status bar. */
 export function cloudProblemText(error: unknown, service: string): string {
-  if (error instanceof CloudError) return t(PROBLEM[error.problem], { service });
-  if (error instanceof CloudFileError) {
+  if (error instanceof StoreError) return t(PROBLEM[error.problem], { service });
+  if (error instanceof SharedFileError) {
     return t("library.cloud.unreadable", { service, error: error.message });
   }
   if (error instanceof StorageFullError) return error.message;
   return t("library.cloud.refused", { service });
 }
 
-/** What a sync did, for the notice. */
-export function syncMessage({ total, plan }: SyncResult, service: string): string {
+/** What a sync changed here, a sentence for each; none when it changed nothing. */
+export function syncChanges({ plan }: SyncResult): string[] {
   const { added, updated, copied, removed } = plan.labels;
-  const parts = [t("library.cloud.done", { service, count: total })];
+  const parts: string[] = [];
   if (added.length > 0) parts.push(t("library.cloud.added", { count: added.length }));
   if (updated.length > 0) parts.push(t("library.cloud.updated", { count: updated.length }));
   if (removed.length > 0) parts.push(t("library.cloud.removed", { count: removed.length }));
   if (copied.length > 0) parts.push(t("library.cloud.copied", { count: copied.length }));
-  return parts.join(" ");
+  return parts;
+}
+
+/** What a sync did, for the notice. */
+export function syncMessage(result: SyncResult, service: string): string {
+  const done = t("library.cloud.done", { service, count: result.total });
+  return [done, ...syncChanges(result)].join(" ");
 }
 
 interface Options {
@@ -62,7 +66,7 @@ interface Options {
   flush: () => boolean;
   openId: () => string;
   /** Show what the sync changed in storage. */
-  onSynced: (result: SyncResult) => void;
+  onMerged: (plan: MergePlan) => void;
   showStatus: ShowStatus;
   clearStatus: () => void;
   notify: (message: string) => void;
@@ -90,16 +94,22 @@ export function useCloudSync(options: Options): CloudSync {
       showStatus("info", t("library.cloud.syncing", { service: service.name }), { sticky: true });
       const token = await tokenOf();
       if (token === null) return;
-      const result = await syncWith(service, token, () =>
-        latest.current.flush() ? latest.current.openId() : null,
+      const store = {
+        id: service.id,
+        read: () => service.read(token),
+        write: (text: string, previous: SharedFile | null) => service.write(token, text, previous),
+      };
+      const result = await syncWith(
+        store,
+        () => (latest.current.flush() ? latest.current.openId() : null),
+        (plan) => latest.current.onMerged(plan),
       );
       clearStatus();
       // Null: the newest edits could not be saved, which is already on screen.
       if (!result) return;
-      latest.current.onSynced(result);
       notify(syncMessage(result, service.name));
     } catch (error) {
-      if (error instanceof CloudError && error.problem === "signIn") dropToken(service.id);
+      if (error instanceof StoreError && error.problem === "signIn") dropToken(service.id);
       latest.current.showStatus("error", cloudProblemText(error, service.name));
     } finally {
       running.current = false;

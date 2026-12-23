@@ -21,7 +21,7 @@ import { StorageFullError } from "./library.ts";
 import { migrate } from "./local.ts";
 import { writeEvictingTrash } from "./trash.ts";
 
-const TEMPLATES_KEY = "label-designer:templates";
+export const TEMPLATES_KEY = "label-designer:templates";
 
 export interface UserTemplate {
   id: string;

@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
 import { cloudServiceNames, type CloudSync } from "./useCloudSync.ts";
+import type { FolderSync } from "./useFolderSync.ts";
 import { useLocale, useT } from "../i18n/react.ts";
 import type { Library } from "../storage/library.ts";
 import { TRASH_LIMIT, type TrashItem } from "../storage/trash.ts";
@@ -61,6 +62,8 @@ interface Props {
   onExportAll?: () => void;
   /** Sync with the person's own cloud storage; no services in most builds (src/cloud). */
   cloud?: CloudSync;
+  /** Saving to a folder; null where the browser can't (src/cloud/folder.ts). */
+  folder?: FolderSync | null;
   /** Merge a backup file into the library. */
   onImportBackup?: (file: File) => void;
   reveal?: LibraryReveal | null;
@@ -80,6 +83,7 @@ export function LibraryPanel({
   onExportAll,
   onImportBackup,
   cloud,
+  folder,
   reveal,
 }: Props) {
   const t = useT();
@@ -396,7 +400,8 @@ export function LibraryPanel({
       {(onExportAll || onImportBackup) && (
         <section className="backup" aria-labelledby="backup-heading">
           <h3 id="backup-heading">{t("library.backup.title")}</h3>
-          <p className="hint">{t("library.backup.hint")}</p>
+          {/* It says the labels are in this browser only, which a folder makes untrue. */}
+          {!folder?.folder && <p className="hint">{t("library.backup.hint")}</p>}
           <div className="backup-actions">
             {onExportAll && (
               <button type="button" onClick={onExportAll}>
@@ -425,6 +430,7 @@ export function LibraryPanel({
               }}
             />
           )}
+          {folder && <FolderBackup {...folder} />}
           {cloud && cloud.services.length > 0 && (
             <>
               <p className="hint">
@@ -446,6 +452,45 @@ export function LibraryPanel({
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** Pick a folder to keep the labels in too, or how that is going. */
+function FolderBackup({ folder, state, problem, savedAt, choose, resume, stop }: FolderSync) {
+  const t = useT();
+  const locale = useLocale();
+  if (folder === null) {
+    return (
+      <div className="backup-folder">
+        <p className="hint">{t("library.folder.hint")}</p>
+        <div className="backup-actions">
+          <button type="button" onClick={choose}>
+            {t("library.folder.choose")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const time = savedAt?.toLocaleTimeString(locale, { timeStyle: "short" });
+  return (
+    <div className="backup-folder">
+      <p className={state === "on" ? "hint" : "backup-folder-problem"} role="status">
+        {state === "paused"
+          ? t("library.folder.paused", { folder })
+          : (problem ?? t("library.folder.on", { folder }))}
+        {state === "on" && time && ` ${t("library.folder.savedAt", { time })}`}
+      </p>
+      <div className="backup-actions">
+        {state !== "on" && (
+          <button type="button" onClick={resume}>
+            {state === "paused" ? t("library.folder.allow") : t("library.folder.retry")}
+          </button>
+        )}
+        <button type="button" onClick={stop}>
+          {t("library.folder.stop")}
+        </button>
+      </div>
     </div>
   );
 }

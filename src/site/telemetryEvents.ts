@@ -118,6 +118,7 @@ export const ACTIONS = [
   "usb_help_opened",
   "sync_google",
   "sync_dropbox",
+  "save_folder",
   // Either page.
   "feedback_opened",
 ] as const;

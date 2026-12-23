@@ -120,10 +120,10 @@ The landing page or the editor was opened.
 
 One of these controls was used.
 
-| Field  | Values                                                                                                                                                                                                                                       | What it is                                                                    |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `name` | `open_editor`, `open_file`, `view_source`, `template_picked`, `element_added`, `import`, `export`, `print_clicked`, `printer_picker_opened`, `printer_picker_cancelled`, `usb_help_opened`, `sync_google`, `sync_dropbox`, `feedback_opened` | Which one                                                                     |
-| `kind` | `text`, `image`, `barcode`, `shape`, `label`, `pdf`, `png`, `zpl`, `json`, `data`, `other`                                                                                                                                                   | What kind of thing was added, imported or exported; never its content or name |
+| Field  | Values                                                                                                                                                                                                                                                      | What it is                                                                    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `name` | `open_editor`, `open_file`, `view_source`, `template_picked`, `element_added`, `import`, `export`, `print_clicked`, `printer_picker_opened`, `printer_picker_cancelled`, `usb_help_opened`, `sync_google`, `sync_dropbox`, `save_folder`, `feedback_opened` | Which one                                                                     |
+| `kind` | `text`, `image`, `barcode`, `shape`, `label`, `pdf`, `png`, `zpl`, `json`, `data`, `other`                                                                                                                                                                  | What kind of thing was added, imported or exported; never its content or name |
 
 ### `printer_connected`
 

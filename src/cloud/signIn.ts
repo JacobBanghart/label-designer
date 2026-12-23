@@ -9,12 +9,8 @@
  * there and back.
  */
 
-import {
-  CloudError,
-  type CloudProblem,
-  type CloudService,
-  type CloudServiceId,
-} from "./services.ts";
+import { type CloudService, type CloudServiceId } from "./services.ts";
+import { StoreError, type StoreProblem } from "./store.ts";
 
 const PENDING_KEY = "label-designer:cloud-signin";
 const TOKEN_KEY = "label-designer:cloud-token";
@@ -37,7 +33,7 @@ interface Pending {
 export type SignInReturn =
   | { service: CloudServiceId; ok: true; code: string; verifier: string }
   | { service: CloudServiceId; ok: true; token: string; expiresIn: number }
-  | { service: CloudServiceId; ok: false; problem: CloudProblem };
+  | { service: CloudServiceId; ok: false; problem: StoreProblem };
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -123,12 +119,12 @@ export function takeSignInReturn(): SignInReturn | null {
 
 /** Turns the answer into access, and keeps it for this tab. */
 export async function finishSignIn(service: CloudService, answer: SignInReturn): Promise<string> {
-  if (!answer.ok) throw new CloudError(answer.problem);
+  if (!answer.ok) throw new StoreError(answer.problem);
   let token: string;
   let expiresIn: number;
   if ("token" in answer) ({ token, expiresIn } = answer);
   else {
-    if (service.grant.kind !== "code") throw new CloudError("refused");
+    if (service.grant.kind !== "code") throw new StoreError("refused");
     let response: Response;
     try {
       response = await fetch(service.grant.tokenUrl, {
@@ -143,13 +139,13 @@ export async function finishSignIn(service: CloudService, answer: SignInReturn):
         referrerPolicy: "no-referrer",
       });
     } catch {
-      throw new CloudError("network");
+      throw new StoreError("network");
     }
     const body = (await response.json().catch(() => ({}))) as {
       access_token?: string;
       expires_in?: number;
     };
-    if (!response.ok || !body.access_token) throw new CloudError("refused");
+    if (!response.ok || !body.access_token) throw new StoreError("refused");
     token = body.access_token;
     expiresIn = Number(body.expires_in);
   }

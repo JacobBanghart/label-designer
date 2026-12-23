@@ -53,6 +53,7 @@ import {
   uniqueName,
 } from "../storage/library.ts";
 import { HANDOFF_HASH } from "../storage/handoff.ts";
+import type { MergePlan } from "../cloud/merge.ts";
 import type { SignInReturn } from "../cloud/signIn.ts";
 import { keepSavedLabels } from "../storage/keep.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
@@ -159,6 +160,7 @@ import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { labelForDroppedFile, useDroppedFiles } from "./droppedFiles.ts";
 import { importPdfFile } from "./pdfImport.ts";
 import { useCloudSync } from "./useCloudSync.ts";
+import { useFolderSync } from "./useFolderSync.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
 import { useLabelUndo } from "./useLabelUndo.ts";
@@ -1076,33 +1078,42 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
     showStatus("error", t("app.link.failed", { error: reason })),
   );
 
+  /** Show what a sync with a folder or a cloud service changed in storage. */
+  const showMerged = ({ labels }: MergePlan) => {
+    const stored = loadLibrary();
+    const open = docRef.current;
+    const first = labels.added[0]?.doc.id;
+    if (blankId && first && stored[first]) {
+      // As a backup import does: the first label takes an untouched blank's place.
+      setActiveId(first);
+      dispatch({ type: "load", doc: stored[first].doc });
+      setLibrary(removeFromLibrary(blankId));
+    } else {
+      setLibrary(stored);
+      if (labels.updated.some(({ doc }) => doc.id === open.id) && stored[open.id]) {
+        dispatch({ type: "load", doc: stored[open.id]!.doc });
+        setDataset(loadDataset(open.id));
+        setRecordIndex(0);
+      }
+    }
+    setTrash(loadTrash());
+    userTemplates.reload();
+  };
   const cloud = useCloudSync({
     signInReturn,
     flush: flushAutosave,
     openId: () => docRef.current.id,
-    onSynced: ({ plan }) => {
-      const stored = loadLibrary();
-      const open = docRef.current;
-      const first = plan.labels.added[0]?.doc.id;
-      if (blankId && first && stored[first]) {
-        // As a backup import does: the first label takes an untouched blank's place.
-        setActiveId(first);
-        dispatch({ type: "load", doc: stored[first].doc });
-        setLibrary(removeFromLibrary(blankId));
-      } else {
-        setLibrary(stored);
-        if (plan.labels.updated.some(({ doc }) => doc.id === open.id) && stored[open.id]) {
-          dispatch({ type: "load", doc: stored[open.id]!.doc });
-          setDataset(loadDataset(open.id));
-          setRecordIndex(0);
-        }
-      }
-      setTrash(loadTrash());
-      userTemplates.reload();
-    },
+    onMerged: showMerged,
     showStatus,
     clearStatus,
     notify: (message) => toast.show({ message }),
+  });
+  const folder = useFolderSync({
+    flush: flushAutosave,
+    openId: () => docRef.current.id,
+    onMerged: showMerged,
+    notify: toast.show,
+    saved: [library, dataset, userTemplates.templates],
   });
 
   /** Import one file, whatever kind it is: the toolbar's Import, and a drop on the landing page. */
@@ -1425,6 +1436,7 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
           state={saveStatus.state}
           flashing={saveStatus.flashing}
           onExportJson={() => exportJson(doc)}
+          folder={folder}
         />
 
         <div className="group history">
@@ -2045,6 +2057,7 @@ export function App({ signInReturn = null }: { signInReturn?: SignInReturn | nul
                 onUndoDelete={labelUndo.run}
                 onExportAll={exportAllLabels}
                 cloud={cloud}
+                folder={folder}
                 onImportBackup={(file) =>
                   void file.text().then((text) => importBackupText(file.name, text))
                 }

@@ -104,6 +104,11 @@ export const canvas = {
   // Added under it where Sync is offered. {services}: e.g. "Google Drive or Dropbox".
   "canvas.save.cloud":
     "To use your labels on another computer, sync with {services} under Labels, Backup.",
+  // Instead of savedBody while a folder is in use, and added under it when none is.
+  "canvas.save.folderBody":
+    "Labels save by themselves, in this browser and in the folder “{folder}”. If this site's data gets cleared, pick that folder again to get them back.",
+  "canvas.save.folder":
+    "You can also keep them in a folder, for example one that Google Drive or Dropbox syncs. See Labels, Backup.",
   // Tooltip; {title} is one of the two titles above.
   "canvas.save.buttonTitle": "{title}. Export JSON to back up or move to another device.",
   "canvas.save.close": "Close",

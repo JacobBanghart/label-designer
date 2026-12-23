@@ -2570,6 +2570,14 @@ label.check {
   gap: 8px;
 }
 
+.backup-folder {
+  margin-top: 12px;
+}
+
+.backup-folder-problem {
+  margin: 0 0 8px;
+}
+
 .trash > .disclosure {
   font-weight: 600;
   color: var(--muted);
