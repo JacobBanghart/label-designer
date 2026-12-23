@@ -102,6 +102,10 @@ export const app = {
   "app.import.dataLoaded": "{summary} Bind text or barcodes to them.",
   "app.import.dataReplaced":
     "{summary} {count, plural, one {It replaced the record that was there.} other {It replaced the # records that were there.}}",
+  // A product list was imported onto an empty label. The button makes the labels.
+  "app.import.products":
+    "{count, plural, one {This looks like a product list. Make a label for it, with name, price and barcode?} other {This looks like a product list. Make labels for all # products, with name, price and barcode?}}",
+  "app.import.makeProductLabels": "Make labels",
   "app.import.sameLabel": "“{name}” is already in your labels, unchanged. Opened it.",
   "app.import.asCopy": "Imported as “{name}”. “{other}” was left as it was.",
   "app.import.done": "Imported “{name}”.",
@@ -241,7 +245,7 @@ export const app = {
   // <kbd> chunks are keys; keep T and R.
   "app.empty.tipDraw":
     "Press <kbd>T</kbd> to type text, or <kbd>R</kbd> and click or drag on the label for a box.",
-  "app.empty.tipDrop": "Drop or paste an image or PDF straight onto the label.",
+  "app.empty.tipDrop": "Drop or paste an image, PDF or spreadsheet straight onto the label.",
   // <kbd> chunks are keys; keep ? and Ctrl.
   "app.empty.tipKeys":
     "Press <kbd>?</kbd> for every shortcut. Scroll to pan, <kbd>Ctrl</kbd>+scroll to zoom.",

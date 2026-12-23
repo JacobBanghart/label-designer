@@ -19,6 +19,7 @@ import type { LabelSizeId, Orientation } from "../core/label.ts";
 import { DPI } from "../core/units.ts";
 import { nextId, setDocumentDpi } from "./operations.ts";
 import { fitBarcodeBox } from "./barcodeFit.ts";
+import type { ProductList } from "./productList.ts";
 
 export interface LabelTemplate {
   id: string;
@@ -196,6 +197,75 @@ function productLabel(): LabelDocument {
       showText: true,
     },
   ]);
+}
+
+/**
+ * The product label for an imported product list (productList.ts), with its
+ * columns in place of the sample text. Not in TEMPLATES: it needs the list.
+ */
+export function productListTemplate(list: ProductList): LabelTemplate {
+  const { name, variant, price, code, symbology } = list;
+  const first = list.dataset.records[0]!;
+  const value = (column: string) => first[column] || column;
+  const bound = { ...text, shrinkToFit: true };
+  const drafts: Draft[] = [
+    {
+      ...bound,
+      x: 12,
+      y: 10,
+      widthPx: price ? 262 : 382,
+      heightPx: variant ? 38 : code ? 64 : 180,
+      fontSizePx: 28,
+      bold: true,
+      text: value(name),
+      binding: name,
+    },
+  ];
+  if (variant) {
+    drafts.push({
+      ...bound,
+      x: 12,
+      y: 48,
+      widthPx: price ? 262 : 382,
+      heightPx: 28,
+      fontSizePx: 22,
+      text: value(variant),
+      binding: variant,
+    });
+  }
+  if (price) {
+    drafts.push({
+      ...bound,
+      x: 282,
+      y: 10,
+      widthPx: 112,
+      heightPx: 50,
+      fontSizePx: 40,
+      bold: true,
+      align: "right",
+      text: value(price),
+      binding: price,
+    });
+  }
+  if (code) {
+    drafts.push({
+      kind: "barcode",
+      x: 12,
+      y: 84,
+      widthPx: 382,
+      heightPx: 111,
+      rotation: 0,
+      symbology,
+      value: list.dataset.records.find((row) => row[code])?.[code] ?? "",
+      ecc: "M",
+      showText: true,
+      binding: code,
+    });
+  }
+  return named("product", {
+    variables: [name, variant, price, code].filter((column) => column !== null),
+    build: () => doc(t("library.template.product.name"), "2x1", "portrait", drafts),
+  });
 }
 
 /** 6x4 (4x6 landscape): 1218 x 812 px. Name and company come from variables. */

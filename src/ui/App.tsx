@@ -80,6 +80,8 @@ import {
   isDataFile,
   readDataFile,
 } from "../editor/mergeData.ts";
+import { readProductList } from "../editor/productList.ts";
+import { applyTemplate, productListTemplate } from "../editor/templates.ts";
 import { useSheetPicker } from "./SheetPicker.tsx";
 import { InlineTextEditor } from "./InlineTextEditor.tsx";
 import { useElementSize } from "./useElementSize.ts";
@@ -550,6 +552,37 @@ export function App() {
   });
 
   /**
+   * After a product list is imported onto an empty label: offer a label with
+   * its name, price and barcode columns already in place (productList.ts).
+   */
+  const offerProductLabels = useCallback(
+    (imported: Dataset) => {
+      const target = docRef.current;
+      const list = target.elements.length === 0 ? readProductList(imported) : null;
+      if (!list) return;
+      toast.show({
+        message: t("app.import.products", { count: list.dataset.records.length }),
+        action: {
+          label: t("app.import.makeProductLabels"),
+          run: () => {
+            if (docRef.current.id !== target.id) return;
+            countAction("template_picked", "data");
+            clearStatus();
+            dispatch({
+              type: "replace",
+              doc: applyTemplate(docRef.current, productListTemplate(list)),
+            });
+            setDataset(list.dataset);
+            setRecordIndex(0);
+          },
+        },
+        durationMs: 30_000,
+      });
+    },
+    [dispatch, setDataset, setRecordIndex, toast.show, clearStatus, t],
+  );
+
+  /**
    * Load a CSV or spreadsheet as the open label's merge data. The one path for
    * a data file dropped or pasted on the canvas and for the toolbar's Import;
    * the Data tab's own Import reads files the same way (readDataFile) and
@@ -582,8 +615,9 @@ export function App() {
       }
       setRecordIndex(0);
       setSidebarTab("data");
+      offerProductLabels(result.dataset);
     },
-    [dataset, replaceDataset, showStatus, clearStatus, sheetPicker.pick, t],
+    [dataset, offerProductLabels, replaceDataset, showStatus, clearStatus, sheetPicker.pick, t],
   );
 
   /** Import dropped, pasted or selected files: images, or a page (or every page) of a PDF. */
@@ -1959,6 +1993,7 @@ export function App() {
                 dataset={dataset}
                 onDatasetChange={setDataset}
                 onDatasetReplace={replaceDataset}
+                onImported={offerProductLabels}
                 pickSheet={sheetPicker.pick}
                 recordIndex={recordIndexSafe}
                 onRecordIndexChange={setRecordIndex}

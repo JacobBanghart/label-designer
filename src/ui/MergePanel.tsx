@@ -30,12 +30,15 @@ import {
   type PickSheet,
 } from "../editor/mergeData.ts";
 import { rich, useT } from "../i18n/react.ts";
+import { countAction } from "../site/usageStats.ts";
 import { NumberInput } from "./NumberInput.tsx";
 import { RunProblemsList, useRunProblems } from "./RunProblemsList.tsx";
 import type { ReplaceDataset } from "./useDatasetUndo.ts";
 import { filterRecordRows, recordRows, ROW_LIST_LIMIT, ROW_LIST_THRESHOLD } from "./recordRows.ts";
 
 interface Props {
+  /** A file was read into the label's data. */
+  onImported: (dataset: Dataset) => void;
   doc: LabelDocument;
   dataset: Dataset;
   onDatasetChange: (dataset: Dataset) => void;
@@ -66,6 +69,7 @@ export function MergePanel({
   onRecordIndexChange,
   onShowDesign,
   onInsertVariable,
+  onImported,
 }: Props) {
   const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -89,6 +93,7 @@ export function MergePanel({
 
   function importCsv(file: File) {
     setError(null);
+    countAction("import", "data");
     void readDataFile(file, { pickSheet, locale: navigator.language }).then((result) => {
       if (!result.ok) {
         if (!("cancelled" in result)) setError(result.error);
@@ -101,6 +106,7 @@ export function MergePanel({
         onDatasetChange(result.dataset);
       }
       onRecordIndexChange(0);
+      onImported(result.dataset);
     });
   }
 

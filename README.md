@@ -32,6 +32,8 @@ install, no subscription, no ads.
 - **Bulk labels.** Bind text or barcodes to columns of a CSV, Excel or
   OpenDocument spreadsheet and print the whole run, or fill a sheet of Avery
   labels starting at any position.
+  Open a product export (Shopify, WooCommerce, or any list with a name and a
+  price or SKU) on an empty label and it offers finished price labels.
 - **Export** to PDF, 1-bit PNG, ZPL or JSON, all from the same renderer the
   printer uses.
 - **Your labels stay put.** Autosaved in your browser, with a library,
