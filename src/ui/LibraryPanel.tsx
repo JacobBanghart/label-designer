@@ -14,7 +14,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { LabelDocument } from "../core/document.ts";
-import { useT } from "../i18n/react.ts";
+import { cloudServiceNames, type CloudSync } from "./useCloudSync.ts";
+import { useLocale, useT } from "../i18n/react.ts";
 import type { Library } from "../storage/library.ts";
 import { TRASH_LIMIT, type TrashItem } from "../storage/trash.ts";
 import { moveItem } from "./rovingIndex.ts";
@@ -58,6 +59,8 @@ interface Props {
   onUndoDelete?: () => void;
   /** Download every label, its data and the templates as one backup file. */
   onExportAll?: () => void;
+  /** Sync with the person's own cloud storage; no services in most builds (src/cloud). */
+  cloud?: CloudSync;
   /** Merge a backup file into the library. */
   onImportBackup?: (file: File) => void;
   reveal?: LibraryReveal | null;
@@ -76,9 +79,11 @@ export function LibraryPanel({
   onUndoDelete,
   onExportAll,
   onImportBackup,
+  cloud,
   reveal,
 }: Props) {
   const t = useT();
+  const locale = useLocale();
   const all = libraryRows(library, live);
   const [query, setQuery] = useState("");
   // The box goes away again when labels are deleted down to a few; a filter
@@ -419,6 +424,25 @@ export function LibraryPanel({
                 if (file) onImportBackup(file);
               }}
             />
+          )}
+          {cloud && cloud.services.length > 0 && (
+            <>
+              <p className="hint">
+                {t("library.cloud.hint", { services: cloudServiceNames(cloud.services, locale) })}
+              </p>
+              <div className="backup-actions">
+                {cloud.services.map((service) => (
+                  <button
+                    key={service.id}
+                    type="button"
+                    disabled={cloud.busy}
+                    onClick={() => cloud.sync(service)}
+                  >
+                    {t("library.cloud.sync", { service: service.name })}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </section>
       )}

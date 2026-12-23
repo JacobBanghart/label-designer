@@ -87,9 +87,17 @@ export function withTelemetryCopy(html: string, on: boolean): string {
  * in a build whose Feedback button opens it (SITE_SURVEY).
  */
 export function withSurveyCopy(html: string, on: boolean): string {
-  return html.replace(/\n[ \t]*<p\b[^>]*?\sdata-survey="on"[^>]*>[\s\S]*?<\/p>/g, (whole) =>
-    on ? whole.replace(/\sdata-survey="on"/, "") : "",
-  );
+  return optionalParagraph(html, "data-survey", on);
+}
+
+/** The paragraph about syncing with Google Drive or Dropbox (`data-cloud="on"`), likewise. */
+export function withCloudCopy(html: string, on: boolean): string {
+  return optionalParagraph(html, "data-cloud", on);
+}
+
+function optionalParagraph(html: string, mark: string, on: boolean): string {
+  const paragraph = new RegExp(`\\n[ \\t]*<p\\b[^>]*?\\s${mark}="on"[^>]*>[\\s\\S]*?</p>`, "g");
+  return html.replace(paragraph, (whole) => (on ? whole.replace(` ${mark}="on"`, "") : ""));
 }
 
 /** Points a variant's test-copy link at the same page, in the same language, on the real site. */

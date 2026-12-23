@@ -101,6 +101,9 @@ export const canvas = {
   // Added under it in Safari only.
   "canvas.save.safari":
     "Safari can delete a site's data after a week without a visit, so keep an exported copy of labels you need.",
+  // Added under it where Sync is offered. {services}: e.g. "Google Drive or Dropbox".
+  "canvas.save.cloud":
+    "To use your labels on another computer, sync with {services} under Labels, Backup.",
   // Tooltip; {title} is one of the two titles above.
   "canvas.save.buttonTitle": "{title}. Export JSON to back up or move to another device.",
   "canvas.save.close": "Close",

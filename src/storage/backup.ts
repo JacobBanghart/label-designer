@@ -322,6 +322,13 @@ function writeJson(key: string, value: unknown): boolean {
   });
 }
 
+/** Stores the whole library, taking space from Recently deleted if it must. False when it won't fit. */
+export const storeLibrary = (library: Library): boolean => writeJson(LIBRARY_KEY, library);
+
+/** The same for the saved templates. */
+export const storeBackupTemplates = (templates: readonly UserTemplate[]): boolean =>
+  writeJson(TEMPLATES_KEY, templates);
+
 /**
  * Merge a backup into this browser's storage and say what happened.
  *

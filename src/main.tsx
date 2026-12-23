@@ -5,12 +5,16 @@ import "./core/registry.ts";
 import "./ui/app.css";
 import { setLocale } from "./i18n/index.ts";
 import { readLocaleChoice, startLocale } from "./i18n/preference.ts";
+import { takeSignInReturn } from "./cloud/signIn.ts";
 import { installCrashReports } from "./site/crashReports.ts";
 import { countPageView } from "./site/usageStats.ts";
 import { App } from "./ui/App.tsx";
 
 // Which build this is, for anyone checking what a tab is running.
 document.documentElement.dataset.build = __BUILD_ID__;
+
+// First: it puts the editor's own address back, which the rest reads.
+const signInReturn = takeSignInReturn();
 
 // Anonymous crash reports, on the official site's build only (docs/telemetry.md).
 installCrashReports();
@@ -27,6 +31,6 @@ countPageView("editor", locale);
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App signInReturn={signInReturn} />
   </StrictMode>,
 );

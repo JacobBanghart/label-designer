@@ -90,6 +90,11 @@ jobs:
           # The survey behind the Feedback button: PostHog project key and
           # survey id. Both are in the page anyone gets; neither is a secret.
           SITE_SURVEY: phc_BpBSUuQuqgjAxTuyX2rZSafwyGC4c5FmxEJerzj45wNo/01a2a415-0e61-0000-7e82-d4d594dacf0a
+          # Sync with Google Drive and Dropbox (docs/cloud-sync.md): the public
+          # ids of the apps registered with them, as repository variables.
+          # Each is off while its variable is unset.
+          SITE_GOOGLE_CLIENT_ID: ${{ vars.SITE_GOOGLE_CLIENT_ID }}
+          SITE_DROPBOX_APP_KEY: ${{ vars.SITE_DROPBOX_APP_KEY }}
 
       # Crash reports (docs/telemetry.md) are read against source maps, which
       # this build writes beside the bundle and never serves. posthog-cli

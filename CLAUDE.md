@@ -47,9 +47,10 @@ docs/architecture.md. Read CONTRIBUTING.md before changing code.
 - **Usage stats, printer stats and crash reports go through the allowlist** (src/site/telemetryEvents.ts),
   documented field by field in docs/telemetry.md (a test keeps them in step);
   never label content. Off unless the build sets `SITE_TELEMETRY=1`.
-- **No third-party requests**, with one exception: PostHog's survey script,
-  loaded only when Feedback is pressed and only in a `SITE_SURVEY` build
-  (src/site/feedback.ts). Otherwise the CSP is `connect-src 'self'`; keep
+- **No third-party requests**, with two exceptions, each only when its button
+  is pressed and only in a build that turns it on: PostHog's survey script
+  (Feedback, `SITE_SURVEY`, src/site/feedback.ts), and Google Drive's or
+  Dropbox's API (Sync, src/cloud, docs/cloud-sync.md; no script of theirs). Otherwise the CSP is `connect-src 'self'`; keep
   `public/_headers` and `deploy/nginx.conf` in step (`src/deployHeaders.test.ts`).
 - **Design:** ink and grey; the vermilion `--print` colour is only for the
   primary action (Print, "Make a label").

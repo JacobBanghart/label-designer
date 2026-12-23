@@ -15,3 +15,6 @@ declare const __TELEMETRY__: boolean;
 
 /** The survey behind the Feedback button (SITE_SURVEY in vite.config.ts), or null. */
 declare const __SURVEY__: { key: string; id: string } | null;
+
+/** The apps behind Sync (SITE_GOOGLE_CLIENT_ID, SITE_DROPBOX_APP_KEY), each null when off. */
+declare const __CLOUD__: { google: string | null; dropbox: string | null };

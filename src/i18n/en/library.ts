@@ -93,6 +93,33 @@ export const library = {
   "library.backup.result.skipped":
     "{count, plural, one {# item in the file could not be read and was left out.} other {# items in the file could not be read and were left out.}}",
 
+  // Sync with Google Drive or Dropbox, under Backup. {service} is one of those names,
+  // {services} e.g. "Google Drive or Dropbox".
+  "library.cloud.hint":
+    "Or sync with your own {services}, to have the same labels on every computer you use. They go straight from this browser to a file there.",
+  "library.cloud.sync": "Sync with {service}",
+  "library.cloud.syncing": "Syncing with {service}…",
+  "library.cloud.done": "Synced with {service}: {count, plural, one {# label} other {# labels}}.",
+  "library.cloud.added": "{count, plural, one {# is new here.} other {# are new here.}}",
+  "library.cloud.updated":
+    "{count, plural, one {# was changed on another computer.} other {# were changed on another computer.}}",
+  "library.cloud.removed":
+    "{count, plural, one {# was deleted on another computer; it is in Recently deleted.} other {# were deleted on another computer; they are in Recently deleted.}}",
+  "library.cloud.copied":
+    "{count, plural, one {# was changed in both places, so both versions were kept.} other {# were changed in both places, so both versions were kept.}}",
+  "library.cloud.denied": "{service} was not connected. Your labels are still saved here.",
+  "library.cloud.network":
+    "Could not reach {service}. Check your connection, then sync again. Your labels are still saved here.",
+  "library.cloud.refused":
+    "{service} did not accept the sync. Try again. Your labels are still saved here.",
+  "library.cloud.conflict":
+    "Another computer is syncing with {service} right now. Try again in a moment.",
+  "library.cloud.full": "Your {service} is full. Your labels are still saved here.",
+  // {error}: why, completing the sentence: "library.cloud.damaged" or a "library.backup.file.*" one.
+  "library.cloud.unreadable":
+    "Could not read the labels in {service}: {error} Nothing was changed.",
+  "library.cloud.damaged": "some of them are damaged or were made by a newer version.",
+
   // Label design file problems. Each completes "Could not import <file>: ...".
   "library.file.notJson":
     "it is not a JSON file. Label designs are the .json files made by Export → JSON.",

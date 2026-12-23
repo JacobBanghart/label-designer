@@ -46,6 +46,7 @@
   "about.3": "运行成本很低，因为活儿是你的电脑干的，所以没有广告，也没有付费版。<a href=\"https://github.com/JacobBanghart/label-designer\">代码是公开的</a>，你也可以<a href=\"https://github.com/JacobBanghart/label-designer/blob/main/docs/self-hosting.md\">自己部署一份</a>。",
   "privacy.title": "隐私",
   "privacy.labels": "<strong>你的标签留在你的电脑上。</strong>它们保存在这个浏览器中，你打开的 PDF、图片和电子表格也只在浏览器里读取，不会上传。这也意味着没有人能替你找回它们。清除本网站的数据会删除标签，而 Safari 在一周没有访问后可能会自动清除，所以不想丢的内容请导出备份。",
+  "privacy.cloud": "<strong>同步只会存到您自己的存储空间。</strong>按下“同步”后，此浏览器会把标签直接传到您的 Google Drive 或 Dropbox 中的一个文件。标签不会经过我们，本网站也看不到您存放在那里的其他内容。",
   "privacy.stats": "<strong>本网站会统计使用情况。</strong>哪些按钮被点击、连接了哪些打印机、打印是否成功、应用何时崩溃。我们把统计控制在最低限度，只用于改进应用。其中绝不包含你的标签、文件名或 IP 地址，也不会与你本人关联。你可以在编辑器的“打印机”标签页中关闭；如果你的浏览器发送全球隐私控制信号，它本来就是关闭的。<a href=\"https://github.com/JacobBanghart/label-designer/blob/main/docs/telemetry.md\">发送的全部内容</a>",
   "privacy.nostats": "<strong>这份网站副本不统计任何内容。</strong>它不发送使用统计、分析数据或崩溃报告。",
   "privacy.survey": "<strong>反馈表单由 PostHog 提供。</strong>我们的统计数据和大家提交的回答都存放在那里。只有当你点击“反馈”时才会加载它的脚本，这也是本站唯一来自其他公司的代码。",

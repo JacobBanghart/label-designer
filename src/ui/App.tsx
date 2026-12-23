@@ -53,6 +53,7 @@ import {
   uniqueName,
 } from "../storage/library.ts";
 import { HANDOFF_HASH } from "../storage/handoff.ts";
+import type { SignInReturn } from "../cloud/signIn.ts";
 import { keepSavedLabels } from "../storage/keep.ts";
 import { useAutosave, type AutosaveResult } from "../storage/useAutosave.ts";
 import { loadTrash, pushToTrash, removeFromTrash, type TrashItem } from "../storage/trash.ts";
@@ -157,6 +158,7 @@ import { isWindows } from "../transports/webusb/windows.ts";
 import { useDatasetUndo } from "./useDatasetUndo.ts";
 import { labelForDroppedFile, useDroppedFiles } from "./droppedFiles.ts";
 import { importPdfFile } from "./pdfImport.ts";
+import { useCloudSync } from "./useCloudSync.ts";
 import { usePdfPagePicker } from "./PdfPagePicker.tsx";
 import { duplicateNotice, isUntouchedLabel, nameForImport } from "./labelLifecycle.ts";
 import { useLabelUndo } from "./useLabelUndo.ts";
@@ -223,7 +225,7 @@ const EXPORT_KIND: Partial<Record<string, "pdf" | "png" | "zpl" | "json">> = {
   json: "json",
 };
 
-export function App() {
+export function App({ signInReturn = null }: { signInReturn?: SignInReturn | null }) {
   const t = useT();
   const locale = useLocale();
   /*
@@ -1059,6 +1061,35 @@ export function App() {
   useLabelLink(openLinkedLabel, (reason) =>
     showStatus("error", t("app.link.failed", { error: reason })),
   );
+
+  const cloud = useCloudSync({
+    signInReturn,
+    flush: flushAutosave,
+    openId: () => docRef.current.id,
+    onSynced: ({ plan }) => {
+      const stored = loadLibrary();
+      const open = docRef.current;
+      const first = plan.labels.added[0]?.doc.id;
+      if (blankId && first && stored[first]) {
+        // As a backup import does: the first label takes an untouched blank's place.
+        setActiveId(first);
+        dispatch({ type: "load", doc: stored[first].doc });
+        setLibrary(removeFromLibrary(blankId));
+      } else {
+        setLibrary(stored);
+        if (plan.labels.updated.some(({ doc }) => doc.id === open.id) && stored[open.id]) {
+          dispatch({ type: "load", doc: stored[open.id]!.doc });
+          setDataset(loadDataset(open.id));
+          setRecordIndex(0);
+        }
+      }
+      setTrash(loadTrash());
+      userTemplates.reload();
+    },
+    showStatus,
+    clearStatus,
+    notify: (message) => toast.show({ message }),
+  });
 
   /** Import one file, whatever kind it is: the toolbar's Import, and a drop on the landing page. */
   const importAnyFile = async (file: File) => {
@@ -1999,6 +2030,7 @@ export function App() {
                 onRestore={restoreFromTrash}
                 onUndoDelete={labelUndo.run}
                 onExportAll={exportAllLabels}
+                cloud={cloud}
                 onImportBackup={(file) =>
                   void file.text().then((text) => importBackupText(file.name, text))
                 }

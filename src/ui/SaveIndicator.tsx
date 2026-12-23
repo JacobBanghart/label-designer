@@ -17,10 +17,12 @@ import {
   type CSSProperties,
 } from "react";
 
+import { CLOUD_SERVICES } from "../cloud/services.ts";
 import type { LabelDocument } from "../core/document.ts";
 import { t, type MessageId } from "../i18n/index.ts";
-import { rich, useT } from "../i18n/react.ts";
+import { rich, useLocale, useT } from "../i18n/react.ts";
 import { browserFamily } from "../site/telemetry.ts";
+import { cloudServiceNames } from "./useCloudSync.ts";
 import { placeMenu } from "./menuPlacement.ts";
 
 /** Safari deletes a site's storage after 7 days of use without a visit to it. */
@@ -123,6 +125,7 @@ const SIZERS: readonly MessageId[] = [
 
 export function SaveIndicator({ state, flashing, onExportJson }: Props) {
   const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -229,6 +232,9 @@ export function SaveIndicator({ state, flashing, onExportJson }: Props) {
             </button>
           </div>
           <p>{help.body}</p>
+          {CLOUD_SERVICES.length > 0 && (
+            <p>{t("canvas.save.cloud", { services: cloudServiceNames(CLOUD_SERVICES, locale) })}</p>
+          )}
           {state !== "error" && IS_SAFARI && <p>{t("canvas.save.safari")}</p>}
           <div className="save-help-actions">
             <button

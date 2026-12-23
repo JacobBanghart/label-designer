@@ -116,6 +116,8 @@ export const ACTIONS = [
   "printer_picker_opened",
   "printer_picker_cancelled",
   "usb_help_opened",
+  "sync_google",
+  "sync_dropbox",
   // Either page.
   "feedback_opened",
 ] as const;

@@ -16,6 +16,7 @@ import {
   robotsTxt,
   sitemapXml,
   withNoindex,
+  withCloudCopy,
   withSurveyCopy,
   withTelemetryCopy,
   withTestCopyNote,
@@ -71,6 +72,15 @@ describe("SITE_TELEMETRY", () => {
     expect(withSurveyCopy(source, false)).not.toMatch(/<strong>[^<]*PostHog/);
     for (const [path, catalog] of Object.entries(catalogs)) {
       expect(catalog["privacy.survey"], path).toContain("PostHog");
+    }
+  });
+
+  it("says where Sync sends labels only where it is offered", () => {
+    expect(withCloudCopy(source, true)).toContain("<strong>Sync only goes to");
+    expect(withCloudCopy(source, true)).not.toContain('data-cloud="on"');
+    expect(withCloudCopy(source, false)).not.toMatch(/<p[^>]*>\s*<strong>Sync only/);
+    for (const [path, catalog] of Object.entries(catalogs)) {
+      expect(catalog["privacy.cloud"], path).toContain("Dropbox");
     }
   });
 });

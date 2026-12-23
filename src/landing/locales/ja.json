@@ -46,6 +46,7 @@
   "about.3": "処理はお使いのコンピューターで行うので、運営費はあまりかかりません。広告も有料版もありません。<a href=\"https://github.com/JacobBanghart/label-designer\">コードは公開</a>されていて、<a href=\"https://github.com/JacobBanghart/label-designer/blob/main/docs/self-hosting.md\">自分用のコピーを動かす</a>こともできます。",
   "privacy.title": "プライバシー",
   "privacy.labels": "<strong>ラベルはお使いのコンピューターに残ります。</strong>ラベルはこのブラウザーに保存され、開いた PDF、画像、表計算ファイルもブラウザー内で読み込まれます。アップロードはされません。そのため、なくなったラベルをこちらで復元することもできません。サイトのデータを消去するとラベルも消えます。Safari は 1 週間アクセスがないと自動で消すことがあるので、なくしたくないものはバックアップをエクスポートしてください。",
+  "privacy.cloud": "<strong>同期先はご自分のストレージだけです。</strong>「同期」を押すと、このブラウザーからご自分の Google Drive または Dropbox のファイルへラベルが直接送られます。私たちを経由することはなく、このサイトがそこにあるほかのものを見ることもできません。",
   "privacy.stats": "<strong>このサイトは使われ方を数えています。</strong>どのボタンが押されたか、どのプリンターが接続されたか、印刷できたか、アプリがいつクラッシュしたかです。必要最小限にとどめ、アプリの改善だけに使います。ラベルの内容、ファイル名、IP アドレスは含まれず、個人とも結び付きません。エディターの［プリンター］タブでオフにでき、ブラウザーが Global Privacy Control を送っている場合は最初からオフです。<a href=\"https://github.com/JacobBanghart/label-designer/blob/main/docs/telemetry.md\">送信されるものすべて</a>",
   "privacy.nostats": "<strong>このコピーのサイトは何も数えていません。</strong>利用統計、アクセス解析、クラッシュレポートは送信しません。",
   "privacy.survey": "<strong>フィードバックのフォームは PostHog のものです。</strong>統計と、いただいた回答は PostHog に保存されます。PostHog のスクリプトは［フィードバック］を押したときだけ読み込まれ、このサイトで他社から読み込むコードはこれだけです。",

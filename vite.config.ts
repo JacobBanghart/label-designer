@@ -7,12 +7,19 @@ import { defineConfig, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 
 import { landingPath, LOCALES } from "./src/i18n/locales.ts";
-import { surveyConfig, telemetryFlag, withSurveyCsp } from "./src/site/buildFlags.ts";
+import {
+  cloudConfig,
+  surveyConfig,
+  telemetryFlag,
+  withCloudCsp,
+  withSurveyCsp,
+} from "./src/site/buildFlags.ts";
 import { landingVariant, type LandingMessages } from "./src/landing/localize.ts";
 import {
   liveLink,
   robotsTxt,
   sitemapXml,
+  withCloudCopy,
   withNoindex,
   withSurveyCopy,
   withTelemetryCopy,
@@ -232,7 +239,11 @@ function telemetryCopyPlugin(): Plugin {
     name: "label-designer:telemetry-copy",
     transformIndexHtml: {
       order: "pre",
-      handler: (html) => withSurveyCopy(withTelemetryCopy(html, TELEMETRY), SURVEY !== null),
+      handler: (html) =>
+        withCloudCopy(
+          withSurveyCopy(withTelemetryCopy(html, TELEMETRY), SURVEY !== null),
+          CLOUD.google !== null || CLOUD.dropbox !== null,
+        ),
     },
   };
 }
@@ -241,30 +252,37 @@ function telemetryCopyPlugin(): Plugin {
 const SURVEY = surveyConfig(process.env.SITE_SURVEY);
 if (SURVEY && !TELEMETRY) throw new Error("SITE_SURVEY needs SITE_TELEMETRY=1: the page says so");
 
-/** Lets a build with a survey load PostHog's script; every other build keeps 'self' only. */
-function surveyCspPlugin(): Plugin {
+/** SITE_GOOGLE_CLIENT_ID and SITE_DROPBOX_APP_KEY: sync with the person's own cloud storage. */
+const CLOUD = cloudConfig(process.env.SITE_GOOGLE_CLIENT_ID, process.env.SITE_DROPBOX_APP_KEY);
+
+/**
+ * Lets a build with a survey load PostHog's script, and one with cloud sync
+ * call those services; every other build keeps 'self' only.
+ */
+function cspPlugin(): Plugin {
   let outDir = "dist";
   return {
-    name: "label-designer:survey-csp",
+    name: "label-designer:csp",
     apply: "build",
     configResolved(config) {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      if (!SURVEY) return;
       const file = join(outDir, "_headers");
-      writeFileSync(file, withSurveyCsp(readFileSync(file, "utf8")));
+      const headers = withCloudCsp(readFileSync(file, "utf8"), CLOUD);
+      writeFileSync(file, SURVEY ? withSurveyCsp(headers) : headers);
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), serviceWorkerPlugin(), surveyCspPlugin(), telemetryCopyPlugin(), seoPlugin()],
+  plugins: [react(), serviceWorkerPlugin(), cspPlugin(), telemetryCopyPlugin(), seoPlugin()],
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     __LIVE_ORIGIN__: JSON.stringify(siteLiveOrigin()),
     __TELEMETRY__: JSON.stringify(TELEMETRY),
     __SURVEY__: JSON.stringify(SURVEY),
+    __CLOUD__: JSON.stringify(CLOUD),
   },
   build: {
     // Crash reports (docs/telemetry.md) are read against the source: a build

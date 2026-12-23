@@ -55,3 +55,45 @@ export function withSurveyCsp(headers: string): string {
   if (out.split(POSTHOG_ASSETS).length !== 3) throw new Error("no policy to extend in _headers");
   return out;
 }
+
+/** The apps this build signs in to people's cloud storage as (src/cloud), by service. */
+export interface CloudConfig {
+  google: string | null;
+  dropbox: string | null;
+}
+
+/**
+ * SITE_GOOGLE_CLIENT_ID and SITE_DROPBOX_APP_KEY turn on Sync with Google
+ * Drive and with Dropbox (docs/cloud-sync.md). Both are public ids, in the
+ * address of the page that asks for permission; the apps have secrets too,
+ * which this site has no use for and must never be given.
+ */
+export function cloudConfig(google: string | undefined, dropbox: string | undefined): CloudConfig {
+  const read = (name: string, raw: string | undefined, pattern: RegExp) => {
+    const value = raw?.trim() ?? "";
+    if (value === "") return null;
+    if (!pattern.test(value)) throw new Error(`${name} doesn't look like one`);
+    return value;
+  };
+  return {
+    google: read("SITE_GOOGLE_CLIENT_ID", google, /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/),
+    dropbox: read("SITE_DROPBOX_APP_KEY", dropbox, /^[a-z0-9]{10,20}$/),
+  };
+}
+
+/** The addresses each service's API is called at. */
+const CLOUD_API: Readonly<Record<keyof CloudConfig, string>> = {
+  google: "https://www.googleapis.com",
+  dropbox: "https://api.dropboxapi.com https://content.dropboxapi.com",
+};
+
+/** public/_headers for a build with cloud sync: calls to those APIs, and no script of theirs. */
+export function withCloudCsp(headers: string, config: CloudConfig): string {
+  const addresses = (["google", "dropbox"] as const)
+    .filter((service) => config[service] !== null)
+    .map((service) => CLOUD_API[service]);
+  if (addresses.length === 0) return headers;
+  const out = headers.replace("connect-src 'self'", `connect-src 'self' ${addresses.join(" ")}`);
+  if (out === headers) throw new Error("no policy to extend in _headers");
+  return out;
+}

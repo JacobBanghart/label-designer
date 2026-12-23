@@ -319,7 +319,8 @@
             "on" where it sends the anonymous stats and crash reports
             (SITE_TELEMETRY), "off" everywhere else. The data-survey one is kept
             where the Feedback button opens PostHog's survey (SITE_SURVEY).
-            See src/landing/seo.ts, withTelemetryCopy and withSurveyCopy.
+            The data-cloud one is kept where Sync is offered (src/cloud).
+            See src/landing/seo.ts, withTelemetryCopy and what follows it.
           -->
           <div class="why-prose">
             <p data-i18n="privacy.labels">
@@ -328,6 +329,11 @@
               uploaded. That also means nobody can get them back for you. Clearing this site&rsquo;s
               data deletes them, and Safari may do that by itself after a week without a visit, so
               export a backup of anything you&rsquo;d hate to lose.
+            </p>
+            <p data-i18n="privacy.cloud" data-cloud="on">
+              <strong>Sync only goes to your own storage.</strong> If you press Sync, this browser
+              sends your labels straight to a file in your Google Drive or Dropbox. They don&rsquo;t
+              pass through us, and this site can&rsquo;t see anything else you keep there.
             </p>
             <p data-i18n="privacy.stats" data-telemetry="on">
               <strong>This site counts how it gets used.</strong> Which buttons get pressed, which

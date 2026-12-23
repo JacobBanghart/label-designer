@@ -8,7 +8,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { surveyConfig, telemetryFlag, withSurveyCsp } from "./site/buildFlags.ts";
+import {
+  cloudConfig,
+  surveyConfig,
+  telemetryFlag,
+  withCloudCsp,
+  withSurveyCsp,
+} from "./site/buildFlags.ts";
 import { TELEMETRY_BUILD } from "./site/telemetry.ts";
 
 /** A config file without its comment lines: what it actually sets. */
@@ -47,6 +53,36 @@ describe("SITE_SURVEY", () => {
     );
     expect(policy.match(/https:/g)).toHaveLength(3);
     expect(() => withSurveyCsp("/*\n  X-Frame-Options: DENY\n")).toThrow();
+  });
+});
+
+describe("SITE_GOOGLE_CLIENT_ID and SITE_DROPBOX_APP_KEY", () => {
+  const google = "1234567890-abc123def.apps.googleusercontent.com";
+  const dropbox = "abc123def456ghi";
+  const headers = readFileSync("public/_headers", "utf8");
+  const policy = (text: string) => /Content-Security-Policy: (.*)/.exec(text)![1]!;
+
+  it("are public ids, each off on its own, and never a secret", () => {
+    expect(cloudConfig(undefined, " ")).toEqual({ google: null, dropbox: null });
+    expect(cloudConfig(google, undefined)).toEqual({ google, dropbox: null });
+    expect(cloudConfig(undefined, dropbox)).toEqual({ google: null, dropbox });
+    expect(() => cloudConfig("GOCSPX-abcdefghijklmnop", undefined)).toThrow(/GOOGLE/);
+    expect(() => cloudConfig(undefined, "sl.u.token")).toThrow(/DROPBOX/);
+    // This test run is a build without them.
+    expect(__CLOUD__).toEqual({ google: null, dropbox: null });
+  });
+
+  it("open the policy to those services' APIs only, and to no script", () => {
+    expect(withCloudCsp(headers, { google: null, dropbox: null })).toBe(headers);
+    const both = policy(withCloudCsp(headers, { google, dropbox }));
+    expect(both).toContain("script-src 'self';");
+    expect(both).toContain(
+      "connect-src 'self' https://www.googleapis.com https://api.dropboxapi.com https://content.dropboxapi.com;",
+    );
+    expect(policy(withCloudCsp(headers, { google: null, dropbox }))).not.toContain("google");
+    // Together with the survey, as the real site has it.
+    const all = policy(withSurveyCsp(withCloudCsp(headers, { google, dropbox })));
+    expect(all).toContain("https://us.i.posthog.com https://www.googleapis.com");
   });
 });
 
